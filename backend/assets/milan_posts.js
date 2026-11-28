@@ -79,6 +79,30 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     } catch (e) { console.error("posts create:", e.message); res.status(500).json({ error: "Could not publish. Try again." }); }
   });
 
+  /* background video compression: one at a time, low priority */
+  var __cq = [], __cb = false;
+  function milanCompress(id, target) { __cq.push({ id: id, target: target }); if (!__cb) __cnext(); }
+  function __cnext() {
+    var j = __cq.shift();
+    if (!j) { __cb = false; return; }
+    __cb = true;
+    var out = j.target + ".opt.mp4";
+    var cp = require("child_process").spawn("nice", ["-n", "19", "/usr/local/bin/ffmpeg", "-y", "-i", j.target, "-vf", "scale=-2:'min(720,ih)'", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-threads", "1", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", out], { stdio: "ignore" });
+    cp.on("error", function () { __cnext(); });
+    cp.on("close", function (code) {
+      try {
+        if (code === 0 && fs.existsSync(out)) {
+          var a = fs.statSync(j.target).size, b = fs.statSync(out).size;
+          if (b > 0 && b < a) {
+            fs.renameSync(out, j.target);
+            db(function (c) { return c.query("UPDATE posts SET media_bytes = ? WHERE id = ?", [b, j.id]); }).catch(function () {});
+          } else { fs.unlinkSync(out); }
+        } else if (fs.existsSync(out)) { fs.unlinkSync(out); }
+      } catch (e) {}
+      __cnext();
+    });
+  }
+
   /* 2) stream the media file straight to disk */
   app.put("/api/posts/:id/media", async function (req, res) {
     var d = userFrom(req);
@@ -123,6 +147,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
           fs.writeFileSync(path.join(postsDir, "post-" + id + ".json"), JSON.stringify({ id: id, text: p.body, accessMode: p.access_mode, media: { file: file, name: p.media_name, mime: t.mime, bytes: n }, createdAt: new Date().toISOString() }));
         } catch (e) {}
         res.json({ ok: true, id: id, bytes: n });
+        try { if (String(p.media_mime) === "video/mp4" && /\.mp4$/.test(target)) milanCompress(id, target); } catch (e) {}
       } catch (e) {
         console.error("posts upload:", e.message);
         try { fs.unlinkSync(target); } catch (x) {}
