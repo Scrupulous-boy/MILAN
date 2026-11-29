@@ -28006,3 +28006,39 @@ input:not([type=file]):focus,textarea:focus,select:focus{
 .mcm-fab { position:fixed !important; right:20px !important; bottom:110px !important; z-index:70 !important; }
 #milanControlFab { bottom:20px !important; right:20px !important; }
 textarea[placeholder*="What"] { width:100% !important; min-height:90px !important; }
+
+
+/* MILAN-PERF-START */
+@media (max-width:768px){
+  html:not(#m):not(#n) *,
+  html:not(#m):not(#n) *::before,
+  html:not(#m):not(#n) *::after{
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+}
+/* MILAN-PERF-END */
+
+
+/* MILAN-PERF2-START */
+@media (max-width:768px){
+  html:not(#m):not(#n) .feed .post{
+    content-visibility:auto !important;
+    contain-intrinsic-size:auto 520px !important;
+    box-shadow:0 1px 3px rgba(0,0,0,.12) !important;
+  }
+  html:not(#m):not(#n) *,
+  html:not(#m):not(#n) *::before,
+  html:not(#m):not(#n) *::after{
+    will-change:auto !important;
+  }
+  html:not(#m):not(#n) body{
+    background-attachment:scroll !important;
+  }
+  html.milan-scrolling:not(#m):not(#n) *,
+  html.milan-scrolling:not(#m):not(#n) *::before,
+  html.milan-scrolling:not(#m):not(#n) *::after{
+    animation-play-state:paused !important;
+  }
+}
+/* MILAN-PERF2-END */
