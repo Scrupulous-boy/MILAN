@@ -2381,5 +2381,46 @@ html body .chat-shell button[class*="chat-"]:not(.chat-person):not([class*="chat
   })();
 })();
 </script>
-<script src="/milan.js?v=20261127g" defer></script></body>
+<!-- MILAN-CHAT-FIX-START -->
+<style id="milan-chat-fix">
+@media (max-width:900px){
+  html body .chat-shell{position:fixed!important;top:var(--milan-top,0px)!important;left:0!important;right:0!important;bottom:auto!important;width:auto!important;height:var(--milan-vh,100dvh)!important;max-height:var(--milan-vh,100dvh)!important;min-height:0!important;overflow:clip!important}
+  html body .chat-main{min-height:0!important}
+  html body .chat-composer{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))!important}
+}
+@media (max-width:900px) and (display-mode:standalone){
+  html body .chat-composer{padding-bottom:max(env(safe-area-inset-bottom,0px),24px)!important}
+}
+</style>
+<script>
+(function(){
+  var r=document.documentElement;
+  function reset(){
+    var sh=document.querySelector('.chat-shell'),mn=document.querySelector('.chat-main'),se=document.scrollingElement;
+    if(sh&&sh.scrollTop)sh.scrollTop=0;
+    if(mn&&mn.scrollTop)mn.scrollTop=0;
+    if(se&&se.scrollTop)se.scrollTop=0;
+    if(document.body.scrollTop)document.body.scrollTop=0;
+  }
+  function s(){
+    var v=window.visualViewport;
+    var h=v?v.height:window.innerHeight;
+    var t=v?v.offsetTop:0;
+    r.style.setProperty('--milan-vh',Math.round(h)+'px');
+    r.style.setProperty('--milan-top',Math.round(t)+'px');
+    reset();
+  }
+  s();
+  window.addEventListener('resize',s);
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize',s);
+    window.visualViewport.addEventListener('scroll',s);
+  }
+  document.addEventListener('focusin',function(){setTimeout(s,50);setTimeout(s,300)});
+  document.addEventListener('focusout',function(){setTimeout(s,100);setTimeout(s,350)});
+  window.addEventListener('orientationchange',function(){setTimeout(s,300)});
+})();
+</script>
+<!-- MILAN-CHAT-FIX-END -->
+</body>
 </html>
