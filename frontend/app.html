@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script id="milan-passive">(function(){var ok=false;try{var o=Object.defineProperty({},"passive",{get:function(){ok=true}});window.addEventListener("t",null,o)}catch(e){}if(!ok)return;var A=EventTarget.prototype.addEventListener,T={touchstart:1,touchmove:1,wheel:1,mousewheel:1};EventTarget.prototype.addEventListener=function(t,f,o){if(T[t]){if(o==null||typeof o==="boolean")o={capture:!!o,passive:true};else if(typeof o==="object"&&o.passive===undefined)o=Object.assign({},o,{passive:true})}return A.call(this,t,f,o)}})();</script><script id="milan-mo-batch">(function(){var O=window.MutationObserver;if(!O||O.__milanBatched)return;var raf=window.requestAnimationFrame?function(f){window.requestAnimationFrame(f)}:function(f){setTimeout(f,16)};function P(cb){var recs=[],sched=0,o=new O(function(r){for(var i=0;i<r.length;i++)recs.push(r[i]);if(sched)return;sched=1;raf(function(){sched=0;var x=recs;recs=[];if(!x.length)return;try{cb.call(o,x,o)}catch(e){console.error(e)}})});var d=o.disconnect.bind(o);o.disconnect=function(){recs=[];d()};return o}P.prototype=O.prototype;P.__milanBatched=1;window.MutationObserver=P})();</script><script src="/logout-trace.js?v=3"></script>
+<script id="milan-scroll-fast-js">(function(){var t,d=document.documentElement;function f(){d.classList.add("milan-scrolling");clearTimeout(t);t=setTimeout(function(){d.classList.remove("milan-scrolling")},150)}["scroll","touchmove","wheel"].forEach(function(e){window.addEventListener(e,f,{passive:true,capture:true})})})();</script><script id="milan-scroll-calm">(function(){var last=0;function m(){last=Date.now()}["scroll","touchmove","wheel"].forEach(function(t){window.addEventListener(t,m,{passive:true,capture:true})});var S=window.setInterval;window.setInterval=function(f,ms){if(typeof f!=="function")return S.apply(window,arguments);var a=[].slice.call(arguments,2);return S.call(window,function(){if(Date.now()-last<250)return;return f.apply(this,a)},ms)}})();</script><script id="milan-passive">(function(){var ok=false;try{var o=Object.defineProperty({},"passive",{get:function(){ok=true}});window.addEventListener("t",null,o)}catch(e){}if(!ok)return;var A=EventTarget.prototype.addEventListener,T={touchstart:1,touchmove:1,wheel:1,mousewheel:1};EventTarget.prototype.addEventListener=function(t,f,o){if(T[t]){if(o==null||typeof o==="boolean")o={capture:!!o,passive:true};else if(typeof o==="object"&&o.passive===undefined)o=Object.assign({},o,{passive:true})}return A.call(this,t,f,o)}})();</script><script id="milan-mo-batch">(function(){var O=window.MutationObserver;if(!O||O.__milanBatched)return;var raf=window.requestAnimationFrame?function(f){window.requestAnimationFrame(f)}:function(f){setTimeout(f,16)};function P(cb){var recs=[],sched=0,o=new O(function(r){for(var i=0;i<r.length;i++)recs.push(r[i]);if(sched)return;sched=1;raf(function(){sched=0;var x=recs;recs=[];if(!x.length)return;try{cb.call(o,x,o)}catch(e){console.error(e)}})});var d=o.disconnect.bind(o);o.disconnect=function(){recs=[];d()};return o}P.prototype=O.prototype;P.__milanBatched=1;window.MutationObserver=P})();</script><script src="/logout-trace.js?v=3"></script>
 
 
 <script id="milan-native-alert-disabled">
@@ -1055,7 +1055,7 @@ pre{max-width:100%;overflow-x:auto}
 </style>
 <script src="/login-fix.js?v=20261127e"></script>
 <style id="milan-smooth">html{-webkit-text-size-adjust:100%;overscroll-behavior-y:none}body{-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}button,a,[role=button]{touch-action:manipulation}img,video{max-width:100%;height:auto}@media(max-width:768px){*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}</style><script src="/post-composer.js?v=1" defer></script>
-</head>
+<style id="milan-scroll-fast">@media(max-width:768px){*{box-shadow:none!important;text-shadow:none!important}}html.milan-scrolling *{animation-play-state:paused!important;transition:none!important}</style></head>
 <body class="map">
 <div class="app">
 <div id="map-bg" aria-hidden="true">
@@ -1900,7 +1900,7 @@ var seen=0;
 function fix(){var b=document.body,d=document.documentElement,a=document.querySelector('.app');
 seen=Math.max(seen,b.scrollLeft||0,d.scrollLeft||0,a?a.scrollLeft||0:0);
 if(b.scrollLeft)b.scrollLeft=0;if(d.scrollLeft)d.scrollLeft=0;if(a&&a.scrollLeft)a.scrollLeft=0;}
-document.addEventListener('scroll',fix,true);
+var _t=0;document.addEventListener('scroll',function(){if(_t)return;_t=1;requestAnimationFrame(function(){_t=0;fix()})},{capture:true,passive:true});
 window.addEventListener('resize',fix);
 document.addEventListener('focusin',function(){setTimeout(fix,0)},true);
 fix();
