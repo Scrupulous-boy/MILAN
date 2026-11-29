@@ -6,6 +6,7 @@ var jwt = require("jsonwebtoken");
 var mysql = require("mysql2/promise");
 var crypto = require("crypto");
 var app = express();
+require("./ai-routes")(app, express);
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, "../../frontend")));
@@ -156,6 +157,158 @@ app.get(["/chat/people", "/api/chat/people"], async function (req, res) {
     res.json(list);
   } catch (e) { console.error(e); res.status(500).json({ error: "Could not load friends." }); }
 });
+/* MILAN-CHAT-DWN-START */
+var chOs = require("os");
+var CH_PEER = /^did:milan:([0-9a-f]{32})$/;
+async function chSpaceOf(did) {
+  var [r] = await pool.execute("SELECT space_id FROM users WHERE did = ?", [did]);
+  if (!r.length || !/^space-[0-9a-f]{24}$/.test(String(r[0].space_id || ""))) return null;
+  return path.join(__dirname, "../../DWN", r[0].space_id);
+}
+function chConvDir(spaceDir, peerDid) {
+  var m = CH_PEER.exec(String(peerDid));
+  return m ? path.join(spaceDir, "chat", m[1]) : null;
+}
+function chFileName(sentMs, mid) { return String(sentMs).padStart(13, "0") + "_" + mid + ".json"; }
+function chListFiles(dir) {
+  try { return fs.readdirSync(dir).filter(function (f) { return /^\d{13}_[\w.\-]+\.json$/.test(f); }).sort(); } catch (e) { return []; }
+}
+function chIndex(dir) {
+  var m = {}; chListFiles(dir).forEach(function (f) { m[f.slice(14, -5)] = f; }); return m;
+}
+function chReadMsg(dir, file) {
+  try { return JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")); } catch (e) { return null; }
+}
+function chWriteMsg(dir, rec) {
+  fs.mkdirSync(dir, { recursive: true });
+  var f = path.join(dir, chFileName(rec.sentMs, rec.messageId));
+  fs.writeFileSync(f + ".tmp", JSON.stringify(rec));
+  fs.renameSync(f + ".tmp", f);
+}
+function chFromRec(r) {
+  return { id: String(r.sentMs), messageId: r.messageId, conversationId: chKey(r.senderDid, r.recipientDid), senderDid: r.senderDid, recipientDid: r.recipientDid, text: r.text,
+    sentAt: new Date(Number(r.sentMs)).toISOString(), readAt: r.readMs ? new Date(Number(r.readMs)).toISOString() : null, status: "sent" };
+}
+app.get(["/chat/conversations", "/api/chat/conversations"], async function (req, res) {
+  try {
+    var me = await spMe(req);
+    if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var fr = await chFriends(me.did);
+    if (!fr.length) return res.json({ conversations: [] });
+    var base = await chSpaceOf(me.did);
+    var out = [];
+    if (base) {
+      var pm = {}; (await chPersons(fr)).forEach(function (p) { pm[p.did] = p; });
+      fr.forEach(function (other) {
+        if (!pm[other]) return;
+        var dir = chConvDir(base, other); if (!dir) return;
+        var fl = chListFiles(dir); if (!fl.length) return;
+        var rec = chReadMsg(dir, fl[fl.length - 1]); if (!rec || !rec.messageId) return;
+        out.push({ person: pm[other], lastMessage: String(rec.text).slice(0, 120), lastMessageAt: new Date(Number(rec.sentMs)).toISOString(), lastSenderDid: rec.senderDid });
+      });
+    }
+    out.sort(function (a, b) { return a.lastMessageAt < b.lastMessageAt ? 1 : -1; });
+    res.set("Cache-Control", "no-store");
+    res.json({ conversations: out });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Could not load conversations." }); }
+});
+app.get(["/chat/with/:did", "/api/chat/with/:did"], async function (req, res) {
+  try {
+    var me = await spMe(req);
+    if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var other = String(req.params.did || "");
+    if (!SP_DID.test(other)) return res.status(400).json({ error: "Invalid DID" });
+    if (!(await chIsFriend(me.did, other))) return res.status(403).json({ error: "You can chat only with friends." });
+    var base = await chSpaceOf(me.did);
+    var dir = base ? chConvDir(base, other) : null;
+    var fl = dir ? chListFiles(dir) : [];
+    if (req.query.after !== undefined) {
+      var after = Date.parse(String(req.query.after || "")); if (!isFinite(after)) after = 0;
+      fl = fl.filter(function (f) { return Number(f.slice(0, 13)) >= after; });
+    }
+    var msgs = [];
+    fl.slice(-200).forEach(function (f) { var rec = chReadMsg(dir, f); if (rec && rec.messageId) msgs.push(chFromRec(rec)); });
+    res.set("Cache-Control", "no-store");
+    res.json({ messages: msgs, hiddenMessageIds: [] });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Could not load messages." }); }
+});
+app.post(["/chat/with/:did/messages", "/api/chat/with/:did/messages"], async function (req, res) {
+  try {
+    var me = await spMe(req);
+    if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var to = String(req.params.did || "");
+    if (!SP_DID.test(to) || to === me.did) return res.status(400).json({ error: "Invalid DID" });
+    if (!(await chIsFriend(me.did, to))) return res.status(403).json({ error: "You can message only friends. Send a follow request and wait until it is accepted." });
+    var text = String((req.body || {}).text || "").trim();
+    if (!text) return res.status(400).json({ error: "Message is empty." });
+    if (text.length > 4000) return res.status(400).json({ error: "Message is too long." });
+    var mid = String((req.body || {}).clientMessageId || "").replace(/[^\w.\-]/g, "").slice(0, 64) || crypto.randomBytes(12).toString("hex");
+    var sb = await chSpaceOf(me.did), rb = await chSpaceOf(to);
+    if (!sb || !rb) return res.status(404).json({ error: "DWN space not found." });
+    var sdir = chConvDir(sb, to), rdir = chConvDir(rb, me.did);
+    var sidx = chIndex(sdir), ridx = chIndex(rdir), rec = null;
+    if (sidx[mid]) rec = chReadMsg(sdir, sidx[mid]); else if (ridx[mid]) rec = chReadMsg(rdir, ridx[mid]);
+    if (rec && rec.senderDid !== me.did) rec = null;
+    if (rec) {
+      if (!sidx[mid]) chWriteMsg(sdir, rec);
+      if (!ridx[mid]) chWriteMsg(rdir, rec);
+    } else {
+      rec = { messageId: mid, senderDid: me.did, recipientDid: to, text: text, sentMs: Date.now(), readMs: null };
+      chWriteMsg(rdir, rec);
+      chWriteMsg(sdir, rec);
+      var ev = { type: "notify", notifType: "chat_message", message: chFromRec(rec) };
+      chPush(to, ev); chPush(me.did, ev);
+    }
+    res.status(201).json({ message: chFromRec(rec) });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Message could not be sent." }); }
+});
+app.post(["/chat/with/:did/read", "/api/chat/with/:did/read"], async function (req, res) {
+  try {
+    var me = await spMe(req);
+    if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var other = String(req.params.did || "");
+    if (!SP_DID.test(other) || !(await chIsFriend(me.did, other))) return res.status(403).json({ error: "Friends only." });
+    var ids = ((req.body || {}).messageIds || []).map(String).slice(0, 200);
+    var mb = await chSpaceOf(me.did), ob = await chSpaceOf(other);
+    if (ids.length && mb && ob) {
+      var mdir = chConvDir(mb, other), odir = chConvDir(ob, me.did), midx = chIndex(mdir), now = Date.now();
+      ids.forEach(function (id) {
+        if (!midx[id]) return;
+        var rec = chReadMsg(mdir, midx[id]);
+        if (!rec || rec.recipientDid !== me.did || rec.senderDid !== other || rec.readMs) return;
+        rec.readMs = now;
+        chWriteMsg(mdir, rec);
+        chWriteMsg(odir, rec);
+        chPush(other, { type: "notify", notifType: "chat_read", readerDid: me.did, messageId: id, readAt: new Date(now).toISOString() });
+      });
+    }
+    res.json({ ok: true });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Failed." }); }
+});
+setTimeout(async function () {
+  try {
+    var flag = path.join(chOs.homedir(), ".config", "milan", "chat-migrated.flag");
+    if (fs.existsSync(flag)) return;
+    var [us] = await pool.execute("SELECT did, space_id FROM users");
+    var sp = {};
+    us.forEach(function (u) { if (/^space-[0-9a-f]{24}$/.test(String(u.space_id || ""))) sp[u.did] = path.join(__dirname, "../../DWN", u.space_id); });
+    var [ms] = await pool.execute("SELECT message_id, sender_did, recipient_did, body, sent_ms, read_ms FROM messages ORDER BY id ASC");
+    var n = 0;
+    ms.forEach(function (m) {
+      var sb = sp[m.sender_did], rb = sp[m.recipient_did]; if (!sb || !rb) return;
+      var rec = { messageId: m.message_id, senderDid: m.sender_did, recipientDid: m.recipient_did, text: m.body, sentMs: Number(m.sent_ms), readMs: m.read_ms ? Number(m.read_ms) : null };
+      var sdir = chConvDir(sb, m.recipient_did), rdir = chConvDir(rb, m.sender_did); if (!sdir || !rdir) return;
+      var fn = chFileName(rec.sentMs, rec.messageId);
+      if (!fs.existsSync(path.join(sdir, fn))) chWriteMsg(sdir, rec);
+      if (!fs.existsSync(path.join(rdir, fn))) chWriteMsg(rdir, rec);
+      n++;
+    });
+    fs.mkdirSync(path.dirname(flag), { recursive: true });
+    fs.writeFileSync(flag, String(n));
+    console.log("MILAN chat migrated to DWN:", n);
+  } catch (e) { console.error("chat migrate failed", e.message); }
+}, 4000);
+/* MILAN-CHAT-DWN-END */
 app.get(["/chat/conversations", "/api/chat/conversations"], async function (req, res) {
   try {
     var me = await spMe(req);
