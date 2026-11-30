@@ -150,7 +150,9 @@ module.exports = function (app) {
       const prevQ = msgs.length >= 3 ? msgs[msgs.length - 3].content[0].text : "";
       const found = search(lastQ + " " + prevQ, 4);
       const top = found.length ? found[0].s : 0;
-      const ctx = top >= 1.5 ? found.filter(x => x.s >= top * 0.35) : [];
+      let ctx = top >= 1.5 ? found.filter(x => x.s >= top * 0.35) : [];
+      const showSrc = ctx.length > 0 || /milan|मिलान/i.test(lastQ);
+      if (!ctx.length && INDEX) ctx = INDEX.docs.filter(d => d.url.endsWith("/llms.txt")).slice(0, 2).map(d => ({ d, s: 0 }));
       const context = ctx.length ? ctx.map((x, i) => "[" + (i + 1) + "] " + x.d.title + " (" + x.d.url + ")\n" + x.d.text).join("\n\n") : "(no matching MILAN pages)";
       const temp = Math.min(1, Math.max(0, Number(body.temperature) || 0.3));
       const out = await bedrock().send(new Converse({
@@ -161,7 +163,7 @@ module.exports = function (app) {
       }));
       let reply = ((out.output && out.output.message && out.output.message.content) || []).map(c => c.text || "").join("").trim();
       const srcs = [];
-      ctx.forEach(x => { if (!srcs.some(s => s.url === x.d.url)) srcs.push({ title: x.d.title, url: x.d.url }); });
+      (showSrc ? ctx : []).forEach(x => { if (!srcs.some(s => s.url === x.d.url)) srcs.push({ title: x.d.title, url: x.d.url }); });
       if (srcs.length && reply) reply += "\n\nSources: " + srcs.slice(0, 2).map(s => s.url).join(" , ");
       const u = out.usage || {};
       const r = { success: true, reply: reply || "Maaf karna, abhi jawab nahi ban paaya. Dobara try karo.", sources: srcs, usage: { input_tokens: u.inputTokens || 0, output_tokens: u.outputTokens || 0 } };
