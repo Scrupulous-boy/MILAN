@@ -9,6 +9,8 @@ Environment=DWN_LOG_LEVEL=info
 Environment=DWN_SERVER_NAME=milan-dwn-%i
 Environment=DWN_TLS_ENABLED=false
 EnvironmentFile=/etc/milan-dwn/instances/%i.env
+EnvironmentFile=-/etc/milan-dwn/federation.env
+Environment=DWN_REGISTRY=/etc/milan-dwn/registry.tsv
 ExecStart=/usr/local/bin/milan-dwn
 Restart=on-failure
 RestartSec=3

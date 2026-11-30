@@ -1,3 +1,7 @@
+#include <fstream>
+#include <boost/asio.hpp>
+#include <boost/beast/core.hpp>
+#include <boost/beast/http.hpp>
 #include <regex>
 #include <cctype>
 #include <chrono>
@@ -325,16 +329,18 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
     }
 
     // MILAN-CHAT-INTERNAL-START
-    if(target.rfind("/internal/chat/", 0) == 0){
+    // MILAN-CHAT-FED v1: each user's own DWN instance stores its copy; delivery is engine-to-engine
+    if(target.rfind("/internal/chat/", 0) == 0 || target.rfind("/federation/chat/", 0) == 0){
         auto reply = [&](http::status st, const nlohmann::json& body){
             res.result(st);
             res.set(http::field::content_type, "application/json");
             res.body() = body.dump();
             res.prepare_payload();
         };
-        const char* chatTokEnv = std::getenv("DWN_RPC_TOKEN");
-        const std::string chatExpected = std::string("Bearer ") + (chatTokEnv ? chatTokEnv : "");
-        if(!chatTokEnv || !*chatTokEnv || std::string(req[http::field::authorization]) != chatExpected){
+        const bool isFed = target.rfind("/federation/chat/", 0) == 0;
+        const char* tokEnv = std::getenv(isFed ? "DWN_FED_TOKEN" : "DWN_RPC_TOKEN");
+        const std::string tokExpected = std::string("Bearer ") + (tokEnv ? tokEnv : "");
+        if(!tokEnv || !*tokEnv || std::string(req[http::field::authorization]) != tokExpected){
             reply(http::status::unauthorized, nlohmann::json{{"error", "Unauthorized"}});
             return;
         }
@@ -344,6 +350,12 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
         }
         static const std::regex didRe("^did:milan:[0-9a-f]{32}$");
         auto isDid = [&](const std::string& v){ return std::regex_match(v, didRe); };
+        const char* ownerEnv = std::getenv("DWN_OWNER_DID");
+        const std::string owner = ownerEnv ? ownerEnv : "";
+        if(!isDid(owner)){
+            reply(http::status::service_unavailable, nlohmann::json{{"error", "this DWN instance has no owner DID"}});
+            return;
+        }
         auto nowMs = [](){
             return static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::system_clock::now().time_since_epoch()).count());
@@ -389,46 +401,107 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
             r.dataSize = r.data.size();
             return r;
         };
+        auto peerPort = [](const std::string& did){
+            const char* rp = std::getenv("DWN_REGISTRY");
+            std::ifstream f(rp && *rp ? rp : "/etc/milan-dwn/registry.tsv");
+            std::string line;
+            while(std::getline(f, line)){
+                const auto tab = line.find('\t');
+                if(tab == std::string::npos) continue;
+                if(line.substr(0, tab) == did){
+                    try { return std::stoi(line.substr(tab + 1)); } catch(...) { return 0; }
+                }
+            }
+            return 0;
+        };
+        auto fedPost = [](int port, const std::string& path, const nlohmann::json& payload){
+            const char* fedTok = std::getenv("DWN_FED_TOKEN");
+            if(!fedTok || !*fedTok || port <= 0) return 0;
+            try {
+                boost::asio::io_context ioc;
+                boost::asio::ip::tcp::resolver resolver(ioc);
+                boost::beast::tcp_stream stream(ioc);
+                stream.expires_after(std::chrono::seconds(3));
+                stream.connect(resolver.resolve("127.0.0.1", std::to_string(port)));
+                boost::beast::http::request<boost::beast::http::string_body> rq{boost::beast::http::verb::post, path, 11};
+                rq.set(boost::beast::http::field::host, "127.0.0.1");
+                rq.set(boost::beast::http::field::authorization, std::string("Bearer ") + fedTok);
+                rq.set(boost::beast::http::field::content_type, "application/json");
+                rq.body() = payload.dump();
+                rq.prepare_payload();
+                boost::beast::http::write(stream, rq);
+                boost::beast::flat_buffer buf;
+                boost::beast::http::response<boost::beast::http::string_body> rs;
+                boost::beast::http::read(stream, buf, rs);
+                boost::beast::error_code ec;
+                stream.socket().shutdown(boost::asio::ip::tcp::socket::shutdown_both, ec);
+                return static_cast<int>(rs.result_int());
+            } catch(...) { return 0; }
+        };
         try {
             auto body = nlohmann::json::parse(req.body());
 
             if(target == "/internal/chat/send"){
-                const std::string from = body.value("senderDid", "");
                 const std::string to = body.value("recipientDid", "");
                 const std::string text = body.value("text", "");
-                const std::string mid = safeId(body.value("messageId", ""));
-                if(!isDid(from) || !isDid(to) || from == to || mid.empty() || text.empty() || text.size() > 4000){
+                const std::string rawId = body.value("messageId", "");
+                const std::string mid = safeId(rawId);
+                if(!isDid(to) || to == owner || mid.empty() || mid != rawId || text.empty() || text.size() > 4000){
                     reply(http::status::bad_request, nlohmann::json{{"error", "invalid chat message"}});
                     return;
                 }
-                storage_.ensure_tenant(from);
-                storage_.ensure_tenant(to);
+                storage_.ensure_tenant(owner);
                 nlohmann::json m;
-                auto existing = storage_.read_record(from, mid);
+                auto existing = storage_.read_record(owner, mid);
                 if(existing && !existing->deleted){
                     m = parseData(*existing);
-                    if(m.value("senderDid", "") != from){
+                    if(m.value("senderDid", "") != owner){
                         reply(http::status::conflict, nlohmann::json{{"error", "message id already used"}});
                         return;
                     }
-                    if(!storage_.read_record(to, mid)) storage_.write_record(makeRec(to, from, m));
                 } else {
-                    const long long ms = nowMs();
-                    m = nlohmann::json{{"messageId", mid}, {"senderDid", from}, {"recipientDid", to},
-                                       {"text", text}, {"sentMs", ms}, {"readMs", nullptr}};
-                    if(!storage_.write_record(makeRec(to, from, m)) || !storage_.write_record(makeRec(from, to, m))){
+                    m = nlohmann::json{{"messageId", mid}, {"senderDid", owner}, {"recipientDid", to},
+                                       {"text", text}, {"sentMs", nowMs()}, {"readMs", nullptr}};
+                    if(!storage_.write_record(makeRec(owner, to, m))){
                         reply(http::status::internal_server_error, nlohmann::json{{"error", "storage write failed"}});
                         return;
                     }
                 }
-                reply(http::status::created, nlohmann::json{{"message", m}});
+                const int port = peerPort(to);
+                const bool delivered = fedPost(port, "/federation/chat/deliver", m) == 201;
+                reply(http::status::created, nlohmann::json{{"message", m}, {"delivered", delivered}, {"peerFound", port > 0}});
+                return;
+            }
+
+            if(target == "/federation/chat/deliver"){
+                const std::string from = body.value("senderDid", "");
+                const std::string to = body.value("recipientDid", "");
+                const std::string text = body.value("text", "");
+                const std::string rawId = body.value("messageId", "");
+                const std::string mid = safeId(rawId);
+                long long sentMs = 0;
+                if(body.contains("sentMs") && body["sentMs"].is_number_integer()) sentMs = body["sentMs"].get<long long>();
+                if(to != owner || !isDid(from) || from == owner || mid.empty() || mid != rawId || text.empty() || text.size() > 4000 || sentMs <= 0){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "invalid delivery"}});
+                    return;
+                }
+                storage_.ensure_tenant(owner);
+                auto existing = storage_.read_record(owner, mid);
+                if(!existing || existing->deleted){
+                    nlohmann::json m{{"messageId", mid}, {"senderDid", from}, {"recipientDid", owner},
+                                     {"text", text}, {"sentMs", sentMs}, {"readMs", nullptr}};
+                    if(!storage_.write_record(makeRec(owner, from, m))){
+                        reply(http::status::internal_server_error, nlohmann::json{{"error", "storage write failed"}});
+                        return;
+                    }
+                }
+                reply(http::status::created, nlohmann::json{{"stored", true}});
                 return;
             }
 
             if(target == "/internal/chat/history"){
-                const std::string did = body.value("did", "");
                 const std::string peer = body.value("peerDid", "");
-                if(!isDid(did) || !isDid(peer)){
+                if(!isDid(peer)){
                     reply(http::status::bad_request, nlohmann::json{{"error", "invalid did"}});
                     return;
                 }
@@ -440,11 +513,13 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
                 f.protocolPath = "chat/" + peer;
                 f.limit = limit;
                 f.offset = 0;
-                auto recs = storage_.query_records(did, f);
+                auto recs = storage_.query_records(owner, f);
                 nlohmann::json arr = nlohmann::json::array();
                 for(auto it = recs.rbegin(); it != recs.rend(); ++it){
                     try {
-                        auto m = parseData(*it);
+                        auto full = storage_.read_record(owner, it->recordId);
+                        if(!full) continue;
+                        auto m = parseData(*full);
                         if(m.value("sentMs", 0LL) < afterMs) continue;
                         arr.push_back(m);
                     } catch(...) {}
@@ -454,9 +529,8 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
             }
 
             if(target == "/internal/chat/read"){
-                const std::string reader = body.value("readerDid", "");
                 const std::string sender = body.value("senderDid", "");
-                if(!isDid(reader) || !isDid(sender) || !body.contains("messageIds") || !body["messageIds"].is_array()){
+                if(!isDid(sender) || !body.contains("messageIds") || !body["messageIds"].is_array()){
                     reply(http::status::bad_request, nlohmann::json{{"error", "invalid read request"}});
                     return;
                 }
@@ -468,17 +542,48 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
                     if(!idj.is_string()) continue;
                     const std::string id = safeId(idj.get<std::string>());
                     if(id.empty()) continue;
-                    auto rec = storage_.read_record(reader, id);
+                    auto rec = storage_.read_record(owner, id);
                     if(!rec || rec->deleted) continue;
                     auto m = parseData(*rec);
-                    if(m.value("recipientDid", "") != reader || m.value("senderDid", "") != sender) continue;
+                    if(m.value("recipientDid", "") != owner || m.value("senderDid", "") != sender) continue;
                     if(m.contains("readMs") && !m["readMs"].is_null()) continue;
                     m["readMs"] = now;
-                    storage_.write_record(makeRec(reader, sender, m));
-                    storage_.write_record(makeRec(sender, reader, m));
+                    storage_.write_record(makeRec(owner, sender, m));
                     updated.push_back(id);
                 }
-                reply(http::status::ok, nlohmann::json{{"readMs", now}, {"updated", updated}});
+                bool notified = false;
+                if(!updated.empty()){
+                    notified = fedPost(peerPort(sender), "/federation/chat/read",
+                        nlohmann::json{{"readerDid", owner}, {"messageIds", updated}, {"readMs", now}}) == 200;
+                }
+                reply(http::status::ok, nlohmann::json{{"readMs", now}, {"updated", updated}, {"notified", notified}});
+                return;
+            }
+
+            if(target == "/federation/chat/read"){
+                const std::string reader = body.value("readerDid", "");
+                long long readMs = 0;
+                if(body.contains("readMs") && body["readMs"].is_number_integer()) readMs = body["readMs"].get<long long>();
+                if(!isDid(reader) || reader == owner || readMs <= 0 || !body.contains("messageIds") || !body["messageIds"].is_array()){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "invalid read notice"}});
+                    return;
+                }
+                int count = 0, n = 0;
+                for(const auto& idj : body["messageIds"]){
+                    if(++n > 200) break;
+                    if(!idj.is_string()) continue;
+                    const std::string id = safeId(idj.get<std::string>());
+                    if(id.empty()) continue;
+                    auto rec = storage_.read_record(owner, id);
+                    if(!rec || rec->deleted) continue;
+                    auto m = parseData(*rec);
+                    if(m.value("senderDid", "") != owner || m.value("recipientDid", "") != reader) continue;
+                    if(m.contains("readMs") && !m["readMs"].is_null()) continue;
+                    m["readMs"] = readMs;
+                    storage_.write_record(makeRec(owner, reader, m));
+                    count++;
+                }
+                reply(http::status::ok, nlohmann::json{{"updated", count}});
                 return;
             }
 
