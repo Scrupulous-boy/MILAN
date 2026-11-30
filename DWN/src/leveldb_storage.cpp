@@ -1,4 +1,7 @@
 #include <leveldb/write_batch.h>
+#include <memory>
+#include <cstdio>
+#include <leveldb/write_batch.h>
 #include "dwn/leveldb_storage.hpp"
 #include <chrono>
 #include <random>
@@ -311,4 +314,59 @@ std::vector<nlohmann::json> LevelDbStorage::get_events(
     return out;
 }
 
+} // namespace dwn
+
+
+// ===== MILAN Blob store component (binary data in LevelDB) =====
+namespace dwn {
+static std::string milan_blob_prefix(const std::string& did, const std::string& id) { return "blob|" + did + "|" + id + "|"; }
+static std::string milan_blob_key(const std::string& did, const std::string& id, uint32_t idx) {
+    char b[16]; std::snprintf(b, sizeof(b), "%08u", idx);
+    return milan_blob_prefix(did, id) + b;
+}
+static std::string milan_blobmeta_key(const std::string& did, const std::string& id) { return "blobmeta|" + did + "|" + id; }
+
+bool LevelDbStorage::put_blob_chunk(const std::string& did, const std::string& id, uint32_t idx, const std::string& bytes) {
+    std::lock_guard<std::mutex> lock(mu_);
+    return db_->Put(leveldb::WriteOptions(), milan_blob_key(did, id, idx), bytes).ok();
+}
+std::optional<std::string> LevelDbStorage::get_blob_chunk(const std::string& did, const std::string& id, uint32_t idx) {
+    std::lock_guard<std::mutex> lock(mu_);
+    std::string v;
+    if (!db_->Get(leveldb::ReadOptions(), milan_blob_key(did, id, idx), &v).ok()) return std::nullopt;
+    return v;
+}
+bool LevelDbStorage::put_blob_meta(const std::string& did, const std::string& id, const nlohmann::json& meta) {
+    std::lock_guard<std::mutex> lock(mu_);
+    return db_->Put(leveldb::WriteOptions(), milan_blobmeta_key(did, id), meta.dump()).ok();
+}
+std::optional<nlohmann::json> LevelDbStorage::get_blob_meta(const std::string& did, const std::string& id) {
+    std::lock_guard<std::mutex> lock(mu_);
+    std::string v;
+    if (!db_->Get(leveldb::ReadOptions(), milan_blobmeta_key(did, id), &v).ok()) return std::nullopt;
+    try { return nlohmann::json::parse(v); } catch (...) { return std::nullopt; }
+}
+bool LevelDbStorage::delete_blob(const std::string& did, const std::string& id) {
+    std::lock_guard<std::mutex> lock(mu_);
+    leveldb::WriteBatch batch;
+    const std::string p = milan_blob_prefix(did, id);
+    std::unique_ptr<leveldb::Iterator> it(db_->NewIterator(leveldb::ReadOptions()));
+    for (it->Seek(p); it->Valid(); it->Next()) {
+        if (it->key().ToString().rfind(p, 0) != 0) break;
+        batch.Delete(it->key());
+    }
+    batch.Delete(milan_blobmeta_key(did, id));
+    return db_->Write(leveldb::WriteOptions(), &batch).ok();
+}
+uint64_t LevelDbStorage::tenant_blob_bytes(const std::string& did) {
+    std::lock_guard<std::mutex> lock(mu_);
+    uint64_t total = 0;
+    const std::string p = "blobmeta|" + did + "|";
+    std::unique_ptr<leveldb::Iterator> it(db_->NewIterator(leveldb::ReadOptions()));
+    for (it->Seek(p); it->Valid(); it->Next()) {
+        if (it->key().ToString().rfind(p, 0) != 0) break;
+        try { total += nlohmann::json::parse(it->value().ToString()).value("size", 0ULL); } catch (...) {}
+    }
+    return total;
+}
 } // namespace dwn

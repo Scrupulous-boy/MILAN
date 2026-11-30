@@ -328,6 +328,142 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
         }
     }
 
+    // MILAN-BLOBS-INTERNAL-START
+    if(target.rfind("/internal/blobs/", 0) == 0){
+        auto reply = [&](http::status st, const nlohmann::json& body){
+            res.result(st);
+            res.set(http::field::content_type, "application/json");
+            res.body() = body.dump();
+            res.prepare_payload();
+        };
+        const char* blTokEnv = std::getenv("DWN_RPC_TOKEN");
+        const std::string blExpected = std::string("Bearer ") + (blTokEnv ? blTokEnv : "");
+        if(!blTokEnv || !*blTokEnv || std::string(req[http::field::authorization]) != blExpected){
+            reply(http::status::unauthorized, nlohmann::json{{"error", "Unauthorized"}});
+            return;
+        }
+        if(req.method() != http::verb::post){
+            reply(http::status::method_not_allowed, nlohmann::json{{"error", "POST only"}});
+            return;
+        }
+        static const std::regex blDidRe("^did:milan:[0-9a-f]{32}$");
+        static const std::regex blIdRe("^[A-Za-z0-9_.-]{1,100}$");
+        const char* blOwnerEnv = std::getenv("DWN_OWNER_DID");
+        const std::string blOwner = blOwnerEnv ? blOwnerEnv : "";
+        auto* bdb = dynamic_cast<LevelDbStorage*>(&storage_);
+        if(!std::regex_match(blOwner, blDidRe) || !bdb){
+            reply(http::status::service_unavailable, nlohmann::json{{"error", "blob store unavailable"}});
+            return;
+        }
+        auto hdrIndex = [&](long& out){
+            try { out = std::stol(std::string(req["X-Blob-Index"])); } catch(...) { return false; }
+            return out >= 0 && out <= 100000;
+        };
+        try {
+            if(target == "/internal/blobs/chunk"){
+                const std::string id = std::string(req["X-Blob-Id"]);
+                long idx = 0;
+                if(!std::regex_match(id, blIdRe) || !hdrIndex(idx) || req.body().empty() || req.body().size() > 1024 * 1024){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "invalid chunk"}});
+                    return;
+                }
+                storage_.ensure_tenant(blOwner);
+                if(!bdb->put_blob_chunk(blOwner, id, static_cast<uint32_t>(idx), req.body())){
+                    reply(http::status::internal_server_error, nlohmann::json{{"error", "chunk write failed"}});
+                    return;
+                }
+                reply(http::status::created, nlohmann::json{{"ok", true}, {"index", idx}, {"bytes", req.body().size()}});
+                return;
+            }
+            if(target == "/internal/blobs/get"){
+                const std::string id = std::string(req["X-Blob-Id"]);
+                long idx = 0;
+                if(!std::regex_match(id, blIdRe) || !hdrIndex(idx)){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "invalid chunk request"}});
+                    return;
+                }
+                auto chunk = bdb->get_blob_chunk(blOwner, id, static_cast<uint32_t>(idx));
+                if(!chunk){
+                    reply(http::status::not_found, nlohmann::json{{"error", "chunk not found"}});
+                    return;
+                }
+                res.result(http::status::ok);
+                res.set(http::field::content_type, "application/octet-stream");
+                res.body() = *chunk;
+                res.prepare_payload();
+                return;
+            }
+            auto body = nlohmann::json::parse(req.body());
+            const std::string id = body.value("blobId", "");
+            if(!std::regex_match(id, blIdRe)){
+                reply(http::status::bad_request, nlohmann::json{{"error", "invalid blob id"}});
+                return;
+            }
+            if(target == "/internal/blobs/commit"){
+                const long chunks = body.value("chunks", 0L);
+                const unsigned long long size = body.value("size", 0ULL);
+                const std::string mime = body.value("mime", "application/octet-stream");
+                if(chunks < 1 || chunks > 100001 || mime.size() > 100){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "invalid commit"}});
+                    return;
+                }
+                unsigned long long total = 0;
+                for(long i = 0; i < chunks; i++){
+                    auto ch = bdb->get_blob_chunk(blOwner, id, static_cast<uint32_t>(i));
+                    if(!ch){
+                        reply(http::status::bad_request, nlohmann::json{{"error", "missing chunk"}, {"index", i}});
+                        return;
+                    }
+                    total += ch->size();
+                }
+                if(total != size){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "size mismatch"}, {"stored", total}});
+                    return;
+                }
+                nlohmann::json meta{{"chunks", chunks}, {"size", size}, {"mime", mime}};
+                if(!bdb->put_blob_meta(blOwner, id, meta)){
+                    reply(http::status::internal_server_error, nlohmann::json{{"error", "meta write failed"}});
+                    return;
+                }
+                reply(http::status::created, nlohmann::json{{"ok", true}, {"meta", meta}});
+                return;
+            }
+            if(target == "/internal/blobs/meta"){
+                auto meta = bdb->get_blob_meta(blOwner, id);
+                if(!meta){
+                    reply(http::status::not_found, nlohmann::json{{"error", "blob not found"}});
+                    return;
+                }
+                reply(http::status::ok, *meta);
+                return;
+            }
+            if(target == "/internal/blobs/delete"){
+                reply(http::status::ok, nlohmann::json{{"deleted", bdb->delete_blob(blOwner, id)}});
+                return;
+            }
+            reply(http::status::not_found, nlohmann::json{{"error", "unknown blob route"}});
+            return;
+        } catch(const std::exception& e){
+            reply(http::status::bad_request, nlohmann::json{{"error", std::string("blob request failed: ") + e.what()}});
+            return;
+        }
+    }
+    if(target == "/internal/usage"){
+        res.set(http::field::content_type, "application/json");
+        const char* uTok = std::getenv("DWN_RPC_TOKEN");
+        const char* uOwner = std::getenv("DWN_OWNER_DID");
+        auto* udb = dynamic_cast<LevelDbStorage*>(&storage_);
+        if(!uTok || !*uTok || std::string(req[http::field::authorization]) != std::string("Bearer ") + uTok || !uOwner || !udb){
+            res.result(http::status::unauthorized);
+            res.body() = R"({"error":"Unauthorized"})";
+        } else {
+            res.result(http::status::ok);
+            res.body() = nlohmann::json{{"blobBytes", udb->tenant_blob_bytes(uOwner)}}.dump();
+        }
+        res.prepare_payload();
+        return;
+    }
+    // MILAN-BLOBS-INTERNAL-END
     // MILAN-RECORDS-INTERNAL-START
     if(target.rfind("/internal/records/", 0) == 0){
         auto reply = [&](http::status st, const nlohmann::json& body){

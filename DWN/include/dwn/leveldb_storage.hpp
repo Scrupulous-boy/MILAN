@@ -1,4 +1,6 @@
 #pragma once
+#include <cstdint>
+#include <optional>
 #include "storage.hpp"
 #include <leveldb/db.h>
 #include <mutex>
@@ -35,6 +37,14 @@ public:
                              const nlohmann::json& metadata) override;
     std::vector<nlohmann::json> get_events(const std::string& targetDid,
                                            int limit) override;
+
+    // MILAN Blob store component: binary data in LevelDB, split into chunks
+    bool put_blob_chunk(const std::string& targetDid, const std::string& blobId, uint32_t index, const std::string& bytes);
+    std::optional<std::string> get_blob_chunk(const std::string& targetDid, const std::string& blobId, uint32_t index);
+    bool put_blob_meta(const std::string& targetDid, const std::string& blobId, const nlohmann::json& meta);
+    std::optional<nlohmann::json> get_blob_meta(const std::string& targetDid, const std::string& blobId);
+    bool delete_blob(const std::string& targetDid, const std::string& blobId);
+    uint64_t tenant_blob_bytes(const std::string& targetDid);
 
     const std::string& path() const { return path_; }
 
