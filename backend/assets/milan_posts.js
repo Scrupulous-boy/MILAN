@@ -95,6 +95,42 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   }
   function dropPost(eng, id) { return call(eng, "delete", { recordId: id }).catch(function () {}); }
 
+  var BLOB_CHUNK = 512 * 1024;
+  function blobReq(eng, route, headers, body) {
+    return new Promise(function (resolve) {
+      var isBuf = Buffer.isBuffer(body);
+      var data = isBuf ? body : Buffer.from(JSON.stringify(body || {}));
+      var h = Object.assign({ "Content-Type": isBuf ? "application/octet-stream" : "application/json", "Content-Length": data.length, Authorization: "Bearer " + eng.token }, headers || {});
+      var rq = http.request({ host: "127.0.0.1", port: eng.port, path: "/internal/blobs/" + route, method: "POST", timeout: 15000, headers: h }, function (rs) {
+        var parts = []; rs.on("data", function (c) { parts.push(c); });
+        rs.on("end", function () { resolve({ status: rs.statusCode, body: Buffer.concat(parts) }); });
+      });
+      rq.on("timeout", function () { rq.destroy(new Error("engine timeout")); });
+      rq.on("error", function () { resolve(null); });
+      rq.end(data);
+    });
+  }
+  async function blobPutFile(eng, blobId, file, mime) {
+    await blobReq(eng, "delete", null, { blobId: blobId });
+    var fd = fs.openSync(file, "r"), size = fs.fstatSync(fd).size, n = Math.max(1, Math.ceil(size / BLOB_CHUNK)), buf = Buffer.alloc(BLOB_CHUNK);
+    try {
+      for (var i = 0; i < n; i++) {
+        var got = fs.readSync(fd, buf, 0, BLOB_CHUNK, i * BLOB_CHUNK);
+        var r = await blobReq(eng, "chunk", { "X-Blob-Id": blobId, "X-Blob-Index": String(i) }, Buffer.from(buf.subarray(0, got)));
+        if (!r || r.status !== 201) return false;
+      }
+    } finally { fs.closeSync(fd); }
+    var c = await blobReq(eng, "commit", null, { blobId: blobId, chunks: n, size: size, mime: mime });
+    return !!(c && c.status === 201);
+  }
+  async function blobMeta(eng, blobId) {
+    var m = await blobReq(eng, "meta", null, { blobId: blobId });
+    if (!m || m.status !== 200) return null;
+    try { return JSON.parse(m.body.toString("utf8")); } catch (e) { return null; }
+  }
+  function blobDelete(eng, blobId) { return blobReq(eng, "delete", null, { blobId: blobId }); }
+  function tmpFile(id, ext) { return path.join(require("os").tmpdir(), "milan-up-" + id + "." + ext); }
+
   /* 1) create a post in the owner's own DWN engine */
   app.post("/api/posts", async function (req, res) {
     var d = userFrom(req);
@@ -137,20 +173,24 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     var out = j.target + ".opt.mp4";
     var cp = require("child_process").spawn("nice", ["-n", "19", "/usr/local/bin/ffmpeg", "-y", "-i", j.target, "-vf", "scale=-2:'min(720,ih)'",
       "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-threads", "1", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", out], { stdio: "ignore" });
-    cp.on("error", function () { __cnext(); });
+    cp.on("error", function () { try { fs.unlinkSync(j.target); } catch (e) {} __cnext(); });
     cp.on("close", function (code) {
       try {
         if (code === 0 && fs.existsSync(out)) {
           var a = fs.statSync(j.target).size, b = fs.statSync(out).size;
           if (b > 0 && b < a) {
-            fs.renameSync(out, j.target);
-            getPost(j.eng, j.id).then(function (p) {
-              if (!p || !p.data.media) return;
-              p.data.media.bytes = b;
-              return putPost(j.eng, { recordId: j.id, createdMs: p.createdMs, data: p.data });
-            }).catch(function () {});
-          } else { fs.unlinkSync(out); }
-        } else if (fs.existsSync(out)) { fs.unlinkSync(out); }
+            var nb = "post-" + j.id + "-c";
+            blobPutFile(j.eng, nb, out, "video/mp4").then(function (ok) {
+              if (!ok) return;
+              return getPost(j.eng, j.id).then(function (p) {
+                if (!p || !p.data.media) return;
+                var oldBlob = p.data.media.blob;
+                p.data.media.bytes = b; p.data.media.blob = nb;
+                return putPost(j.eng, { recordId: j.id, createdMs: p.createdMs, data: p.data }).then(function () { if (oldBlob && oldBlob !== nb) blobDelete(j.eng, oldBlob); });
+              });
+            }).catch(function () {}).then(function () { try { fs.unlinkSync(out); } catch (e) {} try { fs.unlinkSync(j.target); } catch (e) {} });
+          } else { fs.unlinkSync(out); try { fs.unlinkSync(j.target); } catch (e) {} }
+        } else { try { fs.unlinkSync(out); } catch (e) {} try { fs.unlinkSync(j.target); } catch (e) {} }
       } catch (e) {}
       __cnext();
     });
@@ -171,9 +211,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     var limit = Math.min(MAX_BYTES, Number(md.bytes) + 1024);
     var cl = parseInt(req.headers["content-length"], 10) || 0;
     if (cl > limit) { dropPost(eng, id); return res.status(413).json({ error: "File is larger than declared." }); }
-    var dir = mediaDir(d.space_id);
-    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
-    var file = "media-" + id + "." + t.ext, target = path.join(dir, file), tmp = target + ".part";
+    var file = "media-" + id + "." + t.ext, target = tmpFile(id, t.ext), tmp = target + ".part";
     var done = false, n = 0;
     var ws = fs.createWriteStream(tmp);
     function fail(code, msg) {
@@ -194,14 +232,16 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       done = true;
       try {
         fs.renameSync(tmp, target);
-        md.file = file; md.bytes = n; p.data.status = "ready";
+        if (!(await blobPutFile(eng, "post-" + id, target, t.mime))) throw new Error("blob store write failed");
+        md.file = file; md.blob = "post-" + id; md.bytes = n; p.data.status = "ready";
         var w = await putPost(eng, { recordId: id, createdMs: p.createdMs, data: p.data });
         if (w.status !== 201) throw new Error("engine write " + w.status);
         res.json({ ok: true, id: id, bytes: n });
-        try { if (String(md.mime) === "video/mp4" && /\.mp4$/.test(target)) milanCompress(eng, id, target); } catch (e) {}
+        if (String(md.mime) === "video/mp4") milanCompress(eng, id, target); else { try { fs.unlinkSync(target); } catch (e) {} }
       } catch (e) {
         console.error("posts upload:", e.message);
         try { fs.unlinkSync(target); } catch (x) {}
+        blobDelete(eng, "post-" + id);
         dropPost(eng, id);
         if (!res.headersSent) res.status(500).json({ error: "Could not save the file." });
       }
@@ -257,20 +297,38 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       if (!eng) return res.status(404).end();
       var p = await getPost(eng, id);
       var md = p && p.data && p.data.status === "ready" ? p.data.media : null;
-      if (!md || !md.file || !MEDIA_RE.test(md.file)) return res.status(404).end();
+      if (!md || !md.blob) return res.status(404).end();
       var mode = p.data.accessMode;
       var ok = mode === "public" || (d && d.did === eng.did);
       if (!ok && d && mode === "friends") ok = (await friendDids(d.did)).indexOf(eng.did) > -1;
       if (!ok) return res.status(d ? 403 : 401).end();
-      var f = path.join(mediaDir(pid.space), md.file);
-      if (!fs.existsSync(f)) return res.status(404).end();
-      var headers = {
-        "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "private, max-age=3600",
-        "Content-Type": md.kind === "file" ? "application/octet-stream" : md.mime
-      };
-      if (md.kind === "file") headers["Content-Disposition"] = "attachment; filename*=UTF-8''" + encodeURIComponent(md.name || "file").replace(/'/g, "%27");
-      res.sendFile(f, { headers: headers });
+      var meta = await blobMeta(eng, md.blob);
+      if (!meta) return res.status(404).end();
+      var size = Number(meta.size), start = 0, end = size - 1, status = 200;
+      var rg = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ""));
+      if (rg && size > 0) {
+        if (rg[1] === "") { start = Math.max(0, size - Number(rg[2] || 0)); }
+        else { start = Number(rg[1]); if (rg[2] !== "") end = Math.min(end, Number(rg[2])); }
+        if (start > end || start >= size) { res.set("Content-Range", "bytes */" + size); return res.status(416).end(); }
+        status = 206;
+      }
+      res.status(status);
+      res.set("X-Content-Type-Options", "nosniff");
+      res.set("Cache-Control", "private, max-age=3600");
+      res.set("Accept-Ranges", "bytes");
+      res.set("Content-Type", md.kind === "file" ? "application/octet-stream" : md.mime);
+      if (md.kind === "file") res.set("Content-Disposition", "attachment; filename*=UTF-8''" + encodeURIComponent(md.name || "file").replace(/'/g, "%27"));
+      if (status === 206) res.set("Content-Range", "bytes " + start + "-" + end + "/" + size);
+      res.set("Content-Length", String(end - start + 1));
+      if (req.method === "HEAD") return res.end();
+      for (var ci = Math.floor(start / BLOB_CHUNK); ci <= Math.floor(end / BLOB_CHUNK); ci++) {
+        if (res.writableEnded || req.destroyed) break;
+        var cr = await blobReq(eng, "get", { "X-Blob-Id": md.blob, "X-Blob-Index": String(ci) }, Buffer.alloc(0));
+        if (!cr || cr.status !== 200) break;
+        var cs = ci * BLOB_CHUNK, from = Math.max(0, start - cs), to = Math.min(cr.body.length, end - cs + 1);
+        if (!res.write(cr.body.subarray(from, to))) await new Promise(function (ok) { res.once("drain", ok); res.once("close", ok); });
+      }
+      res.end();
     } catch (e) { console.error("posts media:", e.message); if (!res.headersSent) res.status(500).end(); }
   });
 
@@ -286,9 +344,8 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       var p = await getPost(eng, id);
       if (!p) return res.status(404).json({ error: "Post not found" });
       var md = p.data.media;
-      if (md && md.file && MEDIA_RE.test(md.file)) {
-        [md.file, md.file + ".part"].forEach(function (n) { try { fs.unlinkSync(path.join(mediaDir(pid.space), n)); } catch (e) {} });
-      }
+      if (md && md.blob) await blobDelete(eng, md.blob);
+      if (md && md.file && MEDIA_RE.test(md.file)) { try { fs.unlinkSync(path.join(mediaDir(pid.space), md.file)); } catch (e) {} }
       await dropPost(eng, id);
       res.json({ ok: true });
     } catch (e) { res.status(500).json({ error: "Could not delete." }); }
@@ -302,7 +359,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       if (!eng) return;
       call(eng, "query", { protocol: PROTO, beforeMs: cutoff, limit: 200 }).then(function (r) {
         ((r.body && r.body.items) || []).forEach(function (it) {
-          if (it.data && it.data.status === "uploading") dropPost(eng, it.recordId);
+          if (it.data && it.data.status === "uploading") { blobDelete(eng, "post-" + it.recordId); dropPost(eng, it.recordId); }
         });
       }).catch(function () {});
     });
@@ -341,4 +398,28 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       console.log("MILAN posts migrated to DWN engines:", n);
     } catch (e) { console.error("posts migrate:", e.message); }
   }, 5000);
+
+  /* move any file-based post media into the owner's Blob store (LevelDB) */
+  setTimeout(async function () {
+    var moved = 0;
+    for (var e of registry()) {
+      var eng = withToken(e); if (!eng) continue;
+      try {
+        var r = await call(eng, "query", { protocol: PROTO, limit: 200 });
+        for (var it of ((r.body && r.body.items) || [])) {
+          var md = it.data && it.data.media;
+          if (!md || md.blob || !md.file || !MEDIA_RE.test(md.file)) continue;
+          var f = path.join(mediaDir(e.space), md.file);
+          if (!fs.existsSync(f)) continue;
+          if (await blobPutFile(eng, "post-" + it.recordId, f, md.mime)) {
+            md.blob = "post-" + it.recordId;
+            var w = await putPost(eng, { recordId: it.recordId, createdMs: it.createdMs, data: it.data });
+            if (w.status === 201) { fs.unlinkSync(f); moved++; }
+          }
+        }
+      } catch (x) {}
+    }
+    console.log("MILAN post media in Blob store, moved now:", moved);
+  }, 12000);
+
 };
