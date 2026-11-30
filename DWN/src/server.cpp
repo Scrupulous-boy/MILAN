@@ -328,6 +328,165 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
         }
     }
 
+    // MILAN-RECORDS-INTERNAL-START
+    if(target.rfind("/internal/records/", 0) == 0){
+        auto reply = [&](http::status st, const nlohmann::json& body){
+            res.result(st);
+            res.set(http::field::content_type, "application/json");
+            res.body() = body.dump();
+            res.prepare_payload();
+        };
+        const char* recTokEnv = std::getenv("DWN_RPC_TOKEN");
+        const std::string recExpected = std::string("Bearer ") + (recTokEnv ? recTokEnv : "");
+        if(!recTokEnv || !*recTokEnv || std::string(req[http::field::authorization]) != recExpected){
+            reply(http::status::unauthorized, nlohmann::json{{"error", "Unauthorized"}});
+            return;
+        }
+        if(req.method() != http::verb::post){
+            reply(http::status::method_not_allowed, nlohmann::json{{"error", "POST only"}});
+            return;
+        }
+        static const std::regex recDidRe("^did:milan:[0-9a-f]{32}$");
+        static const std::regex recProtoRe("^[a-z0-9-]{1,40}$");
+        static const std::regex recIdRe("^[A-Za-z0-9_.-]{1,100}$");
+        const char* recOwnerEnv = std::getenv("DWN_OWNER_DID");
+        const std::string recOwner = recOwnerEnv ? recOwnerEnv : "";
+        if(!std::regex_match(recOwner, recDidRe)){
+            reply(http::status::service_unavailable, nlohmann::json{{"error", "this DWN instance has no owner DID"}});
+            return;
+        }
+        auto recNowMs = [](){
+            return static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count());
+        };
+        auto recIso = [](long long ms){
+            std::time_t t = static_cast<std::time_t>(ms / 1000);
+            std::tm tmv{};
+            gmtime_r(&t, &tmv);
+            char buf[32];
+            std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S", &tmv);
+            char out[48];
+            std::snprintf(out, sizeof(out), "%s.%03lldZ", buf, ms % 1000);
+            return std::string(out);
+        };
+        auto recData = [](const Record& r){
+            return nlohmann::json::parse(std::string(r.data.begin(), r.data.end()));
+        };
+        auto recCreated = [](const Record& r){
+            return r.metadata.is_object() ? r.metadata.value("createdMs", 0LL) : 0LL;
+        };
+        try {
+            auto body = nlohmann::json::parse(req.body());
+
+            if(target == "/internal/records/write"){
+                const std::string id = body.value("recordId", "");
+                const std::string proto = body.value("protocol", "");
+                const std::string ppath = body.value("protocolPath", "");
+                long long createdMs = 0;
+                if(body.contains("createdMs") && body["createdMs"].is_number_integer()) createdMs = body["createdMs"].get<long long>();
+                if(createdMs <= 0) createdMs = recNowMs();
+                if(!std::regex_match(id, recIdRe) || !std::regex_match(proto, recProtoRe) || ppath.size() > 200 || !body.contains("data") || !body["data"].is_object()){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "invalid record"}});
+                    return;
+                }
+                const std::string raw = body["data"].dump();
+                if(raw.size() > 256 * 1024){
+                    reply(http::status::payload_too_large, nlohmann::json{{"error", "record too large"}});
+                    return;
+                }
+                storage_.ensure_tenant(recOwner);
+                Record r;
+                r.recordId = id;
+                r.targetDid = recOwner;
+                r.ownerDid = recOwner;
+                r.schema = "milan/" + proto;
+                r.dataFormat = "application/json";
+                r.protocol = proto;
+                r.protocolPath = ppath;
+                r.recipient = "";
+                r.published = body.value("published", false);
+                r.dateCreated = recIso(createdMs);
+                r.dateModified = recIso(recNowMs());
+                r.deleted = false;
+                r.metadata = nlohmann::json{{"createdMs", createdMs}};
+                r.data.assign(raw.begin(), raw.end());
+                r.dataSize = r.data.size();
+                if(!storage_.write_record(r)){
+                    reply(http::status::internal_server_error, nlohmann::json{{"error", "storage write failed"}});
+                    return;
+                }
+                reply(http::status::created, nlohmann::json{{"ok", true}, {"recordId", id}, {"createdMs", createdMs}});
+                return;
+            }
+
+            if(target == "/internal/records/read"){
+                const std::string id = body.value("recordId", "");
+                if(!std::regex_match(id, recIdRe)){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "invalid record id"}});
+                    return;
+                }
+                auto rec = storage_.read_record(recOwner, id);
+                if(!rec || rec->deleted){
+                    reply(http::status::not_found, nlohmann::json{{"error", "not found"}});
+                    return;
+                }
+                reply(http::status::ok, nlohmann::json{{"recordId", rec->recordId}, {"protocol", rec->protocol},
+                    {"protocolPath", rec->protocolPath}, {"createdMs", recCreated(*rec)}, {"data", recData(*rec)}});
+                return;
+            }
+
+            if(target == "/internal/records/query"){
+                const std::string proto = body.value("protocol", "");
+                const std::string ppath = body.value("protocolPath", "");
+                if(!std::regex_match(proto, recProtoRe) || ppath.size() > 200){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "invalid query"}});
+                    return;
+                }
+                const long long beforeMs = body.value("beforeMs", 0LL);
+                int limit = body.value("limit", 25);
+                if(limit < 1) limit = 1;
+                if(limit > 200) limit = 200;
+                RecordsFilter f;
+                f.protocol = proto;
+                if(!ppath.empty()) f.protocolPath = ppath;
+                f.limit = 5000;
+                f.offset = 0;
+                auto recs = storage_.query_records(recOwner, f);
+                nlohmann::json items = nlohmann::json::array();
+                for(const auto& m : recs){
+                    const long long cm = recCreated(m);
+                    if(beforeMs > 0 && cm >= beforeMs) continue;
+                    auto full = storage_.read_record(recOwner, m.recordId);
+                    if(!full || full->deleted) continue;
+                    try {
+                        items.push_back(nlohmann::json{{"recordId", full->recordId}, {"protocolPath", full->protocolPath},
+                            {"createdMs", cm}, {"data", recData(*full)}});
+                    } catch(...) { continue; }
+                    if(static_cast<int>(items.size()) >= limit) break;
+                }
+                reply(http::status::ok, nlohmann::json{{"items", items}});
+                return;
+            }
+
+            if(target == "/internal/records/delete"){
+                const std::string id = body.value("recordId", "");
+                if(!std::regex_match(id, recIdRe)){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "invalid record id"}});
+                    return;
+                }
+                const bool ok = storage_.delete_record(recOwner, id, false);
+                reply(http::status::ok, nlohmann::json{{"deleted", ok}});
+                return;
+            }
+
+            reply(http::status::not_found, nlohmann::json{{"error", "unknown records route"}});
+            return;
+        } catch(const std::exception& e){
+            reply(http::status::bad_request, nlohmann::json{{"error", std::string("records request failed: ") + e.what()}});
+            return;
+        }
+    }
+    // MILAN-RECORDS-INTERNAL-END
     // MILAN-CHAT-INTERNAL-START
     // MILAN-CHAT-FED v1: each user's own DWN instance stores its copy; delivery is engine-to-engine
     if(target.rfind("/internal/chat/", 0) == 0 || target.rfind("/federation/chat/", 0) == 0){
