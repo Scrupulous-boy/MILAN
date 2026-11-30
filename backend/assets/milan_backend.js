@@ -1005,6 +1005,8 @@ app.post(["/auth/reset-password", "/api/auth/reset-password"], async function (r
 });
 
 require("./milan_posts.js")(app, pool, dwnSpaceDir, path, fs, checkQuota);
+require("./milan_settings.js")(app, pool, jwt, JWT_SECRET, bcrypt);
+app.all(/^\/api\//, function (req, res) { res.status(404).json({ error: "Not found" }); });
 app.get("*", (req, res) => {
   var f = path.join(__dirname, "../../frontend", req.path === "/" ? "index.html" : req.path);
   if (!fs.existsSync(f) && fs.existsSync(f + ".html")) f = f + ".html";

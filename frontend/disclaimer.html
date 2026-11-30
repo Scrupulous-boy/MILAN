@@ -64,50 +64,29 @@ ul{margin:0 0 16px 20px;color:#c2cbe0}li{margin-bottom:8px}
   <meta name="apple-mobile-web-app-title" content="MILAN">
   <meta name="msapplication-TileColor" content="#050e2b">
   <meta name="msapplication-config" content="/browserconfig.xml?v=20261108-brand1">
-<link rel="stylesheet" href="/milan.css?v=20261127"><style id="mobile-fix">
-html:root:root{position:static!important;inset:auto!important;width:100%!important;height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
-html:root:root body:not(.zz){position:static!important;inset:auto!important;height:auto!important;min-height:100vh!important;min-height:100dvh!important;overflow:visible!important;touch-action:pan-y;overscroll-behavior-y:auto;padding-bottom:env(safe-area-inset-bottom)}
-html:root:root body:not(.zz).milan-drawer-open,html:root:root body:not(.zz).milan-mobile-menu-open{overflow:hidden!important}
-@media (max-width:780px){html:root:root #root,html:root:root #app,html:root:root .milan-container,html:root:root .hero-panel,html:root:root .login-card,html:root:root main,html:root:root .container,html:root:root .wrapper,html:root:root .page{height:auto!important;max-height:none!important;overflow:visible!important}}
-img,video,canvas,svg,table{max-width:100%}
-pre{max-width:100%;overflow-x:auto}
-</style>
-<style id="mobile-ui">
-@media (max-width:780px){
-:root{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-:root body{font-size:16px;line-height:1.65;overflow-wrap:break-word}
-:root body h1{font-size:clamp(1.65rem,7vw,2.2rem);line-height:1.2;letter-spacing:-.01em;margin:0 0 .6em}
-:root body h2{font-size:clamp(1.35rem,5.6vw,1.75rem);line-height:1.25;margin:1.4em 0 .5em}
-:root body h3{font-size:clamp(1.12rem,4.6vw,1.3rem);line-height:1.3;margin:1.2em 0 .4em}
-:root body p,:root body li{font-size:1rem;line-height:1.65}
-:root body p{margin:0 0 1em}
-:root body ul,:root body ol{padding-left:1.25em}
-:root body :is(p,li,td,th,a,code,span){overflow-wrap:anywhere}
-:root body :is(main,.container,.wrap,.wrapper){width:100%;max-width:100%;box-sizing:border-box;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
-:root body :is(section,article,div,header,footer,nav,aside){min-width:0}
-:root body :is(.grid,.cards,.card-grid,.compare-grid){grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
-:root body table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-:root body :is(img,video,canvas,svg){max-width:100%;height:auto}
-:root body iframe{max-width:100%}
-:root body pre{white-space:pre-wrap;word-break:break-word;max-width:100%;overflow-x:auto}
-:root body :is(.btn,.button,.cta){min-height:44px;display:inline-flex;align-items:center;justify-content:center}
-}
-</style>
-<style id="mobile-ui2">@media (max-width:780px){
-:root .eyebrow{font-size:13px!important}
-}</style>
-<style id="mobile-ui3">@media (max-width:780px){
-#milan-mic-btn,#milan-fab,#milan-ptr,.milan-cmd-shortcut{display:none!important}
-}</style>
-<style id="mobile-ui4">
-html:root:root body:not(.zz){display:block!important;flex-direction:initial!important;align-items:normal!important;justify-content:normal!important;padding:0!important}
-</style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <script src="/pwa-install.js?v=20261127f"></script>
 <script type="speculationrules" id="milan-speculation">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/"}},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/milan-pay*"}},{"not":{"href_matches":"/admin*"}},{"not":{"href_matches":"/chat*"}},{"not":{"href_matches":"/reset-password*"}},{"not":{"href_matches":"/verify-email*"}},{"not":{"selector_matches":"[data-no-prerender],[target=_blank],[download]"}}]},"eagerness":"moderate"}],"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/admin*"}}]},"eagerness":"moderate"}]}</script>
+<link rel="stylesheet" href="/milan-theme.css?v=20261130h" id="milan-theme">
+<script src="/milan-nav.js?v=20261130h" defer id="milan-nav"></script>
+<style id="about-type">
+html:root:root body main.wrap{max-width:820px;margin:0 auto;padding:30px 18px 56px;box-sizing:border-box;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#f7f9ff}
+html:root:root body main.wrap .eyebrow{display:inline-flex;align-items:center;gap:8px;margin:0 0 12px;font-size:10px;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:#96a5c4}
+html:root:root body main.wrap .eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:#fbbf24;box-shadow:0 0 12px rgba(251,191,36,.6)}
+html:root:root body main.wrap h1{margin:0 0 22px;font-size:clamp(2.6rem,9vw,4.6rem);font-weight:800;line-height:.98;letter-spacing:-.05em;background:linear-gradient(135deg,#fff 18%,#fbbf24 52%,#e879f9 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+html:root:root body main.wrap .callout{margin:0 0 12px;padding:20px 22px;border-radius:22px;border:1px solid rgba(148,163,184,.15);background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015));color:#c3cde3;font-size:16px;line-height:1.75}
+html:root:root body main.wrap .callout b{color:#fbbf24;font-weight:800}
+html:root:root body main.wrap h2{margin:36px 0 10px;font-size:clamp(19px,4.8vw,22px);font-weight:800;line-height:1.3;letter-spacing:-.02em;color:#f7f9ff}
+html:root:root body main.wrap p{margin:0 0 12px;font-size:16px;line-height:1.85;color:#aab5ce}
+html:root:root body main.wrap a{color:#8fb0ff;text-decoration:underline;text-decoration-color:rgba(143,176,255,.35);text-underline-offset:3px}
+html:root:root body main.wrap a:active{opacity:.75}
+html:root:root body main.wrap .foot{display:flex;flex-direction:column;gap:8px;margin-top:40px;padding-top:20px;border-top:1px solid rgba(148,163,184,.15);font-size:13px;line-height:1.7;color:#6f80a6}
+html:root:root body main.wrap .foot a{color:#96a5c4;text-decoration:none}
+@media (max-width:620px){html:root:root body main.wrap{padding:22px 16px 44px}html:root:root body main.wrap .callout{padding:16px 18px;border-radius:18px}html:root:root body main.wrap h2{margin-top:30px}}
+</style>
 </head>
-<body>
+<body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
 <nav class="nav"><div class="nav-in">
   <a class="brand" href="/"><img src="/assets/milan-logo-circle.png" alt="MILAN">MILAN</a>
   <div class="nav-links"><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/app">Open app</a></div>
@@ -116,32 +95,36 @@ html:root:root body:not(.zz){display:block!important;flex-direction:initial!impo
 <main class="wrap">
   <div class="eyebrow">Legal</div>
   <h1>Disclaimer</h1>
-  <div class="updated">Last updated: July 2, 2026</div>
-
   <div class="callout">
-    <b>In plain words:</b> Our guides and comparisons are written honestly, based on our own research and experience. They are general information — not professional advice — and we don't take money to rank any product.
+    <b>In plain words:</b> MILAN's guides and comparisons are written honestly, from our own research and testing. They are general information, not professional advice, and nobody pays us to recommend anything.
   </div>
 
   <h2>1. General information only</h2>
-  <p>All information on milanlife.in — including our guides on <a href="/decentralized-social-media">decentralized social media</a>, <a href="/social-media-privacy">social media privacy</a>, <a href="/what-is-web5">Web5</a>, and <a href="/best-social-media-apps">app comparisons</a> — is published in good faith and for general information purposes only. While we work to keep content accurate and up to date, MILAN makes no warranties about the completeness, reliability or accuracy of this information. Any action you take based on this website is at your own discretion.</p>
+  <p>Everything on milanlife.in, including our guides on <a href="/decentralized-social-media">decentralized social media</a>, <a href="/social-media-privacy">social media privacy</a>, <a href="/what-is-web5">Web5</a> and <a href="/decentralized-web-node">Decentralized Web Nodes (DWN)</a>, is shared for general information. We work hard to keep it accurate, but technology, products and laws change quickly, so we cannot promise that every detail is complete or current.</p>
 
   <h2>2. Not professional advice</h2>
-  <p>Nothing on this website constitutes legal, financial, security or other professional advice. Privacy laws (such as GDPR, CCPA and India's DPDP Act) apply differently to different situations — for decisions that matter, consult a qualified professional.</p>
+  <p>Nothing on this website is legal, financial, security or other professional advice. Privacy laws such as the GDPR, the CCPA and India's Digital Personal Data Protection Act apply differently to different situations. For decisions that matter to you or your organisation, please speak to a qualified professional.</p>
 
   <h2>3. Reviews and comparisons</h2>
-  <p>Our platform comparisons (for example, MILAN vs other social networks) are based on publicly available information, our own testing and our stated privacy-first criteria. MILAN is our own product, and we say so clearly wherever it appears in a comparison. We do not accept payment, sponsorship or affiliate commissions to rank or recommend any product. Features and pricing of third-party platforms may change after publication — verify current details on the respective official sites.</p>
+  <p>Our comparisons between MILAN and other social networks are based on publicly available information, our own testing and our privacy-first criteria. MILAN is our own product, so we have a clear interest in it. We aim to be fair, to say where other platforms do well, and to correct mistakes when someone points them out.</p>
 
   <h2>4. No affiliate or sponsored links</h2>
-  <p>This website currently contains no affiliate links, sponsored posts or paid placements. If that ever changes, affected pages will carry a clear disclosure at the top.</p>
+  <p>This website has no affiliate links, sponsored posts or paid placements. If that ever changes, the affected pages will show a clear disclosure at the top.</p>
 
-  <h2>5. External links</h2>
-  <p>Our content may link to external websites. We do not control their content, accuracy or privacy practices, and a link does not imply endorsement. Check the legal and privacy pages of any site you visit.</p>
+  <h2>5. Music and third-party content</h2>
+  <p>MILAN Music lets you search and play tracks that come from third-party sources. All songs, artwork and artist names belong to their respective owners. MILAN does not claim ownership of this content, and what is available can change without notice.</p>
 
-  <h2>6. Consent</h2>
-  <p>By using this website, you consent to this disclaimer and agree to its terms.</p>
+  <h2>6. AI features</h2>
+  <p>Some MILAN features use artificial intelligence to write text or make suggestions. AI answers can be incomplete or wrong. Treat them as a starting point, check anything important yourself, and do not rely on them for medical, legal or financial decisions.</p>
 
-  <h2>7. Contact</h2>
-  <p>Questions? Email <a href="mailto:support@milanlife.in">support@milanlife.in</a>. MILAN was founded by Nitesh Pandey and is hosted at milanlife.in.</p>
+  <h2>7. External links</h2>
+  <p>Our pages may link to other websites. We do not control their content, accuracy or privacy practices, and a link does not mean we endorse them. Please read the legal and privacy pages of any site you visit.</p>
+
+  <h2>8. Consent</h2>
+  <p>By using this website, you agree to this disclaimer.</p>
+
+  <h2>9. Contact</h2>
+  <p>Questions about this disclaimer? Email <a href="mailto:support@milanlife.in">support@milanlife.in</a>. MILAN was founded by Nitesh Pandey.</p>
 
   <div class="foot">
     <span>MILAN · Your Space. Your People.</span>
@@ -150,5 +133,5 @@ html:root:root body:not(.zz){display:block!important;flex-direction:initial!impo
 </main>
 
 
-<script src="/milan.min.js?v=20261127h" defer></script></body>
+</body>
 </html>

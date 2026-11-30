@@ -129,50 +129,47 @@ h1{
   <meta name="apple-mobile-web-app-title" content="MILAN">
   <meta name="msapplication-TileColor" content="#050e2b">
   <meta name="msapplication-config" content="/browserconfig.xml?v=20261108-brand1">
-<link rel="stylesheet" href="/milan.css?v=20261127"><style id="mobile-fix">
-html:root:root{position:static!important;inset:auto!important;width:100%!important;height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
-html:root:root body:not(.zz){position:static!important;inset:auto!important;height:auto!important;min-height:100vh!important;min-height:100dvh!important;overflow:visible!important;touch-action:pan-y;overscroll-behavior-y:auto;padding-bottom:env(safe-area-inset-bottom)}
-html:root:root body:not(.zz).milan-drawer-open,html:root:root body:not(.zz).milan-mobile-menu-open{overflow:hidden!important}
-@media (max-width:780px){html:root:root #root,html:root:root #app,html:root:root .milan-container,html:root:root .hero-panel,html:root:root .login-card,html:root:root main,html:root:root .container,html:root:root .wrapper,html:root:root .page{height:auto!important;max-height:none!important;overflow:visible!important}}
-img,video,canvas,svg,table{max-width:100%}
-pre{max-width:100%;overflow-x:auto}
-</style>
-<style id="mobile-ui">
-@media (max-width:780px){
-:root{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-:root body{font-size:16px;line-height:1.65;overflow-wrap:break-word}
-:root body h1{font-size:clamp(1.65rem,7vw,2.2rem);line-height:1.2;letter-spacing:-.01em;margin:0 0 .6em}
-:root body h2{font-size:clamp(1.35rem,5.6vw,1.75rem);line-height:1.25;margin:1.4em 0 .5em}
-:root body h3{font-size:clamp(1.12rem,4.6vw,1.3rem);line-height:1.3;margin:1.2em 0 .4em}
-:root body p,:root body li{font-size:1rem;line-height:1.65}
-:root body p{margin:0 0 1em}
-:root body ul,:root body ol{padding-left:1.25em}
-:root body :is(p,li,td,th,a,code,span){overflow-wrap:anywhere}
-:root body :is(main,.container,.wrap,.wrapper){width:100%;max-width:100%;box-sizing:border-box;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
-:root body :is(section,article,div,header,footer,nav,aside){min-width:0}
-:root body :is(.grid,.cards,.card-grid,.compare-grid){grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
-:root body table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-:root body :is(img,video,canvas,svg){max-width:100%;height:auto}
-:root body iframe{max-width:100%}
-:root body pre{white-space:pre-wrap;word-break:break-word;max-width:100%;overflow-x:auto}
-:root body :is(.btn,.button,.cta){min-height:44px;display:inline-flex;align-items:center;justify-content:center}
-}
-</style>
-<style id="mobile-ui2">@media (max-width:780px){
-:root .eyebrow{font-size:13px!important}
-}</style>
-<style id="mobile-ui3">@media (max-width:780px){
-#milan-mic-btn,#milan-fab,#milan-ptr,.milan-cmd-shortcut{display:none!important}
-}</style>
-<style id="mobile-ui4">
-html:root:root body:not(.zz){display:block!important;flex-direction:initial!important;align-items:normal!important;justify-content:normal!important;padding:0!important}
-</style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <script src="/pwa-install.js?v=20261127f"></script>
 <script type="speculationrules" id="milan-speculation">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/"}},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/milan-pay*"}},{"not":{"href_matches":"/admin*"}},{"not":{"href_matches":"/chat*"}},{"not":{"href_matches":"/reset-password*"}},{"not":{"href_matches":"/verify-email*"}},{"not":{"selector_matches":"[data-no-prerender],[target=_blank],[download]"}}]},"eagerness":"moderate"}],"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/admin*"}}]},"eagerness":"moderate"}]}</script>
+<link rel="stylesheet" href="/milan-theme.css?v=20261130h" id="milan-theme">
+<script src="/milan-nav.js?v=20261130h" defer id="milan-nav"></script>
+<style id="about-type">
+html:root:root body main.wrap{max-width:820px;margin:0 auto;padding:30px 18px 56px;box-sizing:border-box;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#f7f9ff}
+html:root:root body main.wrap .eyebrow{display:inline-flex;align-items:center;gap:8px;margin:0 0 12px;font-size:10px;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:#96a5c4}
+html:root:root body main.wrap .eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:#fbbf24;box-shadow:0 0 12px rgba(251,191,36,.6)}
+html:root:root body main.wrap h1{margin:0 0 22px;font-size:clamp(2.6rem,9vw,4.6rem);font-weight:800;line-height:.98;letter-spacing:-.05em;background:linear-gradient(135deg,#fff 18%,#fbbf24 52%,#e879f9 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+html:root:root body main.wrap .callout{margin:0 0 12px;padding:20px 22px;border-radius:22px;border:1px solid rgba(148,163,184,.15);background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015));color:#c3cde3;font-size:16px;line-height:1.75}
+html:root:root body main.wrap .callout b{color:#fbbf24;font-weight:800}
+html:root:root body main.wrap h2{margin:36px 0 10px;font-size:clamp(19px,4.8vw,22px);font-weight:800;line-height:1.3;letter-spacing:-.02em;color:#f7f9ff}
+html:root:root body main.wrap h3{margin:22px 0 8px;font-size:17px;font-weight:800;color:#f7f9ff}
+html:root:root body main.wrap p{margin:0 0 12px;font-size:16px;line-height:1.85;color:#aab5ce}
+html:root:root body main.wrap ul{margin:0 0 14px;padding:0;list-style:none}
+html:root:root body main.wrap li{position:relative;margin:0 0 10px;padding-left:20px;font-size:16px;line-height:1.75;color:#aab5ce}
+html:root:root body main.wrap li::before{content:"";position:absolute;left:2px;top:.72em;width:7px;height:7px;border-radius:50%;background:#fbbf24}
+html:root:root body main.wrap strong,html:root:root body main.wrap b{color:#e7ecfb}
+html:root:root body main.wrap a{color:#8fb0ff;text-decoration:underline;text-decoration-color:rgba(143,176,255,.35);text-underline-offset:3px}
+html:root:root body main.wrap table{width:100%;border-collapse:separate;border-spacing:0;margin:10px 0 16px;border:1px solid rgba(148,163,184,.15);border-radius:20px;overflow:hidden;background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015))}
+html:root:root body main.wrap th{padding:12px 16px;text-align:left;font-size:10px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:#96a5c4;border-bottom:1px solid rgba(148,163,184,.15)}
+html:root:root body main.wrap td{padding:14px 16px;vertical-align:top;font-size:15px;line-height:1.6;color:#aab5ce;border-bottom:1px solid rgba(148,163,184,.1)}
+html:root:root body main.wrap tr:last-child td{border-bottom:0}
+html:root:root body main.wrap td:first-child{color:#f7f9ff;font-weight:700}
+html:root:root body main.wrap .foot{display:flex;flex-direction:column;gap:8px;margin-top:40px;padding-top:20px;border-top:1px solid rgba(148,163,184,.15);font-size:13px;line-height:1.7;color:#6f80a6}
+html:root:root body main.wrap .foot a{color:#96a5c4;text-decoration:none}
+@media (max-width:640px){
+html:root:root body main.wrap{padding:22px 16px 44px}
+html:root:root body main.wrap .callout{padding:16px 18px;border-radius:18px}
+html:root:root body main.wrap h2{margin-top:30px}
+html:root:root body main.wrap table,html:root:root body main.wrap tbody,html:root:root body main.wrap tr,html:root:root body main.wrap td{display:block;width:100%;box-sizing:border-box}
+html:root:root body main.wrap table{border:0;background:none;border-radius:0;overflow:visible}
+html:root:root body main.wrap thead,html:root:root body main.wrap tr:has(th){display:none}
+html:root:root body main.wrap tr{margin:0 0 10px;padding:14px 16px;border:1px solid rgba(148,163,184,.15);border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015))}
+html:root:root body main.wrap td{padding:2px 0;border:0}
+}
+</style>
 </head>
-<body>
+<body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
 <nav class="nav"><div class="nav-in">
   <a class="brand" href="/"><img src="/assets/milan-logo-circle.png" alt="MILAN">MILAN</a>
   <div class="nav-links"><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/app">Open app</a></div>
@@ -181,8 +178,6 @@ html:root:root body:not(.zz){display:block!important;flex-direction:initial!impo
 <main class="wrap">
   <div class="eyebrow">Legal</div>
   <h1>Privacy Policy</h1>
-  <div class="updated">Last updated: July 2, 2026</div>
-
   <div class="callout">
     <b>The short version:</b> MILAN is private by default. Your posts are yours, stored in your own Decentralized Web Node. We don't run ads, we don't track you across the web, and we never sell your data.
   </div>
@@ -249,5 +244,5 @@ html:root:root body:not(.zz){display:block!important;flex-direction:initial!impo
 </main>
 
 
-<script src="/milan.min.js?v=20261127h" defer></script></body>
+</body>
 </html>

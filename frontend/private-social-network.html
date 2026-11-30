@@ -72,52 +72,14 @@
   <meta name="apple-mobile-web-app-title" content="MILAN">
   <meta name="msapplication-TileColor" content="#050e2b">
   <meta name="msapplication-config" content="/browserconfig.xml?v=20261108-brand1">
-<link rel="stylesheet" href="/milan.css?v=20261127"><style id="mobile-fix">
-html:root:root{position:static!important;inset:auto!important;width:100%!important;height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
-html:root:root body:not(.zz){position:static!important;inset:auto!important;height:auto!important;min-height:100vh!important;min-height:100dvh!important;overflow:visible!important;touch-action:pan-y;overscroll-behavior-y:auto;padding-bottom:env(safe-area-inset-bottom)}
-html:root:root body:not(.zz).milan-drawer-open,html:root:root body:not(.zz).milan-mobile-menu-open{overflow:hidden!important}
-@media (max-width:780px){html:root:root #root,html:root:root #app,html:root:root .milan-container,html:root:root .hero-panel,html:root:root .login-card,html:root:root main,html:root:root .container,html:root:root .wrapper,html:root:root .page{height:auto!important;max-height:none!important;overflow:visible!important}}
-img,video,canvas,svg,table{max-width:100%}
-pre{max-width:100%;overflow-x:auto}
-</style>
-<style id="mobile-ui">
-@media (max-width:780px){
-:root{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-:root body{font-size:16px;line-height:1.65;overflow-wrap:break-word}
-:root body h1{font-size:clamp(1.65rem,7vw,2.2rem);line-height:1.2;letter-spacing:-.01em;margin:0 0 .6em}
-:root body h2{font-size:clamp(1.35rem,5.6vw,1.75rem);line-height:1.25;margin:1.4em 0 .5em}
-:root body h3{font-size:clamp(1.12rem,4.6vw,1.3rem);line-height:1.3;margin:1.2em 0 .4em}
-:root body p,:root body li{font-size:1rem;line-height:1.65}
-:root body p{margin:0 0 1em}
-:root body ul,:root body ol{padding-left:1.25em}
-:root body :is(p,li,td,th,a,code,span){overflow-wrap:anywhere}
-:root body :is(main,.container,.wrap,.wrapper){width:100%;max-width:100%;box-sizing:border-box;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
-:root body :is(section,article,div,header,footer,nav,aside){min-width:0}
-:root body :is(.grid,.cards,.card-grid,.compare-grid){grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
-:root body table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-:root body :is(img,video,canvas,svg){max-width:100%;height:auto}
-:root body iframe{max-width:100%}
-:root body pre{white-space:pre-wrap;word-break:break-word;max-width:100%;overflow-x:auto}
-:root body :is(.btn,.button,.cta){min-height:44px;display:inline-flex;align-items:center;justify-content:center}
-}
-</style>
-<style id="mobile-ui2">@media (max-width:780px){
-:root nav.bc,:root .private-nav a,:root .private-crumbs,:root .eyebrow,:root .section-kicker,:root .primary-btn,:root .secondary-btn,:root .hero-tags span,:root .stage-core span,:root .stage-card small,:root .stage-icon,:root .num,:root .card-label,:root .app-row small,:root .milan-mini small,:root .model-list span,:root .milan-card>a,:root .versus,:root .avatar,:root .permission-user small,:root .permission-card small,:root .permission-note,:root .experience-grid article>span,:root .experience-grid p,:root .stack-item small,:root .faq-grid p,:root .private-footer,:root .stage-card b{font-size:13px!important}
-:root .stage-glow{max-width:100%!important;box-sizing:border-box!important}
-}</style>
-<style id="mobile-ui3">@media (max-width:780px){
-:root .private-hero,:root .privacy-pillars,:root .alternative-grid,:root .permission-board,:root .experience-grid,:root .tech-section,:root .faq-grid{grid-template-columns:minmax(0,1fr)!important}
-#milan-mic-btn,#milan-fab,#milan-ptr,.milan-cmd-shortcut{display:none!important}
-}</style>
-<style id="mobile-ui4">
-html:root:root body:not(.zz){display:block!important;flex-direction:initial!important;align-items:normal!important;justify-content:normal!important;padding:0!important}
-</style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <script src="/pwa-install.js?v=20261127f"></script>
 <script type="speculationrules" id="milan-speculation">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/"}},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/milan-pay*"}},{"not":{"href_matches":"/admin*"}},{"not":{"href_matches":"/chat*"}},{"not":{"href_matches":"/reset-password*"}},{"not":{"href_matches":"/verify-email*"}},{"not":{"selector_matches":"[data-no-prerender],[target=_blank],[download]"}}]},"eagerness":"moderate"}],"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/admin*"}}]},"eagerness":"moderate"}]}</script>
+<link rel="stylesheet" href="/milan-theme.css?v=20261130h" id="milan-theme">
+<script src="/milan-nav.js?v=20261130h" defer id="milan-nav"></script>
 </head>
-<body>
+<body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
 <div class="private-page">
 
   <header class="private-topbar">
@@ -1565,5 +1527,5 @@ a{text-decoration:none;color:inherit}
 })();
 </script>
 
-<script src="/milan.min.js?v=20261127h" defer></script></body>
+</body>
 </html>

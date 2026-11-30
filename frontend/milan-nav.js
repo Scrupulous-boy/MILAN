@@ -1,0 +1,31 @@
+(function(){
+var MQ=window.matchMedia('(max-width:900px)');
+var LINKS=[['/','Home'],['/about','About MILAN'],['/decentralized-social-media','Decentralized Social Media'],['/decentralized-web-node','Decentralized Web Node'],['/what-is-web5','What is Web5?'],['/web5-ecosystem','Web5 Ecosystem'],['/private-social-network','Private Social Network'],['/social-media-privacy','Social Media Privacy'],['/best-social-media-apps','Best Social Media Apps'],['/music','Free Music'],['/chat/','Messages'],['/settings','Settings'],['/storage-upgrade','Storage Plans'],['/launch','Launch Center'],['/privacy','Privacy Policy'],['/terms','Terms of Use'],['/cookie-policy','Cookie Policy'],['/disclaimer','Disclaimer']];
+var LOGO='<img src="/assets/milan-logo-circle.png" alt="MILAN logo" width="32" height="32"><span>MILAN</span>';
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function norm(p){return (p||'').split('#')[0].split('?')[0].replace(/\.html$/,'').replace(/\/index$/,'').replace(/\/$/,'')||'/'}
+function build(){
+ if(document.getElementById('mp-drawer'))return;
+ var path=norm(location.pathname);
+ document.querySelectorAll('.dwn-bar,.private-topbar,.privacy-topbar,.web5-topbar,header.header,body>header,body>nav,body>div>header:first-child').forEach(function(el){
+  var r=el.getBoundingClientRect();if(r.top<100&&el.offsetHeight>0&&el.offsetHeight<140&&!el.querySelector('input,select,textarea'))el.classList.add('mp-hide-m')});
+ var bar=document.createElement('header');bar.id='mp-bar';
+ bar.innerHTML='<a class="mp-brand" href="/">'+LOGO+'</a><button type="button" class="mp-burger" aria-label="Open menu"><span></span><span></span><span></span></button>';
+ document.body.insertBefore(bar,document.body.firstChild);document.body.classList.add('mp-has-bar');
+ var h='<div class="md-head"><a class="mp-brand" href="/">'+LOGO+'</a><button class="md-close" type="button" aria-label="Close menu">\u00d7</button></div>';
+ h+='<div class="md-sec">Explore</div><nav class="md-nav">';
+ LINKS.forEach(function(l){h+='<a class="md-item'+(norm(l[0])===path?' is-active':'')+'" href="'+esc(l[0])+'">'+esc(l[1])+'</a>'});
+ h+='</nav><a class="md-cta" href="/app">Enter MILAN \u2192</a>';
+ var ov=document.createElement('div');ov.id='mp-ov';
+ var d=document.createElement('aside');d.id='mp-drawer';d.setAttribute('aria-label','Menu');d.setAttribute('aria-hidden','true');d.innerHTML=h;
+ document.body.appendChild(ov);document.body.appendChild(d);
+ function open(){document.documentElement.classList.add('mp-open');d.setAttribute('aria-hidden','false')}
+ function close(){document.documentElement.classList.remove('mp-open');d.setAttribute('aria-hidden','true')}
+ bar.querySelector('.mp-burger').addEventListener('click',function(e){e.preventDefault();e.stopPropagation();open()});
+ ov.addEventListener('click',close);d.querySelector('.md-close').addEventListener('click',close);
+ d.addEventListener('click',function(e){if(e.target.closest('a'))close()});
+ document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+ if(MQ.addEventListener)MQ.addEventListener('change',function(){if(!MQ.matches)close()});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();

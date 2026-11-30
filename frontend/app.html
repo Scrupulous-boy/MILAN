@@ -1,6 +1,16 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script id="milan-avatar-sync">(function(){
+var did="";try{did=localStorage.getItem("milan_did")||""}catch(e){}
+function ver(){try{return localStorage.getItem("milan_avatar_v")||"1"}catch(e){return"1"}}
+function refresh(v){if(!did)return;document.querySelectorAll("img").forEach(function(img){var s=img.getAttribute("src")||"";if(s.indexOf("/avatar/"+did)>=0){img.removeAttribute("hidden");img.style.removeProperty("display");img.src=s.split("?")[0]+"?v="+v}});window.dispatchEvent(new CustomEvent("milan:avatar",{detail:{v:v}}))}
+var bc=null;try{bc=new BroadcastChannel("milan-avatar");bc.onmessage=function(e){refresh(e.data)}}catch(e){}
+function bump(){var v=String(Date.now());try{localStorage.setItem("milan_avatar_v",v)}catch(e){}try{bc&&bc.postMessage(v)}catch(e){}refresh(v)}
+addEventListener("storage",function(e){if(e.key==="milan_avatar_v"&&e.newValue)refresh(e.newValue)});
+var F=window.fetch;window.fetch=function(u,o){var p=F.apply(this,arguments);try{var url=typeof u==="string"?u:(u&&u.url)||"";var m=String((o&&o.method)||(u&&u.method)||"GET").toUpperCase();if(/\/api\/profile(\/avatar)?(\?|$)/.test(url)&&m!=="GET")p.then(function(r){if(r&&r.ok)bump()},function(){})}catch(e){}return p};
+window.milanAvatarBump=bump;window.milanAvatarUrl=function(d){return"/api/avatar/"+(d||did)+"?v="+ver()};
+})();</script>
 <script id="milan-scroll-calm">(function(){var last=0;function m(){last=Date.now()}["scroll","touchmove","wheel"].forEach(function(t){window.addEventListener(t,m,{passive:true,capture:true})});var S=window.setInterval;window.setInterval=function(f,ms){if(typeof f!=="function")return S.apply(window,arguments);var a=[].slice.call(arguments,2);return S.call(window,function(){if(Date.now()-last<250)return;return f.apply(this,a)},ms)}})();</script><script id="milan-passive">(function(){var ok=false;try{var o=Object.defineProperty({},"passive",{get:function(){ok=true}});window.addEventListener("t",null,o)}catch(e){}if(!ok)return;var A=EventTarget.prototype.addEventListener,T={touchstart:1,touchmove:1,wheel:1,mousewheel:1};EventTarget.prototype.addEventListener=function(t,f,o){if(T[t]){if(o==null||typeof o==="boolean")o={capture:!!o,passive:true};else if(typeof o==="object"&&o.passive===undefined)o=Object.assign({},o,{passive:true})}return A.call(this,t,f,o)}})();</script><script id="milan-mo-batch">(function(){var O=window.MutationObserver;if(!O||O.__milanBatched)return;var raf=window.requestAnimationFrame?function(f){window.requestAnimationFrame(f)}:function(f){setTimeout(f,16)};function P(cb){var recs=[],sched=0,o=new O(function(r){for(var i=0;i<r.length;i++)recs.push(r[i]);if(sched)return;sched=1;raf(function(){sched=0;var x=recs;recs=[];if(!x.length)return;try{cb.call(o,x,o)}catch(e){console.error(e)}})});var d=o.disconnect.bind(o);o.disconnect=function(){recs=[];d()};return o}P.prototype=O.prototype;P.__milanBatched=1;window.MutationObserver=P})();</script><script src="/logout-trace.js?v=3"></script>
 
 
@@ -2263,6 +2273,125 @@ html:root:root body:not(.zz){background-attachment:scroll!important}
 html:root:root body:not(.zz) :is(.milan-home-feed,#feed,.feed,#feedList,.feed-list,#postsList,.posts)>*{content-visibility:auto;contain-intrinsic-size:auto 480px}
 html:root:root body:not(.zz) #peopleConnectList>*{content-visibility:auto;contain-intrinsic-size:auto 76px}
 }
+</style>
+<style id="mcc-cards">
+html:root:root body #milanControlBody .mcc-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))!important;gap:14px!important;align-items:stretch!important}
+html:root:root body #milanControlBody .mcc-card{display:flex!important;flex-direction:column!important;height:100%!important;min-height:200px!important;margin:0!important;padding:20px 20px 18px!important;box-sizing:border-box!important;border-radius:22px!important;border:1px solid rgba(148,163,184,.15)!important;background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015))!important;box-shadow:none!important}
+html:root:root body #milanControlBody .mcc-card h3{margin:0 0 6px!important;font-size:18px!important;font-weight:800!important;letter-spacing:-.02em!important;color:#f7f9ff!important}
+html:root:root body #milanControlBody .mcc-muted{color:#aab5ce!important;font-size:14px!important;line-height:1.65!important}
+html:root:root body #milanControlBody .mcc-status{display:flex!important;align-items:center!important;gap:8px!important;margin:14px 0 0!important;color:#c3cde3!important;font-size:14px!important;font-weight:700!important}
+html:root:root body #milanControlBody .mcc-actions{margin-top:auto!important;padding-top:16px!important;display:flex!important;flex-wrap:wrap!important;gap:8px!important}
+html:root:root body #milanControlBody .mcc-actions button{min-height:42px!important;padding:0 16px!important;border-radius:12px!important;font:800 14px Inter,system-ui,sans-serif!important;cursor:pointer}
+html:root:root body #milanControlBody .mcc-actions button.primary{border:0!important;color:#071020!important;background:linear-gradient(135deg,#f59e0b,#fbbf24,#d946ef)!important}
+@media (max-width:620px){html:root:root body #milanControlBody .mcc-grid{grid-template-columns:1fr!important}html:root:root body #milanControlBody .mcc-card{min-height:0!important;padding:16px!important;border-radius:18px!important}}
+</style>
+<style id="fab-center">
+html:root:root body #milanControlFab{display:grid!important;place-items:center!important;width:48px!important;height:48px!important;min-width:48px!important;max-width:48px!important;aspect-ratio:1/1!important;padding:0!important;border-radius:50%!important;font-size:0!important;line-height:0!important;color:#fff!important;overflow:hidden!important;box-sizing:border-box!important}
+html:root:root body #milanControlFab::before,html:root:root body #milanControlFab::after{content:none!important;display:none!important}
+html:root:root body #milanControlFab>*:not(svg){display:none!important}
+html:root:root body #milanControlFab svg.fab-gear{display:block!important;width:22px!important;height:22px!important;margin:0!important;position:static!important;transform:none!important;pointer-events:none}
+</style>
+<script id="fab-icon">(function(){var G='<svg class="fab-gear" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+function fix(){var b=document.getElementById("milanControlFab");if(!b)return false;if(!b.querySelector("svg.fab-gear")){b.innerHTML=G;b.setAttribute("aria-label","Settings and control center");}return true}
+if(!fix()){var mo=new MutationObserver(function(){if(fix())mo.disconnect()});mo.observe(document.documentElement,{childList:true,subtree:true});setTimeout(function(){mo.disconnect()},15000)}})();</script>
+<style id="mcc-profile-css">
+#mpe-ov{position:fixed;inset:0;z-index:100000;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,18,.72)}
+#mpe-ov.open{display:flex}
+#mpe{width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:20px;border-radius:24px;border:1px solid rgba(148,163,184,.16);background:linear-gradient(180deg,#101a33,#0a1226);box-shadow:0 30px 90px rgba(0,0,0,.55);color:#f7f9ff;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-sizing:border-box;animation:mpeIn .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes mpeIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+#mpe .mpe-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px}
+#mpe h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.03em;background:linear-gradient(135deg,#fff 18%,#fbbf24 60%,#e879f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+#mpe .mpe-x{width:38px;height:38px;border:0;border-radius:12px;background:rgba(255,255,255,.06);color:#c3cbe0;font-size:22px;cursor:pointer}
+#mpe .mpe-id{display:flex;align-items:center;gap:12px;margin:0 0 6px;padding:14px;border-radius:18px;border:1px solid rgba(148,163,184,.15);background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015))}
+#mpe .mpe-av{flex:0 0 48px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:20px;color:#071020;background:linear-gradient(135deg,#f59e0b,#fbbf24,#d946ef)}
+#mpe .mpe-who{min-width:0;flex:1}
+#mpe .mpe-name{font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mpe .mpe-did{margin-top:2px;font:12px ui-monospace,Menlo,Consolas,monospace;color:#96a5c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mpe .mpe-copy{flex:0 0 auto;min-height:36px;padding:0 12px;border-radius:10px;border:1px solid rgba(148,163,184,.2);background:rgba(255,255,255,.05);color:#d8e0ef;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}
+#mpe label{display:block;margin:14px 0 0;font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#96a5c4}
+#mpe input,#mpe textarea{display:block;width:100%;margin-top:6px;min-height:46px;padding:11px 14px;border-radius:12px;border:1px solid rgba(148,163,184,.2);background:rgba(5,10,24,.6);color:#f7f9ff;font:500 16px Inter,system-ui,sans-serif;box-sizing:border-box;outline:none;text-transform:none;letter-spacing:0}
+#mpe textarea{min-height:92px;resize:vertical}
+#mpe input:focus,#mpe textarea:focus{border-color:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.15)}
+#mpe .mpe-count{display:block;margin-top:4px;text-align:right;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:#6f80a6}
+#mpe .mpe-msg{min-height:20px;margin:12px 0 0;font-size:14px;font-weight:700}
+#mpe .mpe-msg.ok{color:#62e6a3}#mpe .mpe-msg.bad{color:#ff8b8b}#mpe .mpe-msg.info{color:#96a5c4}
+#mpe .mpe-actions{display:flex;gap:10px;margin-top:14px}
+#mpe .mpe-actions button{flex:1;min-height:48px;border-radius:13px;font:800 15px Inter,system-ui,sans-serif;cursor:pointer}
+#mpe .mpe-cancel{border:1px solid rgba(148,163,184,.2);background:rgba(255,255,255,.05);color:#d8e0ef}
+#mpe .mpe-save{border:0;color:#071020;background:linear-gradient(135deg,#f59e0b,#fbbf24,#d946ef)}
+#mpe .mpe-save:disabled{opacity:.6}
+#mpe .mpe-more{display:block;margin-top:14px;text-align:center;color:#8fb0ff;font-size:14px;font-weight:700;text-decoration:none}
+#mpe-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100001;padding:11px 16px;border-radius:999px;background:#0b1430;border:1px solid rgba(251,191,36,.35);color:#fbbf24;font:800 14px Inter,system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+html.mpe-lock,html.mpe-lock body{overflow:hidden!important}
+#mpe .mpe-av{position:relative;overflow:hidden}
+#mpe .mpe-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+#mpe .mpe-photo{margin-top:6px;padding:0;border:0;background:none;color:#fbbf24;font:800 13px Inter,system-ui,sans-serif;cursor:pointer}
+
+@media (max-width:620px){#mpe-ov{align-items:flex-end;padding:0}#mpe{width:100%;max-height:92dvh;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}}
+
+/* compact icon buttons */
+#mpe .mpe-avw{position:relative;flex:0 0 56px;width:56px;height:56px}
+#mpe .mpe-avw .mpe-av{width:56px!important;height:56px!important;flex:none!important}
+#mpe .mpe-photo{position:absolute!important;right:-3px;bottom:-3px;width:26px!important;height:26px!important;min-height:0!important;margin:0!important;padding:0!important;display:grid!important;place-items:center!important;border-radius:8px!important;border:2px solid #0a1226!important;background:linear-gradient(135deg,#f59e0b,#fbbf24)!important;color:#071020!important;cursor:pointer}
+#mpe .mpe-didrow{display:flex;align-items:center;gap:6px;margin-top:4px;min-width:0}
+#mpe .mpe-didrow .mpe-did{margin:0!important;flex:1 1 auto;min-width:0}
+#mpe .mpe-copy{flex:0 0 28px!important;width:28px!important;height:28px!important;min-height:0!important;padding:0!important;display:grid!important;place-items:center!important;border-radius:8px!important;border:1px solid rgba(148,163,184,.25)!important;background:rgba(255,255,255,.06)!important;color:#d8e0ef!important;cursor:pointer}
+#mpe .mpe-copy:active,#mpe .mpe-photo:active{transform:scale(.92)}
+</style>
+<script id="mcc-profile-js">(function(){
+function tok(){try{return localStorage.getItem("milan_token")||""}catch(e){return""}}
+function sdid(){try{return localStorage.getItem("milan_did")||""}catch(e){return""}}
+var S=null,root=null;
+function $(s){return root.querySelector(s)}
+function toast(t){var o=document.getElementById("mpe-toast");if(o)o.remove();o=document.createElement("div");o.id="mpe-toast";o.textContent=t;document.body.appendChild(o);setTimeout(function(){o.remove()},2200)}
+function copy(t){if(!t){toast("DID not available");return}
+ function fb(){var x=document.createElement("textarea");x.value=t;x.style.cssText="position:fixed;opacity:0";document.body.appendChild(x);x.select();try{document.execCommand("copy");toast("DID copied")}catch(e){toast("Could not copy")}x.remove()}
+ if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(function(){toast("DID copied")},fb);else fb()}
+function msg(t,c){var m=$(".mpe-msg");m.textContent=t||"";m.className="mpe-msg "+(c||"")}
+function build(){if(root)return;root=document.createElement("div");root.id="mpe-ov";
+ root.innerHTML='<div id="mpe" role="dialog" aria-modal="true" aria-labelledby="mpe-t"><div class="mpe-head"><h2 id="mpe-t">Edit profile</h2><button type="button" class="mpe-x" aria-label="Close">\u00d7</button></div>'
+ +'<div class="mpe-id"><div class="mpe-avw"><div class="mpe-av"><img alt="" hidden><span>M</span></div><button type="button" class="mpe-photo" aria-label="Change photo" title="Change photo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button></div><div class="mpe-who"><div class="mpe-name">Your profile</div><div class="mpe-didrow"><div class="mpe-did">\u2014</div><button type="button" class="mpe-copy" aria-label="Copy DID" title="Copy DID"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></div></div>'
+ +'<label>Display name<input id="mpe-name" maxlength="80" autocomplete="name"></label>'
+ +'<label>Username<input id="mpe-user" maxlength="30" placeholder="letters, numbers, . or _" autocapitalize="off" autocomplete="username"></label>'
+ +'<label>Bio<textarea id="mpe-bio" maxlength="300" placeholder="A few words about you"></textarea><span class="mpe-count">0 / 300</span></label>'
+ +'<label>Website<input id="mpe-web" type="url" inputmode="url" placeholder="https://"></label>'
+ +'<div class="mpe-msg" role="status"></div><div class="mpe-actions"><button type="button" class="mpe-cancel">Cancel</button><button type="button" class="mpe-save">Save profile</button></div>'
+ +'<a class="mpe-more" href="/settings">More settings \u2192</a></div>';
+ document.body.appendChild(root);
+ root.addEventListener("click",function(e){if(e.target===root||e.target.closest(".mpe-x,.mpe-cancel"))close()});
+ $(".mpe-copy").onclick=function(){copy((S&&S.account&&S.account.did)||sdid())};
+ $("#mpe-bio").oninput=function(){$(".mpe-count").textContent=this.value.length+" / 300"};
+ $("#mpe-name").oninput=function(){paint()};
+ $(".mpe-save").onclick=save;$(".mpe-photo").onclick=function(){var inp=document.querySelector('input[type=file][accept*="image"]');if(inp)inp.click();else toast("Open the menu and tap your photo to change it")};window.addEventListener("milan:avatar",function(){if(root&&root.classList.contains("open"))paint()});
+ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&root.classList.contains("open"))close()});}
+function paint(){var n=$("#mpe-name").value.trim()||"Your profile";$(".mpe-name").textContent=n;$(".mpe-av span").textContent=(n.charAt(0)||"M").toUpperCase();var dd=(S&&S.account&&S.account.did)||sdid(),im=$(".mpe-av img");if(dd&&window.milanAvatarUrl){im.onload=function(){im.hidden=false;$(".mpe-av span").style.display="none"};im.onerror=function(){im.hidden=true;$(".mpe-av span").style.display=""};im.src=window.milanAvatarUrl(dd)}$(".mpe-did").textContent=(S&&S.account&&S.account.did)||sdid()||"\u2014"}
+function fill(){var p=(S&&S.profile)||{},a=(S&&S.account)||{};$("#mpe-name").value=p.display_name||"";$("#mpe-user").value=a.username||"";$("#mpe-bio").value=p.bio||"";$("#mpe-web").value=p.website||"";$(".mpe-count").textContent=($("#mpe-bio").value.length)+" / 300";paint()}
+function api(method,body){return fetch("/api/settings"+(method==="PUT"?"/account":""),{method:method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok()},body:body?JSON.stringify(body):undefined}).then(function(r){var t=r.headers.get("content-type")||"";if(t.indexOf("json")<0)throw new Error("Profile service is not available right now.");return r.json().then(function(d){if(r.status===401)throw new Error("Please log in again.");if(!r.ok)throw new Error(d.error||"Something went wrong.");return d})})}
+function open(){build();document.documentElement.classList.add("mpe-lock");root.classList.add("open");S=null;fill();msg("Loading your profile\u2026","info");
+ if(!tok()){msg("Please log in to edit your profile.","bad");return}
+ api("GET").then(function(d){S=d.settings||null;fill();msg("")}).catch(function(e){msg(e.message,"bad")});
+ setTimeout(function(){var i=$("#mpe-name");if(i&&window.innerWidth>620)i.focus()},50)}
+function close(){if(!root)return;root.classList.remove("open");document.documentElement.classList.remove("mpe-lock")}
+function save(){var b=$(".mpe-save");b.disabled=true;msg("Saving\u2026","info");
+ api("PUT",{display_name:$("#mpe-name").value.trim(),username:$("#mpe-user").value.trim(),bio:$("#mpe-bio").value.trim(),website:$("#mpe-web").value.trim(),language:(S&&S.account&&S.account.language)||"en-US"})
+ .then(function(){msg("Profile saved.","ok");toast("Profile saved")}).catch(function(e){msg(e.message,"bad")}).finally(function(){b.disabled=false})}
+document.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest("#mccProfileBtn,#mccDidBtn");if(!t)return;e.preventDefault();e.stopImmediatePropagation();
+ if(t.id==="mccDidBtn"){copy(sdid()||(S&&S.account&&S.account.did)||"");return}
+ var ov=document.getElementById("milanControlOverlay");if(ov)ov.classList.remove("open");open()},true);
+})();</script>
+<style id="drawer-icons">
+html body #milanMobileDrawer .mdp-cam{width:30px!important;height:30px!important;padding:0!important;border-radius:50%!important;font-size:0!important;line-height:0!important;color:transparent!important;background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23071020' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z'/%3E%3Ccircle cx='12' cy='13' r='4'/%3E%3C/svg%3E") center/15px 15px no-repeat,linear-gradient(135deg,#f59e0b,#fbbf24 55%,#f472b6)!important;border:2px solid #0b1224!important;box-shadow:0 6px 18px rgba(245,158,11,.45),0 0 0 1px rgba(251,191,36,.35)!important;cursor:pointer;overflow:hidden!important;transition:transform .15s ease}
+html body #milanMobileDrawer .mdp-cam>*,html body #milanMobileDrawer .mdp-cam::before,html body #milanMobileDrawer .mdp-cam::after{display:none!important;content:none!important}
+html body #milanMobileDrawer .mdp-cam:active{transform:scale(.92)}
+html body :is(#milanMobileDrawer,.milan-avatar-upload) :is(button,a,span,div):is([aria-label*="emove" i],[title*="emove" i],[class*="remove"],[class*="Remove"],[class*="delete"]):not(.mdp-cam){width:26px!important;height:26px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;font-size:0!important;line-height:0!important;color:transparent!important;background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff8b8b' stroke-width='2.8' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center/12px 12px no-repeat,rgba(11,18,36,.92)!important;border:1px solid rgba(248,113,113,.6)!important;box-shadow:0 6px 16px rgba(0,0,0,.4)!important;cursor:pointer;overflow:hidden!important;transition:transform .15s ease}
+html body :is(#milanMobileDrawer,.milan-avatar-upload) :is(button,a,span,div):is([aria-label*="emove" i],[title*="emove" i],[class*="remove"],[class*="Remove"],[class*="delete"]):not(.mdp-cam)>*,html body :is(#milanMobileDrawer,.milan-avatar-upload) :is(button,a,span,div):is([aria-label*="emove" i],[title*="emove" i],[class*="remove"],[class*="Remove"],[class*="delete"]):not(.mdp-cam)::before,html body :is(#milanMobileDrawer,.milan-avatar-upload) :is(button,a,span,div):is([aria-label*="emove" i],[title*="emove" i],[class*="remove"],[class*="Remove"],[class*="delete"]):not(.mdp-cam)::after{display:none!important;content:none!important}
+html body :is(#milanMobileDrawer,.milan-avatar-upload) :is(button,a,span,div):is([aria-label*="emove" i],[title*="emove" i],[class*="remove"],[class*="Remove"],[class*="delete"]):not(.mdp-cam):active{transform:scale(.92)}
+</style>
+<style id="mpe-cam-size">
+html body #mpe .mpe-photo{width:20px!important;height:20px!important;right:-4px!important;bottom:-6px!important;border-width:2px!important;border-radius:7px!important}
+html body #mpe .mpe-photo svg{width:11px!important;height:11px!important}
+html body #mpe .mpe-copy{flex:0 0 22px!important;width:22px!important;height:22px!important;border-radius:7px!important}
+html body #mpe .mpe-copy svg{width:11px!important;height:11px!important}
 </style>
 </body>
 </html>

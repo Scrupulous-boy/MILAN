@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,follow">
+<title>Launch Readiness · MILAN</title>
+<link rel="icon" type="image/png" sizes="96x96" href="/assets/favicon-96x96.png?v=20261108-brand1">
+
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48x48.png?v=20261108-brand1">
+
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png?v=20261108-brand1">
+
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png?v=20261108-brand1">
+
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261108-brand1" sizes="any">
+
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261108-brand1" sizes="any">
+
+  <link rel="shortcut icon" href="/favicon.ico?v=20261108-brand1">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261108-brand1">
+
+  <link rel="mask-icon" href="/safari-pinned-tab.svg?v=20261108-brand1" color="#050e2b">
+
+  <link rel="manifest" href="/manifest.json">
+
+  <meta name="theme-color" content="#050e2b">
+
+  <meta name="application-name" content="MILAN">
+
+  <meta name="apple-mobile-web-app-title" content="MILAN">
+
+  <meta name="msapplication-TileColor" content="#050e2b">
+
+  <meta name="msapplication-config" content="/browserconfig.xml?v=20261108-brand1">
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="/milan-theme.css?v=20261130h" id="milan-theme">
+<script src="/milan-nav.js?v=20261130h" defer id="milan-nav"></script>
+<script src="/pwa-install.js?v=20261127f" defer></script>
+<script type="speculationrules" id="milan-speculation">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/"}},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/milan-pay*"}},{"not":{"href_matches":"/admin*"}},{"not":{"href_matches":"/chat*"}},{"not":{"href_matches":"/reset-password*"}},{"not":{"href_matches":"/verify-email*"}},{"not":{"selector_matches":"[data-no-prerender],[target=_blank],[download]"}}]},"eagerness":"moderate"}],"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/admin*"}}]},"eagerness":"moderate"}]}</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#f7f9ff;-webkit-text-size-adjust:100%}
+.wrap{max-width:980px;margin:0 auto;padding:30px 18px 56px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;margin:0 0 12px;font-size:10px;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:#96a5c4}
+.eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:#fbbf24;box-shadow:0 0 12px rgba(251,191,36,.6)}
+h1{margin:0 0 14px;font-size:clamp(2.6rem,9vw,4.6rem);font-weight:800;line-height:.98;letter-spacing:-.05em;background:linear-gradient(135deg,#fff 18%,#fbbf24 52%,#e879f9 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{margin:0 0 22px;color:#c3cde3;font-size:clamp(16px,2vw,18px);line-height:1.75}
+.lead b{color:#fbbf24}
+.card{margin:0 0 14px;padding:20px 22px;border-radius:22px;border:1px solid rgba(148,163,184,.15);background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015))}
+.card h2{margin:0 0 8px;font-size:clamp(19px,4.8vw,22px);font-weight:800;letter-spacing:-.02em;color:#f7f9ff}
+.card h3{margin:0 0 6px;font-size:17px;font-weight:800;color:#f7f9ff}
+.card p{margin:0 0 10px;font-size:16px;line-height:1.8;color:#aab5ce}
+.card ul{margin:6px 0 0;padding:0;list-style:none}
+.card li{position:relative;padding-left:18px;margin:0 0 6px;font-size:15px;line-height:1.7;color:#aab5ce}
+.card li::before{content:"";position:absolute;left:2px;top:.7em;width:6px;height:6px;border-radius:50%;background:#fbbf24}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;margin:4px 6px 0 0;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid rgba(148,163,184,.18);background:rgba(255,255,255,.04)}
+.ok{color:#62e6a3}.bad{color:#ff8b8b}.muted{color:#6f80a6}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-flex;align-items:center;min-height:42px;padding:0 14px;border-radius:12px;border:1px solid rgba(148,163,184,.18);background:rgba(255,255,255,.04);color:#d8e0ef;font-weight:700;font-size:14px;text-decoration:none}
+.links a.primary{color:#071020;border:0;background:linear-gradient(135deg,#f59e0b,#fbbf24,#d946ef)}
+@media (max-width:620px){.wrap{padding:22px 16px 44px}.card{padding:16px 18px;border-radius:18px}}
+.status{display:inline-flex;align-items:center;gap:10px;margin:0 0 16px;padding:10px 16px;border-radius:999px;font-weight:800;font-size:15px;border:1px solid rgba(148,163,184,.18);background:rgba(255,255,255,.04)}
+.status .dot{width:10px;height:10px;border-radius:50%;background:currentColor;box-shadow:0 0 14px currentColor}
+.row{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid rgba(148,163,184,.1)}
+.row:last-child{border-bottom:0}
+.row .k{color:#96a5c4;font-size:14px;font-weight:700}
+.row .v{color:#f7f9ff;font-size:15px;text-align:right;word-break:break-word}
+.raw{margin-top:8px;font-size:13px;color:#6f80a6}
+.raw a{color:#96a5c4}
+.steps{counter-reset:s;margin:0;padding:0;list-style:none}
+.steps li{counter-increment:s;position:relative;padding:0 0 12px 42px!important;margin:0!important}
+.steps li::before{content:counter(s)!important;position:absolute;left:0;top:0;width:28px!important;height:28px!important;border-radius:9px!important;display:grid;place-items:center;font-size:13px;font-weight:900;color:#fbbf24;background:rgba(251,191,36,.1)!important;border:1px solid rgba(251,191,36,.3)}
+.steps li b{display:block;color:#f7f9ff;font-size:16px}
+</style>
+</head>
+<body data-api="/api/launch/readiness"><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
+<div class="wrap">
+  <div class="eyebrow">MILAN · Launch</div>
+  <h1>Launch Readiness</h1>
+  <p class="lead">The checks MILAN runs before and after every release, and how many of them are passing right now.</p>
+  <div id="st"></div>
+  <div id="out"><div class="card"><p class="muted">Loading…</p></div></div>
+  <p class="raw">Developer view: <a href="/api/launch/readiness">raw JSON</a> · <a href="/launch">Back to Launch Center</a></p>
+</div>
+<script>
+(function(){
+var API=document.body.getAttribute("data-api");
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function label(k){k=String(k).replace(/([a-z])([A-Z])/g,"$1 $2").replace(/[_\-.]+/g," ").trim();return k.charAt(0).toUpperCase()+k.slice(1)}
+function val(v){
+ if(typeof v==="boolean")return '<span class="pill '+(v?"ok":"bad")+'">'+(v?"✓ Yes":"✕ No")+"</span>";
+ if(v===null||v===undefined)return '<span class="muted">—</span>';
+ if(Array.isArray(v)){if(!v.length)return '<span class="muted">None</span>';
+  if(v.every(function(x){return typeof x!=="object"||x===null}))return "<ul>"+v.map(function(x){return"<li>"+esc(x)+"</li>"}).join("")+"</ul>";
+  return v.map(function(x){return '<div class="card" style="margin:8px 0 0">'+obj(x)+"</div>"}).join("")}
+ if(typeof v==="object")return obj(v);
+ return esc(v)}
+function obj(o){return Object.keys(o).map(function(k){var v=o[k];
+ if(v&&typeof v==="object")return '<div style="margin:12px 0 4px"><h3>'+esc(label(k))+"</h3>"+val(v)+"</div>";
+ return '<div class="row"><span class="k">'+esc(label(k))+'</span><span class="v">'+val(v)+"</span></div>"}).join("")}
+var out=document.getElementById("out"),st=document.getElementById("st");
+fetch(API,{headers:{Accept:"application/json"},cache:"no-store"}).then(function(r){var t=r.headers.get("content-type")||"";if(!r.ok||t.indexOf("json")<0)throw 0;return r.json()}).then(function(d){
+ var good=d&&(d.ok===true||d.status==="ok"||d.healthy===true);
+ st.innerHTML='<span class="status '+(good?"ok":"bad")+'"><span class="dot"></span>'+(good?"All systems operational":"Attention needed")+"</span>";
+ out.innerHTML='<div class="card">'+(typeof d==="object"?obj(d):esc(d))+"</div>";
+}).catch(function(){st.innerHTML='<span class="status bad"><span class="dot"></span>Not available right now</span>';out.innerHTML='<div class="card"><p>This information could not be loaded. MILAN is still running; please try again in a moment.</p></div>'});
+})();
+</script>
+</body>
+</html>

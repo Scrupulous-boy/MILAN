@@ -1,6 +1,16 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script id="milan-avatar-sync">(function(){
+var did="";try{did=localStorage.getItem("milan_did")||""}catch(e){}
+function ver(){try{return localStorage.getItem("milan_avatar_v")||"1"}catch(e){return"1"}}
+function refresh(v){if(!did)return;document.querySelectorAll("img").forEach(function(img){var s=img.getAttribute("src")||"";if(s.indexOf("/avatar/"+did)>=0){img.removeAttribute("hidden");img.style.removeProperty("display");img.src=s.split("?")[0]+"?v="+v}});window.dispatchEvent(new CustomEvent("milan:avatar",{detail:{v:v}}))}
+var bc=null;try{bc=new BroadcastChannel("milan-avatar");bc.onmessage=function(e){refresh(e.data)}}catch(e){}
+function bump(){var v=String(Date.now());try{localStorage.setItem("milan_avatar_v",v)}catch(e){}try{bc&&bc.postMessage(v)}catch(e){}refresh(v)}
+addEventListener("storage",function(e){if(e.key==="milan_avatar_v"&&e.newValue)refresh(e.newValue)});
+var F=window.fetch;window.fetch=function(u,o){var p=F.apply(this,arguments);try{var url=typeof u==="string"?u:(u&&u.url)||"";var m=String((o&&o.method)||(u&&u.method)||"GET").toUpperCase();if(/\/api\/profile(\/avatar)?(\?|$)/.test(url)&&m!=="GET")p.then(function(r){if(r&&r.ok)bump()},function(){})}catch(e){}return p};
+window.milanAvatarBump=bump;window.milanAvatarUrl=function(d){return"/api/avatar/"+(d||did)+"?v="+ver()};
+})();</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Milan Chat</title>
