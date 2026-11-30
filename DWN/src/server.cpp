@@ -1,3 +1,4 @@
+#include <cstdlib>
 
 #include "dwn/server.hpp"
 #include "dwn/errors.hpp"
@@ -320,7 +321,9 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
 
     if(target=="/json-rpc" && req.method()==http::verb::post){
         const std::string authz = std::string(req[http::field::authorization]);
-        if(authz != "Bearer milan-v49-embedded-production-dwn-key"){
+        const char* rpcTokEnv = std::getenv("DWN_RPC_TOKEN");
+        const std::string rpcExpected = std::string("Bearer ") + (rpcTokEnv ? rpcTokEnv : "");
+        if(!rpcTokEnv || !*rpcTokEnv || authz != rpcExpected){
             res.result(http::status::unauthorized);
             res.set(http::field::content_type,"application/json");
             res.body() = R"({"error":"Unauthorized"})";
