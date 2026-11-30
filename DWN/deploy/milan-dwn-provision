@@ -14,7 +14,7 @@ if [ ! -f "$CONF/$ID.env" ]; then
   last=$(cat "$CONF"/*.env 2>/dev/null | grep -h ^DWN_PORT= | cut -d= -f2 | sort -n | tail -1 || true)
   PORT=$(( ${last:-20999} + 1 ))
   install -d -o ec2-user -g ec2-user "$DATA/$ID" "$DATA/$ID/leveldb"
-  (umask 077; printf 'DWN_PORT=%s\nDWN_LEVELDB_PATH=%s\nDWN_RPC_TOKEN=%s\n' "$PORT" "$DATA/$ID/leveldb" "$(openssl rand -hex 32)" > "$CONF/$ID.env")
+  (umask 077; printf 'DWN_PORT=%s\nDWN_LEVELDB_PATH=%s\nDWN_RPC_TOKEN=%s\nDWN_DATA_KEY=%s\n' "$PORT" "$DATA/$ID/leveldb" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > "$CONF/$ID.env")
 fi
 PORT=$(grep ^DWN_PORT= "$CONF/$ID.env" | cut -d= -f2)
 if [ -n "$DID" ]; then

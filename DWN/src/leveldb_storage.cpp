@@ -1,3 +1,6 @@
+#include <sodium.h>
+#include <cstring>
+#include <cstdlib>
 #include <leveldb/write_batch.h>
 #include <memory>
 #include <cstdio>
@@ -54,11 +57,132 @@ static Record parse_record(const std::string& s) {
     return r;
 }
 
+// ===== MILAN encryption at rest: every LevelDB value is sealed with XChaCha20-Poly1305 =====
+static const char MILAN_ENC_MAGIC[] = "MENC1";
+static const size_t MILAN_ENC_MAGIC_LEN = 5;
+class MilanEncDB : public leveldb::DB {
+public:
+    MilanEncDB(leveldb::DB* inner, const unsigned char* key) : inner_(inner) { std::memcpy(key_, key, sizeof(key_)); }
+    ~MilanEncDB() override { delete inner_; sodium_memzero(key_, sizeof(key_)); }
+    static bool sealed(const leveldb::Slice& v) {
+        return v.size() >= MILAN_ENC_MAGIC_LEN + crypto_aead_xchacha20poly1305_ietf_NPUBBYTES + crypto_aead_xchacha20poly1305_ietf_ABYTES
+            && std::memcmp(v.data(), MILAN_ENC_MAGIC, MILAN_ENC_MAGIC_LEN) == 0;
+    }
+    std::string enc(const leveldb::Slice& v) const {
+        std::string out(MILAN_ENC_MAGIC_LEN + crypto_aead_xchacha20poly1305_ietf_NPUBBYTES + v.size() + crypto_aead_xchacha20poly1305_ietf_ABYTES, '\0');
+        std::memcpy(&out[0], MILAN_ENC_MAGIC, MILAN_ENC_MAGIC_LEN);
+        unsigned char* nonce = reinterpret_cast<unsigned char*>(&out[MILAN_ENC_MAGIC_LEN]);
+        randombytes_buf(nonce, crypto_aead_xchacha20poly1305_ietf_NPUBBYTES);
+        unsigned long long clen = 0;
+        crypto_aead_xchacha20poly1305_ietf_encrypt(nonce + crypto_aead_xchacha20poly1305_ietf_NPUBBYTES, &clen,
+            reinterpret_cast<const unsigned char*>(v.data()), v.size(), nullptr, 0, nullptr, nonce, key_);
+        out.resize(MILAN_ENC_MAGIC_LEN + crypto_aead_xchacha20poly1305_ietf_NPUBBYTES + clen);
+        return out;
+    }
+    std::string dec(const leveldb::Slice& v) const {
+        if (!sealed(v)) return v.ToString();
+        const unsigned char* nonce = reinterpret_cast<const unsigned char*>(v.data()) + MILAN_ENC_MAGIC_LEN;
+        const unsigned char* ct = nonce + crypto_aead_xchacha20poly1305_ietf_NPUBBYTES;
+        const size_t clen = v.size() - MILAN_ENC_MAGIC_LEN - crypto_aead_xchacha20poly1305_ietf_NPUBBYTES;
+        std::string out(clen - crypto_aead_xchacha20poly1305_ietf_ABYTES, '\0');
+        unsigned long long mlen = 0;
+        if (crypto_aead_xchacha20poly1305_ietf_decrypt(reinterpret_cast<unsigned char*>(&out[0]), &mlen, nullptr, ct, clen, nullptr, 0, nonce, key_) != 0)
+            throw std::runtime_error("LevelDB value failed authentication");
+        out.resize(mlen);
+        return out;
+    }
+    leveldb::Status Put(const leveldb::WriteOptions& o, const leveldb::Slice& k, const leveldb::Slice& v) override { return inner_->Put(o, k, enc(v)); }
+    leveldb::Status Delete(const leveldb::WriteOptions& o, const leveldb::Slice& k) override { return inner_->Delete(o, k); }
+    leveldb::Status Write(const leveldb::WriteOptions& o, leveldb::WriteBatch* b) override {
+        struct H : public leveldb::WriteBatch::Handler {
+            leveldb::WriteBatch* out = nullptr; const MilanEncDB* db = nullptr;
+            void Put(const leveldb::Slice& k, const leveldb::Slice& v) override { out->Put(k, db->enc(v)); }
+            void Delete(const leveldb::Slice& k) override { out->Delete(k); }
+        } h;
+        leveldb::WriteBatch sealedBatch;
+        h.out = &sealedBatch; h.db = this;
+        auto st = b->Iterate(&h);
+        if (!st.ok()) return st;
+        return inner_->Write(o, &sealedBatch);
+    }
+    leveldb::Status Get(const leveldb::ReadOptions& o, const leveldb::Slice& k, std::string* v) override {
+        std::string raw;
+        auto st = inner_->Get(o, k, &raw);
+        if (st.ok()) *v = dec(raw);
+        return st;
+    }
+    leveldb::Iterator* NewIterator(const leveldb::ReadOptions& o) override;
+    const leveldb::Snapshot* GetSnapshot() override { return inner_->GetSnapshot(); }
+    void ReleaseSnapshot(const leveldb::Snapshot* s) override { inner_->ReleaseSnapshot(s); }
+    bool GetProperty(const leveldb::Slice& p, std::string* v) override { return inner_->GetProperty(p, v); }
+    void GetApproximateSizes(const leveldb::Range* r, int n, uint64_t* s) override { inner_->GetApproximateSizes(r, n, s); }
+    void CompactRange(const leveldb::Slice* b, const leveldb::Slice* e) override { inner_->CompactRange(b, e); }
+private:
+    leveldb::DB* inner_;
+    unsigned char key_[crypto_aead_xchacha20poly1305_ietf_KEYBYTES];
+};
+class MilanDecIter : public leveldb::Iterator {
+public:
+    MilanDecIter(leveldb::Iterator* in, const MilanEncDB* db) : in_(in), db_(db) {}
+    ~MilanDecIter() override { delete in_; }
+    bool Valid() const override { return in_->Valid(); }
+    void SeekToFirst() override { in_->SeekToFirst(); cached_ = false; }
+    void SeekToLast() override { in_->SeekToLast(); cached_ = false; }
+    void Seek(const leveldb::Slice& t) override { in_->Seek(t); cached_ = false; }
+    void Next() override { in_->Next(); cached_ = false; }
+    void Prev() override { in_->Prev(); cached_ = false; }
+    leveldb::Slice key() const override { return in_->key(); }
+    leveldb::Slice value() const override {
+        if (!cached_) { val_ = db_->dec(in_->value()); cached_ = true; }
+        return leveldb::Slice(val_);
+    }
+    leveldb::Status status() const override { return in_->status(); }
+private:
+    leveldb::Iterator* in_;
+    const MilanEncDB* db_;
+    mutable std::string val_;
+    mutable bool cached_ = false;
+};
+leveldb::Iterator* MilanEncDB::NewIterator(const leveldb::ReadOptions& o) { return new MilanDecIter(inner_->NewIterator(o), this); }
+static leveldb::DB* milan_wrap_encryption(leveldb::DB* db) {
+    const char* hex = std::getenv("DWN_DATA_KEY");
+    unsigned char key[crypto_aead_xchacha20poly1305_ietf_KEYBYTES];
+    size_t klen = 0;
+    if (!hex || std::strlen(hex) != 64 || sodium_init() < 0 ||
+        sodium_hex2bin(key, sizeof(key), hex, 64, nullptr, &klen, nullptr) != 0 || klen != sizeof(key)) {
+        std::cout << "LevelDB encryption: off\n";
+        return db;
+    }
+    auto* e = new MilanEncDB(db, key);
+    sodium_memzero(key, sizeof(key));
+    const std::string marker = "~milan|encryption-v1";
+    std::string m;
+    if (!db->Get(leveldb::ReadOptions(), marker, &m).ok()) {
+        size_t n = 0;
+        leveldb::WriteBatch wb;
+        std::unique_ptr<leveldb::Iterator> it(db->NewIterator(leveldb::ReadOptions()));
+        for (it->SeekToFirst(); it->Valid(); it->Next()) {
+            if (MilanEncDB::sealed(it->value())) continue;
+            wb.Put(it->key(), e->enc(it->value()));
+            if (++n % 500 == 0) { db->Write(leveldb::WriteOptions(), &wb); wb.Clear(); }
+        }
+        db->Write(leveldb::WriteOptions(), &wb);
+        it.reset();
+        db->Put(leveldb::WriteOptions(), marker, e->enc("1"));
+        db->CompactRange(nullptr, nullptr);
+        std::cout << "LevelDB encryption: on (XChaCha20-Poly1305), sealed " << n << " existing values\n";
+    } else {
+        std::cout << "LevelDB encryption: on (XChaCha20-Poly1305)\n";
+    }
+    return e;
+}
+
 LevelDbStorage::LevelDbStorage(const std::string& path) : path_(path) {
     leveldb::Options options;
     options.create_if_missing = true;
     auto s = leveldb::DB::Open(options, path_, &db_);
     if (!s.ok()) throw std::runtime_error("LevelDB open failed: " + s.ToString());
+    db_ = milan_wrap_encryption(db_);
     std::cout << "LevelDB: " << path_ << "\n";
 }
 
