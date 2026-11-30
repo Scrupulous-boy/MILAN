@@ -17,7 +17,6 @@ function makeSpaceId(did) { return "space-" + crypto.createHash("sha256").update
 app.get("/api/health", (req, res) => res.json({ ok: true, app: "MILAN", time: new Date().toISOString() }));
 
 /* MILAN-SOCIAL-PEOPLE */
-setTimeout(function () { pool.execute("CREATE TABLE IF NOT EXISTS connections (id INT AUTO_INCREMENT PRIMARY KEY, from_did VARCHAR(64) NOT NULL, to_did VARCHAR(64) NOT NULL, status VARCHAR(12) NOT NULL DEFAULT 'pending', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_conn (from_did, to_did), KEY k_to (to_did))").catch(function (e) { console.error("connections table:", e.message); }); }, 1500);
 var SP_DID = /^did:milan:[0-9a-f]{32}$/;
 async function spMe(req) {
   var t = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
@@ -133,24 +132,9 @@ app.get(["/social/notifications", "/api/social/notifications"], async function (
     res.json(out.map(function (x) { return { type: x.type, actorDid: x.actorDid, createdAt: x.createdAt }; }));
   } catch (e) { console.error(e); res.status(500).json({ error: "Could not load notifications" }); }
 });
-setTimeout(async function () {
-  var flag = path.join(require("os").homedir(), ".config", "milan", "connections-migrated.flag");
-  if (fs.existsSync(flag)) return;
-  try {
-    var [rows] = await pool.query("SELECT c.from_did, c.to_did, c.status, c.created_at, c.updated_at FROM connections c JOIN users a ON a.did = c.from_did JOIN users b ON b.did = c.to_did");
-    var n = 0;
-    for (var i = 0; i < rows.length; i++) {
-      var x = rows[i], cm = new Date(x.created_at).getTime() || Date.now();
-      if (await cnPut({ id: cnId(x.from_did, x.to_did), fromDid: x.from_did, toDid: x.to_did, status: x.status === "accepted" ? "accepted" : "pending", createdMs: cm, updatedMs: new Date(x.updated_at || x.created_at).getTime() || cm })) n++;
-    }
-    fs.mkdirSync(path.dirname(flag), { recursive: true }); fs.writeFileSync(flag, n + " of " + rows.length);
-    console.log("MILAN connections migrated to DWN engines:", n, "of", rows.length);
-  } catch (e) { console.error("connections migrate:", e.message); }
-}, 7000);
 /* MILAN-CONNECTIONS-ENGINE-END */
 
 /* MILAN-CHAT */
-setTimeout(function () { pool.execute("CREATE TABLE IF NOT EXISTS messages (id BIGINT AUTO_INCREMENT PRIMARY KEY, message_id VARCHAR(64) NOT NULL, conv_key VARCHAR(100) NOT NULL, sender_did VARCHAR(64) NOT NULL, recipient_did VARCHAR(64) NOT NULL, body TEXT NOT NULL, sent_ms BIGINT NOT NULL, read_ms BIGINT NULL, UNIQUE KEY uq_msg (sender_did, message_id), KEY k_conv (conv_key, id), KEY k_rec (recipient_did)) DEFAULT CHARSET=utf8mb4").catch(function (e) { console.error("messages table:", e.message); }); }, 1800);
 function chKey(a, b) { return a < b ? a + "|" + b : b + "|" + a; }
 async function chFriends(did) {
   return (await cnList(did)).filter(function (c) { return c.status === "accepted"; }).map(function (c) { return c.fromDid === did ? c.toDid : c.fromDid; });
@@ -341,65 +325,6 @@ app.post(["/chat/with/:did/read", "/api/chat/with/:did/read"], async function (r
   } catch (e) { console.error(e); res.status(500).json({ error: "Failed." }); }
 });
 /* MILAN-CHAT-DWN-END */
-app.get(["/chat/conversations", "/api/chat/conversations"], async function (req, res) {
-  try {
-    var me = await spMe(req);
-    if (!me) return res.status(401).json({ error: "Please sign in again." });
-    var fr = await chFriends(me.did);
-    if (!fr.length) return res.json({ conversations: [] });
-    var pm = {}; (await chPersons(fr)).forEach(function (p) { pm[p.did] = p; });
-    var [last] = await pool.execute("SELECT m.sender_did, m.recipient_did, m.body, m.sent_ms FROM messages m JOIN (SELECT conv_key, MAX(id) AS mid FROM messages WHERE sender_did = ? OR recipient_did = ? GROUP BY conv_key) x ON x.mid = m.id ORDER BY m.sent_ms DESC", [me.did, me.did]);
-    var out = [];
-    last.forEach(function (m) {
-      var other = m.sender_did === me.did ? m.recipient_did : m.sender_did;
-      if (!pm[other]) return;
-      out.push({ person: pm[other], lastMessage: String(m.body).slice(0, 120), lastMessageAt: new Date(Number(m.sent_ms)).toISOString(), lastSenderDid: m.sender_did });
-    });
-    res.set("Cache-Control", "no-store");
-    res.json({ conversations: out });
-  } catch (e) { console.error(e); res.status(500).json({ error: "Could not load conversations." }); }
-});
-app.get(["/chat/with/:did", "/api/chat/with/:did"], async function (req, res) {
-  try {
-    var me = await spMe(req);
-    if (!me) return res.status(401).json({ error: "Please sign in again." });
-    var other = String(req.params.did || "");
-    if (!SP_DID.test(other)) return res.status(400).json({ error: "Invalid DID" });
-    if (!(await chIsFriend(me.did, other))) return res.status(403).json({ error: "You can chat only with friends." });
-    var key = chKey(me.did, other), rows;
-    if (req.query.after !== undefined) {
-      var after = Date.parse(String(req.query.after || "")); if (!isFinite(after)) after = 0;
-      [rows] = await pool.execute("SELECT * FROM messages WHERE conv_key = ? AND sent_ms >= ? ORDER BY id ASC LIMIT 200", [key, after]);
-    } else {
-      [rows] = await pool.execute("SELECT * FROM (SELECT * FROM messages WHERE conv_key = ? ORDER BY id DESC LIMIT 200) t ORDER BY id ASC", [key]);
-    }
-    res.set("Cache-Control", "no-store");
-    res.json({ messages: rows.map(chMsg), hiddenMessageIds: [] });
-  } catch (e) { console.error(e); res.status(500).json({ error: "Could not load messages." }); }
-});
-app.post(["/chat/with/:did/messages", "/api/chat/with/:did/messages"], async function (req, res) {
-  try {
-    var me = await spMe(req);
-    if (!me) return res.status(401).json({ error: "Please sign in again." });
-    var to = String(req.params.did || "");
-    if (!SP_DID.test(to) || to === me.did) return res.status(400).json({ error: "Invalid DID" });
-    if (!(await chIsFriend(me.did, to))) return res.status(403).json({ error: "You can message only friends. Send a follow request and wait until it is accepted." });
-    var text = String((req.body || {}).text || "").trim();
-    if (!text) return res.status(400).json({ error: "Message is empty." });
-    if (text.length > 4000) return res.status(400).json({ error: "Message is too long." });
-    var mid = String((req.body || {}).clientMessageId || "").replace(/[^\w.\-]/g, "").slice(0, 64) || crypto.randomBytes(12).toString("hex");
-    var [ex] = await pool.execute("SELECT * FROM messages WHERE sender_did = ? AND message_id = ?", [me.did, mid]);
-    var row = ex[0];
-    if (!row) {
-      await pool.execute("INSERT INTO messages (message_id, conv_key, sender_did, recipient_did, body, sent_ms) VALUES (?,?,?,?,?,?)", [mid, chKey(me.did, to), me.did, to, text, Date.now()]);
-      var [nr] = await pool.execute("SELECT * FROM messages WHERE sender_did = ? AND message_id = ?", [me.did, mid]);
-      row = nr[0];
-      var ev = { type: "notify", notifType: "chat_message", message: chMsg(row) };
-      chPush(to, ev); chPush(me.did, ev);
-    }
-    res.status(201).json({ message: chMsg(row) });
-  } catch (e) { console.error(e); res.status(500).json({ error: "Message could not be sent." }); }
-});
 app.post(["/chat/with/:did/typing", "/api/chat/with/:did/typing"], async function (req, res) {
   try {
     var me = await spMe(req);
@@ -409,21 +334,6 @@ app.post(["/chat/with/:did/typing", "/api/chat/with/:did/typing"], async functio
     chPush(to, { type: "notify", notifType: "chat_typing", active: (req.body || {}).active === true, senderDid: me.did });
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: "Failed." }); }
-});
-app.post(["/chat/with/:did/read", "/api/chat/with/:did/read"], async function (req, res) {
-  try {
-    var me = await spMe(req);
-    if (!me) return res.status(401).json({ error: "Please sign in again." });
-    var other = String(req.params.did || "");
-    if (!SP_DID.test(other) || !(await chIsFriend(me.did, other))) return res.status(403).json({ error: "Friends only." });
-    var ids = ((req.body || {}).messageIds || []).map(String).slice(0, 200);
-    if (ids.length) {
-      var now = Date.now();
-      var [u] = await pool.query("UPDATE messages SET read_ms = ? WHERE recipient_did = ? AND sender_did = ? AND message_id IN (?) AND read_ms IS NULL", [now, me.did, other, ids]);
-      if (u.affectedRows) ids.forEach(function (id) { chPush(other, { type: "notify", notifType: "chat_read", readerDid: me.did, messageId: id, readAt: new Date(now).toISOString() }); });
-    }
-    res.json({ ok: true });
-  } catch (e) { console.error(e); res.status(500).json({ error: "Failed." }); }
 });
 
 
@@ -504,38 +414,6 @@ function pfRecord(did, route, body) {
 function pfSaveProfile(did, p) {
   return pfRecord(did, "write", { recordId: "profile", protocol: "milan-profile", protocolPath: "profile", data: p });
 }
-setTimeout(async function () {
-  var flag = path.join(require("os").homedir(), ".config", "milan", "profile-migrated.flag");
-  if (fs.existsSync(flag)) return;
-  try {
-    var [us] = await pool.execute("SELECT did, space_id FROM users");
-    var np = 0, na = 0;
-    for (var i = 0; i < us.length; i++) {
-      var u = us[i];
-      if (!/^space-[0-9a-f]{24}$/.test(String(u.space_id || "")) || !chEngine(u.did)) continue;
-      var old = path.join(__dirname, "../../DWN", u.space_id), ed = path.join(ENG_USERS, u.space_id);
-      try {
-        var pj = JSON.parse(fs.readFileSync(path.join(old, "profile.json"), "utf8"));
-        var w = await pfSaveProfile(u.did, { name: pj.name || "", email: pj.email || "", did: u.did, spaceId: u.space_id, created: pj.created || null });
-        if (w && w.status === 201) np++;
-      } catch (e) {}
-      try {
-        var meta = JSON.parse(fs.readFileSync(path.join(old, "dp", "avatar.meta.json"), "utf8"));
-        var bin = path.join(old, "dp", "avatar.bin");
-        if (fs.existsSync(bin) && !fs.existsSync(path.join(ed, "dp", "avatar.bin"))) {
-          fs.mkdirSync(path.join(ed, "dp"), { recursive: true });
-          fs.copyFileSync(bin, path.join(ed, "dp", "avatar.bin"));
-          fs.writeFileSync(path.join(ed, "dp", "avatar.meta.json"), JSON.stringify(meta));
-          var wa = await pfRecord(u.did, "write", { recordId: "avatar", protocol: "milan-profile", protocolPath: "avatar", data: { recordId: meta.recordId, mime: meta.mime, bytes: meta.bytes, file: "dp/avatar.bin" } });
-          if (wa && wa.status === 201) na++;
-        }
-      } catch (e) {}
-    }
-    fs.mkdirSync(path.dirname(flag), { recursive: true });
-    fs.writeFileSync(flag, np + " profiles, " + na + " avatars");
-    console.log("MILAN profiles migrated to DWN engines:", np, "avatars:", na);
-  } catch (e) { console.error("profile migrate:", e.message); }
-}, 6000);
 var BLOB_CHUNK = 512 * 1024;
 var pfAvatarVer = {};
 function pfBlobReq(eng, route, headers, body) {

@@ -368,39 +368,6 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     });
   }, 3600 * 1000).unref();
 
-  /* one-time copy of posts from the old MySQL table into each owner's engine */
-  setTimeout(async function () {
-    var flag = path.join(require("os").homedir(), ".config", "milan", "posts-migrated.flag");
-    if (fs.existsSync(flag)) return;
-    try {
-      var r = await pool.query("SELECT * FROM posts WHERE status = 'ready' ORDER BY id ASC");
-      var n = 0;
-      for (var i = 0; i < r[0].length; i++) {
-        var p = r[0][i];
-        if (!/^space-[0-9a-f]{24}$/.test(String(p.space_id || ""))) continue;
-        var eng = engineByDid(p.did);
-        if (!eng) continue;
-        var ms = new Date(p.created_at).getTime() || Date.now();
-        var id = p.space_id.slice(6) + "_" + String(ms).padStart(13, "0") + "_" + crypto.createHash("sha1").update(String(p.id)).digest("hex").slice(0, 6);
-        var media = null;
-        if (p.media_file) {
-          var src = path.join(dwnSpaceDir({ space_id: p.space_id }) || "/nonexistent", "posts", p.media_file);
-          var t = typeOf(p.media_mime), file = "media-" + id + "." + t.ext;
-          if (fs.existsSync(src)) {
-            fs.mkdirSync(mediaDir(p.space_id), { recursive: true });
-            fs.copyFileSync(src, path.join(mediaDir(p.space_id), file));
-            media = { name: p.media_name, mime: t.mime, kind: t.kind, bytes: Number(p.media_bytes || 0), file: file };
-          }
-        }
-        if (!p.body && !media) continue;
-        var w = await putPost(eng, { recordId: id, createdMs: ms, data: { text: p.body || "", accessMode: MODES[p.access_mode] ? p.access_mode : "private", createdMs: ms, status: "ready", media: media } });
-        if (w.status === 201) n++;
-      }
-      fs.mkdirSync(path.dirname(flag), { recursive: true });
-      fs.writeFileSync(flag, String(n));
-      console.log("MILAN posts migrated to DWN engines:", n);
-    } catch (e) { console.error("posts migrate:", e.message); }
-  }, 5000);
 
   /* move any file-based post media into the owner's Blob store (LevelDB) */
   setTimeout(async function () {
