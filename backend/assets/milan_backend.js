@@ -31,7 +31,7 @@ function spAvatarUrl(did, spaceId) {
   var v = pfAvatarVer[String(spaceId)];
   return v ? "/api/social/avatar/" + did + "?v=" + encodeURIComponent(v) : "";
 }
-app.get(["/social/avatar/:did", "/api/social/avatar/:did"], async function (req, res) {
+app.get(["/social/avatar/:did", "/api/social/avatar/:did", "/api/avatar/:did"], async function (req, res) {
   try {
     var did = String(req.params.did || "");
     if (!SP_DID.test(did)) return res.status(400).end();
@@ -42,17 +42,29 @@ app.get(["/social/avatar/:did", "/api/social/avatar/:did"], async function (req,
     res.send(bl.data);
   } catch (e) { res.status(404).end(); }
 });
+/* MILAN-CONNECTIONS-ENGINE: every follow/friend link is a record in BOTH users' own DWN engines */
+function cnId(a, b) { return "conn-" + crypto.createHash("sha1").update(a < b ? a + "|" + b : b + "|" + a).digest("hex").slice(0, 24); }
+async function cnList(did) {
+  var r = await pfRecord(did, "query", { protocol: "milan-connection", limit: 200 });
+  return (r && r.status === 200 && r.body && r.body.items ? r.body.items : []).map(function (it) { return it.data; }).filter(function (c) { return c && c.fromDid && c.toDid; });
+}
+async function cnGet(did, id) { var r = await pfRecord(did, "read", { recordId: id }); return r && r.status === 200 && r.body ? r.body.data : null; }
+async function cnPut(c) {
+  await chEnsureEngine(c.fromDid); await chEnsureEngine(c.toDid);
+  var body = { recordId: c.id, protocol: "milan-connection", protocolPath: "connection", createdMs: c.createdMs, data: c };
+  var x = await pfRecord(c.fromDid, "write", body), y = await pfRecord(c.toDid, "write", body);
+  return !!(x && x.status === 201 && y && y.status === 201);
+}
+async function cnDel(c) { await pfRecord(c.fromDid, "delete", { recordId: c.id }); await pfRecord(c.toDid, "delete", { recordId: c.id }); }
 app.get(["/social/people", "/api/social/people"], async function (req, res) {
   try {
     var me = await spMe(req);
     if (!me) return res.status(401).json({ error: "Please sign in again." });
     var [users] = await pool.execute("SELECT id, name, did, space_id FROM users WHERE did <> ? ORDER BY name ASC", [me.did]);
-    var [cons] = await pool.execute("SELECT id, from_did, to_did, status FROM connections WHERE from_did = ? OR to_did = ?", [me.did, me.did]);
     var map = {};
-    cons.forEach(function (c) {
-      var other = c.from_did === me.did ? c.to_did : c.from_did;
-      var st = c.status === "accepted" ? "friends" : (c.from_did === me.did ? "sent" : "received");
-      map[other] = { status: st, id: c.id };
+    (await cnList(me.did)).forEach(function (c) {
+      var other = c.fromDid === me.did ? c.toDid : c.fromDid;
+      map[other] = { status: c.status === "accepted" ? "friends" : (c.fromDid === me.did ? "sent" : "received"), id: c.id };
     });
     res.set("Cache-Control", "no-store");
     res.json(users.map(function (u) {
@@ -69,44 +81,83 @@ app.post(["/connections", "/api/connections"], async function (req, res) {
     if (!SP_DID.test(to) || to === me.did) return res.status(400).json({ error: "Invalid DID" });
     var [u] = await pool.execute("SELECT id FROM users WHERE did = ?", [to]);
     if (!u.length) return res.status(404).json({ error: "User not found" });
-    var [rev] = await pool.execute("SELECT id, status FROM connections WHERE from_did = ? AND to_did = ?", [to, me.did]);
-    if (rev.length) {
-      if (rev[0].status !== "accepted") await pool.execute("UPDATE connections SET status = 'accepted' WHERE id = ?", [rev[0].id]);
-      return res.json({ status: "accepted" });
+    var id = cnId(me.did, to), now = Date.now();
+    var ex = await cnGet(me.did, id);
+    if (ex) {
+      if (ex.status === "accepted") return res.json({ status: "accepted", id: id });
+      if (ex.fromDid === to) {
+        ex.status = "accepted"; ex.updatedMs = now;
+        if (!(await cnPut(ex))) return res.status(503).json({ error: "DWN not available." });
+        return res.json({ status: "accepted", id: id });
+      }
+      return res.json({ status: "pending", id: id });
     }
-    var [fwd] = await pool.execute("SELECT id, status FROM connections WHERE from_did = ? AND to_did = ?", [me.did, to]);
-    if (fwd.length) return res.json({ status: fwd[0].status === "accepted" ? "accepted" : "pending" });
-    await pool.execute("INSERT INTO connections (from_did, to_did, status) VALUES (?,?,'pending')", [me.did, to]);
-    res.status(201).json({ status: "pending" });
+    if (!(await cnPut({ id: id, fromDid: me.did, toDid: to, status: "pending", createdMs: now, updatedMs: now }))) return res.status(503).json({ error: "DWN not available." });
+    res.status(201).json({ status: "pending", id: id });
   } catch (e) { console.error(e); res.status(500).json({ error: "Could not send request." }); }
 });
 app.post(["/connections/:id/approve", "/api/connections/:id/approve"], async function (req, res) {
   try {
     var me = await spMe(req);
     if (!me) return res.status(401).json({ error: "Please sign in again." });
-    await pool.execute("UPDATE connections SET status = 'accepted' WHERE id = ? AND to_did = ? AND status = 'pending'", [Number(req.params.id), me.did]);
-    res.json({ status: "accepted" });
+    var id = String(req.params.id || "");
+    var c = /^conn-[0-9a-f]{24}$/.test(id) ? await cnGet(me.did, id) : null;
+    if (!c || c.toDid !== me.did || c.status !== "pending") return res.status(404).json({ error: "Request not found" });
+    c.status = "accepted"; c.updatedMs = Date.now();
+    if (!(await cnPut(c))) return res.status(503).json({ error: "DWN not available." });
+    res.json({ ok: true, status: "accepted" });
   } catch (e) { console.error(e); res.status(500).json({ error: "Could not accept." }); }
 });
 app.post(["/connections/:id/reject", "/api/connections/:id/reject"], async function (req, res) {
   try {
     var me = await spMe(req);
     if (!me) return res.status(401).json({ error: "Please sign in again." });
-    await pool.execute("DELETE FROM connections WHERE id = ? AND to_did = ? AND status = 'pending'", [Number(req.params.id), me.did]);
-    res.json({ status: "rejected" });
+    var id = String(req.params.id || "");
+    var c = /^conn-[0-9a-f]{24}$/.test(id) ? await cnGet(me.did, id) : null;
+    if (!c || c.toDid !== me.did || c.status !== "pending") return res.status(404).json({ error: "Request not found" });
+    await cnDel(c);
+    res.json({ ok: true, status: "rejected" });
   } catch (e) { console.error(e); res.status(500).json({ error: "Could not decline." }); }
 });
+app.get(["/social/notifications", "/api/social/notifications"], async function (req, res) {
+  try {
+    var me = await spMe(req);
+    if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var out = [];
+    (await cnList(me.did)).forEach(function (c) {
+      if (c.status === "pending" && c.toDid === me.did) out.push({ type: "follow_request", actorDid: c.fromDid, createdAt: new Date(Number(c.createdMs)).toISOString(), t: Number(c.createdMs) });
+      else if (c.status === "accepted" && c.fromDid === me.did) out.push({ type: "follow_accepted", actorDid: c.toDid, createdAt: new Date(Number(c.updatedMs || c.createdMs)).toISOString(), t: Number(c.updatedMs || c.createdMs) });
+    });
+    out.sort(function (a, b) { return b.t - a.t; });
+    res.set("Cache-Control", "no-store");
+    res.json(out.map(function (x) { return { type: x.type, actorDid: x.actorDid, createdAt: x.createdAt }; }));
+  } catch (e) { console.error(e); res.status(500).json({ error: "Could not load notifications" }); }
+});
+setTimeout(async function () {
+  var flag = path.join(require("os").homedir(), ".config", "milan", "connections-migrated.flag");
+  if (fs.existsSync(flag)) return;
+  try {
+    var [rows] = await pool.query("SELECT c.from_did, c.to_did, c.status, c.created_at, c.updated_at FROM connections c JOIN users a ON a.did = c.from_did JOIN users b ON b.did = c.to_did");
+    var n = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var x = rows[i], cm = new Date(x.created_at).getTime() || Date.now();
+      if (await cnPut({ id: cnId(x.from_did, x.to_did), fromDid: x.from_did, toDid: x.to_did, status: x.status === "accepted" ? "accepted" : "pending", createdMs: cm, updatedMs: new Date(x.updated_at || x.created_at).getTime() || cm })) n++;
+    }
+    fs.mkdirSync(path.dirname(flag), { recursive: true }); fs.writeFileSync(flag, n + " of " + rows.length);
+    console.log("MILAN connections migrated to DWN engines:", n, "of", rows.length);
+  } catch (e) { console.error("connections migrate:", e.message); }
+}, 7000);
+/* MILAN-CONNECTIONS-ENGINE-END */
 
 /* MILAN-CHAT */
 setTimeout(function () { pool.execute("CREATE TABLE IF NOT EXISTS messages (id BIGINT AUTO_INCREMENT PRIMARY KEY, message_id VARCHAR(64) NOT NULL, conv_key VARCHAR(100) NOT NULL, sender_did VARCHAR(64) NOT NULL, recipient_did VARCHAR(64) NOT NULL, body TEXT NOT NULL, sent_ms BIGINT NOT NULL, read_ms BIGINT NULL, UNIQUE KEY uq_msg (sender_did, message_id), KEY k_conv (conv_key, id), KEY k_rec (recipient_did)) DEFAULT CHARSET=utf8mb4").catch(function (e) { console.error("messages table:", e.message); }); }, 1800);
 function chKey(a, b) { return a < b ? a + "|" + b : b + "|" + a; }
 async function chFriends(did) {
-  var [r] = await pool.execute("SELECT from_did, to_did FROM connections WHERE status = 'accepted' AND (from_did = ? OR to_did = ?)", [did, did]);
-  return r.map(function (c) { return c.from_did === did ? c.to_did : c.from_did; });
+  return (await cnList(did)).filter(function (c) { return c.status === "accepted"; }).map(function (c) { return c.fromDid === did ? c.toDid : c.fromDid; });
 }
 async function chIsFriend(a, b) {
-  var [r] = await pool.execute("SELECT id FROM connections WHERE status = 'accepted' AND ((from_did = ? AND to_did = ?) OR (from_did = ? AND to_did = ?)) LIMIT 1", [a, b, b, a]);
-  return r.length > 0;
+  var c = await cnGet(a, cnId(a, b));
+  return !!(c && c.status === "accepted");
 }
 async function chPersons(dids) {
   if (!dids.length) return [];
@@ -1075,7 +1126,6 @@ app.post(["/auth/reset-password", "/api/auth/reset-password"], async function (r
   } catch (e) { console.error(e); res.status(500).json({ error: "Could not reset the password. Try again." }); }
 });
 
-require("./milan_follow.js")(app, pool, authFromReq, dwnSpaceDir, path, fs);
 require("./milan_posts.js")(app, pool, dwnSpaceDir, path, fs, checkQuota);
 app.get("*", (req, res) => {
   var f = path.join(__dirname, "../../frontend", req.path === "/" ? "index.html" : req.path);

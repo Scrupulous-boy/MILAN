@@ -68,8 +68,11 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     } catch (e) { return null; }
   }
   async function friendDids(did) {
-    var r = await pool.query("SELECT from_did, to_did FROM connections WHERE status = 'accepted' AND (from_did = ? OR to_did = ?)", [did, did]);
-    return r[0].map(function (x) { return x.from_did === did ? x.to_did : x.from_did; });
+    var eng = engineByDid(did);
+    if (!eng) return [];
+    var r = await call(eng, "query", { protocol: "milan-connection", limit: 200 });
+    return ((r.body && r.body.items) || []).map(function (it) { return it.data || {}; })
+      .filter(function (c) { return c.status === "accepted"; }).map(function (c) { return c.fromDid === did ? c.toDid : c.fromDid; });
   }
   async function nameMap(dids) {
     if (!dids.length) return {};
