@@ -1067,6 +1067,7 @@ pre{max-width:100%;overflow-x:auto}
 <style id="milan-smooth">html{-webkit-text-size-adjust:100%;overscroll-behavior-y:none}body{-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}button,a,[role=button]{touch-action:manipulation}img,video{max-width:100%;height:auto}@media(max-width:768px){*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}</style><script src="/post-composer.js?v=1" defer></script>
 <style id="milan-scroll-fast">@media(max-width:768px){*{box-shadow:none!important;text-shadow:none!important}}</style><style id="milan-vt">@view-transition{navigation:auto}::view-transition-old(root),::view-transition-new(root){animation-duration:.3s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}</style>
 <script type="speculationrules" id="milan-speculation">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/"}},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/milan-pay*"}},{"not":{"href_matches":"/admin*"}},{"not":{"href_matches":"/chat*"}},{"not":{"href_matches":"/reset-password*"}},{"not":{"href_matches":"/verify-email*"}},{"not":{"selector_matches":"[data-no-prerender],[target=_blank],[download]"}}]},"eagerness":"moderate"}],"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/admin*"}}]},"eagerness":"moderate"}]}</script>
+<script src="/milan-scroller.js?v=20261130c" defer id="milan-scroller"></script>
 </head>
 <body class="map">
 <div class="app">
@@ -2393,6 +2394,33 @@ html body #mpe .mpe-photo svg{width:11px!important;height:11px!important}
 html body #mpe .mpe-copy{flex:0 0 22px!important;width:22px!important;height:22px!important;border-radius:7px!important}
 html body #mpe .mpe-copy svg{width:11px!important;height:11px!important}
 </style>
+<style id="app-speed">
+@media (max-width:900px){
+html:root:root body #map-bg .map-blob,html:root:root body #map-bg .map-grid{animation:none!important;will-change:auto!important}
+html:root:root body .brand-text-inner strong,html:root:root body .milan-avatar-upload::before,html:root:root body .milan-avatar-upload-icon,html:root:root body .nav button.accent,html:root:root body #milanHomeIntro .heroIntro::after,html:root:root body #milanHomeIntro .heroIntro h1,html:root:root body .right-card .empty::after,html:root:root body::before,html:root:root body .milan-container::before{animation:none!important}
+html:root:root body #milanHomeFeed>*{content-visibility:auto;contain-intrinsic-size:auto 520px}
+html:root:root body #peopleConnectList>*{content-visibility:auto;contain-intrinsic-size:auto 76px}
+html:root:root body #milanHomeFeed img{content-visibility:auto}
+}
+</style>
+<style id="composer-spacing">
+html:root:root body .composer .composer-bottom{margin-top:14px!important}
+html:root:root body .composer :is([class*="mc-mode"],[class*="mc-aud"],[class*="mc-vis"],[class*="mc-scope"],[class*="mc-privacy"]){margin-top:14px!important}
+html:root:root body #mcFeed,html:root:root body #milanHomeFeed{margin-top:18px!important}
+html:root:root body .mc-tabs{margin:0 0 12px!important}
+</style>
+<style id="composer-aud-css">
+html:root:root body .composer .mc-aud-fix{display:inline-flex!important;align-items:center!important;width:auto!important;min-width:0!important;max-width:170px!important;height:42px!important;min-height:42px!important;margin:20px 0 4px!important;padding:0 34px 0 14px!important;border-radius:12px!important;font-size:15px!important;line-height:1!important;box-sizing:border-box!important;flex:0 0 auto!important;align-self:flex-start!important}
+html:root:root body .composer select.mc-aud-fix{background-position:right 12px center!important}
+html:root:root body .composer .mc-aud-wrap{width:auto!important;max-width:170px!important;flex:0 0 auto!important;align-self:flex-start!important}
+</style>
+<script id="composer-aud-js">(function(){
+function find(){var c=document.querySelector(".composer");if(!c)return null;
+ var s=c.querySelector("select");if(s)return s;
+ var els=c.querySelectorAll("button,div,span,label");for(var i=0;i<els.length;i++){var t=(els[i].textContent||"").trim();if(/^(\S+\s*)?(Public|Friends|Only me)\s*$/.test(t)&&els[i].offsetWidth>120&&!els[i].classList.contains("tool"))return els[i]}return null}
+function fix(){var el=find();if(!el)return false;el.classList.add("mc-aud-fix");var p=el.parentElement;if(p&&p.children.length===1&&!p.classList.contains("composer"))p.classList.add("mc-aud-wrap");return true}
+if(!fix()){var mo=new MutationObserver(function(){if(fix())mo.disconnect()});mo.observe(document.documentElement,{childList:true,subtree:true});setTimeout(function(){mo.disconnect()},15000)}
+})();</script>
 </body>
 </html>
 

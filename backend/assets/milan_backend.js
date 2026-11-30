@@ -626,11 +626,11 @@ setInterval(quotaRefresh, 60000).unref();
 function elasticLimit(space) {
   var spare = 0;
   QUOTA_USERS.forEach(function (s) { if (s !== space) spare += Math.max(0, DWN_QUOTA_BYTES - (QUOTA_USAGE[s] || 0)); });
-  return Math.min(DWN_ENGINE_CAP, DWN_QUOTA_BYTES + Math.floor(spare * 0.5));
+  var base = Math.max(DWN_QUOTA_BYTES, (global.MILAN_PLAN_QUOTA || {})[space] || 0); return Math.min(Math.max(DWN_ENGINE_CAP, base), base + Math.floor(spare * 0.5));
 }
 function storageSummary(dir) {
   var space = path.basename(String(dir || "")), used = QUOTA_USAGE[space] || 0, limit = elasticLimit(space);
-  return { usedBytes: used, quotaBytes: DWN_QUOTA_BYTES, elasticQuotaBytes: limit, freeBytes: Math.max(0, limit - used), percent: Math.round(used * 1000 / DWN_QUOTA_BYTES) / 10 };
+  return { usedBytes: used, quotaBytes: Math.max(DWN_QUOTA_BYTES, (global.MILAN_PLAN_QUOTA || {})[space] || 0), elasticQuotaBytes: limit, freeBytes: Math.max(0, limit - used), percent: Math.round(used * 1000 / DWN_QUOTA_BYTES) / 10 };
 }
 function checkQuota(dir, addBytes, replaceBytes) {
   var pct = diskUsedPct();
@@ -1005,6 +1005,7 @@ app.post(["/auth/reset-password", "/api/auth/reset-password"], async function (r
 });
 
 require("./milan_posts.js")(app, pool, dwnSpaceDir, path, fs, checkQuota);
+require("./milan_billing.js")(app, pool, jwt, JWT_SECRET, fs, path);
 require("./milan_settings.js")(app, pool, jwt, JWT_SECRET, bcrypt);
 app.all(/^\/api\//, function (req, res) { res.status(404).json({ error: "Not found" }); });
 app.get("*", (req, res) => {

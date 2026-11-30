@@ -367,138 +367,88 @@ html body .wrap section{scroll-margin-top:84px!important}
 <script type="speculationrules" id="milan-speculation">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/"}},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/milan-pay*"}},{"not":{"href_matches":"/admin*"}},{"not":{"href_matches":"/chat*"}},{"not":{"href_matches":"/reset-password*"}},{"not":{"href_matches":"/verify-email*"}},{"not":{"selector_matches":"[data-no-prerender],[target=_blank],[download]"}}]},"eagerness":"moderate"}],"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/admin*"}}]},"eagerness":"moderate"}]}</script>
 <link rel="stylesheet" href="/milan-theme.css?v=20261130h" id="milan-theme">
 <script src="/milan-nav.js?v=20261130h" defer id="milan-nav"></script>
+<style id="about-type">
+html:root:root body main.wrap{max-width:860px;margin:0 auto;padding:30px 18px 60px;box-sizing:border-box;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#f7f9ff}
+main.wrap .eyebrow{display:inline-flex;align-items:center;gap:8px;margin:0 0 12px;font-size:10px;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:#96a5c4}
+main.wrap .eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:#fbbf24;box-shadow:0 0 12px rgba(251,191,36,.6)}
+main.wrap h1{margin:0 0 18px;font-size:clamp(2.4rem,9vw,4.4rem);font-weight:800;line-height:1;letter-spacing:-.05em;background:linear-gradient(135deg,#fff 18%,#fbbf24 52%,#e879f9 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+main.wrap .lead{margin:0 0 18px;color:#c3cde3;font-size:clamp(16px,2.2vw,19px);line-height:1.75}
+main.wrap .callout{margin:0 0 8px;padding:18px 20px;border-radius:22px;border:1px solid rgba(148,163,184,.15);background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015));color:#c3cde3;font-size:16px;line-height:1.75}
+main.wrap .callout b{color:#fbbf24}
+main.wrap h2{margin:44px 0 12px;font-size:clamp(22px,5.4vw,30px);font-weight:800;line-height:1.2;letter-spacing:-.03em;color:#f7f9ff}
+main.wrap h3{margin:0 0 6px;font-size:17px;font-weight:800;color:#f7f9ff}
+main.wrap p{margin:0 0 14px;font-size:16px;line-height:1.85;color:#aab5ce}
+main.wrap .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0 6px}
+main.wrap .cards article{padding:18px 18px 16px;border-radius:20px;border:1px solid rgba(148,163,184,.15);background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015))}
+main.wrap .cards article p{margin:0;font-size:14.5px;line-height:1.75}
+main.wrap .tag{display:inline-block;margin:0 0 10px;padding:4px 10px;border-radius:999px;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#fbbf24;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3)}
+main.wrap ul.dots{margin:0 0 14px;padding:0;list-style:none}
+main.wrap ul.dots li{position:relative;margin:0 0 10px;padding-left:20px;font-size:16px;line-height:1.75;color:#aab5ce}
+main.wrap ul.dots li::before{content:"";position:absolute;left:2px;top:.72em;width:7px;height:7px;border-radius:50%;background:#fbbf24}
+main.wrap ul.dots b{color:#f7f9ff}
+main.wrap ol.flow{counter-reset:s;margin:14px 0 6px;padding:0;list-style:none}
+main.wrap ol.flow li{counter-increment:s;position:relative;margin:0 0 12px;padding:14px 16px 14px 58px;border-radius:18px;border:1px solid rgba(148,163,184,.15);background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015));font-size:15.5px;line-height:1.7;color:#aab5ce}
+main.wrap ol.flow li::before{content:counter(s);position:absolute;left:14px;top:14px;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:900;color:#fbbf24;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3)}
+main.wrap ol.flow li b{display:block;color:#f7f9ff;font-size:16px}
+main.wrap .soon{padding:18px 20px;border-radius:20px;border:1px dashed rgba(251,191,36,.35);background:rgba(251,191,36,.04)}
+main.wrap .soon p{margin:0}
+main.wrap .ctas{display:flex;flex-wrap:wrap;gap:10px;margin:34px 0 0}
+main.wrap .ctas a{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:13px;border:1px solid rgba(148,163,184,.2);background:rgba(255,255,255,.04);color:#d8e0ef;font-weight:800;font-size:15px;text-decoration:none}
+main.wrap .ctas a.primary{border:0;color:#071020;background:linear-gradient(135deg,#f59e0b,#fbbf24,#d946ef)}
+main.wrap a{color:#8fb0ff}
+@media (max-width:620px){html:root:root body main.wrap{padding:22px 16px 46px}main.wrap .ctas a{flex:1 1 100%;justify-content:center}}
+</style>
+<script src="/milan-scroller.js?v=20261130c" defer id="milan-scroller"></script>
 </head>
+
 <body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
-<div class="dwn-bar" id="dwnBar" role="banner">
-  <div class="dwn-bar-in">
-    <a class="dwn-brand" href="/" aria-label="MILAN home"><img src="/assets/milan-logo-circle.png" alt="MILAN logo"><span>MILAN</span></a>
-    <button class="dwn-burger" id="dwnBurger" type="button" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-    <div class="dwn-nav" role="navigation" aria-label="Primary navigation">
-      <a href="/">Home</a>
-      <a href="/decentralized-social-media">Social network</a>
-      <a href="/what-is-web5">Web5</a>
-      <a href="/decentralized-web-node" aria-current="page">DWN</a>
-      <a href="/social-media-privacy">Privacy</a>
-      <a href="/about">About</a>
-      <a class="dwn-cta" href="/app">Enter MILAN</a>
-    </div>
+<main class="wrap">
+  <div class="eyebrow">MILAN · Data layer</div>
+  <h1>Decentralized Web Node (DWN)</h1>
+  <p class="lead">A Decentralized Web Node is a personal data store that belongs to one person. In MILAN, every account runs on its own DWN engine, so your profile, posts, connections and messages live in a space that is yours, not in one shared platform database.</p>
+  <div class="callout"><b>In plain words:</b> think of it as your own small data server. MILAN talks to it on your behalf, but the space, the key and the data are yours.</div>
+
+  <h2>What is a Decentralized Web Node?</h2>
+  <p>A DWN is one of the building blocks of Web5, alongside Decentralized Identifiers (DIDs). A DID is your identity on the internet. A DWN is the place where the data for that identity is stored, together with the rules about who may read or write it. Apps do not own the data; they ask your node for it, with your permission.</p>
+
+  <h2>How MILAN's DWN engine works</h2>
+  <div class="cards">
+    <article><span class="tag">Personal</span><h3>One person, one engine</h3><p>Every MILAN account gets its own DWN engine instance with its own storage space. The engines are connected to each other so they can exchange records such as connections and messages.</p></article>
+    <article><span class="tag">Identity</span><h3>Your DID is the address</h3><p>At sign-up MILAN creates a Decentralized Identifier for you and a space ID derived from it. That DID is how your node is found and how other people's nodes recognise you.</p></article>
+    <article><span class="tag">Engine</span><h3>Built for speed</h3><p>The engine is written in C++ and stores records in LevelDB, an embedded key-value database designed for fast reads and writes on a single machine.</p></article>
+    <article><span class="tag">Security</span><h3>Encrypted at rest</h3><p>Every value in your node is sealed with XChaCha20-Poly1305, using an encryption key that is unique to your space. Your data is never stored in plain text.</p></article>
+    <article><span class="tag">Quota</span><h3>Limits enforced by your node</h3><p>Each space has its own storage quota. It is enforced by the engine itself as well as by MILAN's backend, so one account can never fill up another person's space.</p></article>
+    <article><span class="tag">Minimal</span><h3>Very little in the centre</h3><p>MILAN's central database keeps only what is needed to sign you in: your name, email, password hash, DID and space ID. Everything else lives in your DWN.</p></article>
   </div>
-</div>
-<div class="wrap">
-  <div class="crumbs"><a href="/">Home</a> › Decentralized Web Node</div>
 
-  <section class="hero">
-    <div class="eyebrow">DWN · DID · WEB5 · USER-CONTROLLED DATA</div>
-    <h1>Decentralized Web Node <span>(DWN)</span></h1>
-    <p class="lead">A practical guide to the data layer behind decentralized applications — and to how MILAN uses DWN concepts in a social network built around user-controlled identity and data.</p>
+  <h2>What lives in your DWN</h2>
+  <ul class="dots">
+    <li><b>Your profile and photo.</b> Your name, bio and profile picture are records in your own node.</li>
+    <li><b>Your posts and media.</b> What you publish is stored in your space, with the audience you chose.</li>
+    <li><b>Your connections.</b> When two people connect, the connection is written into both of their nodes.</li>
+    <li><b>Your conversations.</b> Messages are stored in the data spaces of the people in the conversation, not in a shared message table.</li>
+    <li><b>Your files.</b> Uploads go into your space and count towards your own quota.</li>
+  </ul>
 
-    <div class="hero-grid">
-      <div class="panel">
-        <h2>The simple model</h2>
-        <p><strong>DID</strong> answers “who is the user?” A <strong>DWN</strong> answers “where can an application interact with that user's decentralized data and messages?” MILAN connects those primitives to a social experience.</p>
-        <div class="chips">
-          <span class="chip">Decentralized identity</span>
-          <span class="chip">User-centered data</span>
-          <span class="chip">Permission-aware sharing</span>
-          <span class="chip">Social application</span>
-        </div>
-      </div>
-      <div class="panel signal">
-        <div><b>01 · DID</b><span>Identity layer</span></div>
-        <div><b>02 · DWN</b><span>Data + message layer</span></div>
-        <div><b>03 · MILAN</b><span>Social experience</span></div>
-      </div>
-    </div>
-  </section>
+  <h2>How your data moves</h2>
+  <ol class="flow">
+    <li><b>You sign in</b>MILAN checks your account and finds your DID and space.</li>
+    <li><b>The app makes a request</b>Every request carries your signed session token, so it can only act as you.</li>
+    <li><b>MILAN routes it to your node</b>The request is sent to your own DWN engine, not to a shared database.</li>
+    <li><b>Your node checks and stores</b>The engine checks your quota, encrypts the record with your key and saves it.</li>
+    <li><b>Sharing reaches the other node</b>When you connect or message someone, the record is also delivered to their DWN.</li>
+  </ol>
 
-  <main>
-    <article>
-      <section id="what-is-dwn">
-        <h2>What is a Decentralized Web Node?</h2>
-        <p>A Decentralized Web Node (DWN) is a data storage and message relay mechanism used to locate and exchange public or private permissioned data related to a decentralized identity. The Decentralized Identity Foundation (DIF) publishes the DWN specification as a draft technical specification for this model.</p>
-        <p>The important idea is that a user's data does not have to be defined only by the URL of one company's database. A DWN provides an application-facing interface for data and messages associated with an identity, with authorization rules and protocols describing who can perform which actions.</p>
-        <p class="note"><strong>Specification note:</strong> The DIF DWN specification is currently a draft. This page explains the concept and describes MILAN's product architecture; it is not a replacement for the specification.</p>
-      </section>
+  <h2>Why this matters</h2>
+  <ul class="dots">
+    <li><b>You own your data.</b> It sits in a space that belongs to your identity.</li>
+    <li><b>No advertising profile.</b> MILAN is not built around collecting your activity for ads.</li>
+    <li><b>Separate keys for separate people.</b> Each space is encrypted with its own key.</li>
+    <li><b>Easier to take with you.</b> Because your data is already in one place, exporting it is simple.</li>
+  </ul>
 
-      <section id="dwn-vs-database">
-        <h2>DWN vs. a traditional centralized database</h2>
-        <div class="compare">
-          <table>
-            <thead><tr><th>Area</th><th>Traditional social platform</th><th>DWN-oriented model</th></tr></thead>
-            <tbody>
-              <tr><td><strong>Identity</strong></td><td>Usually a platform account is the primary anchor.</td><td>A decentralized identity can be treated as a separate identity layer.</td></tr>
-              <tr><td><strong>Data</strong></td><td>Application data is commonly centered on the platform's database.</td><td>Applications can interact with data associated with a user's decentralized node.</td></tr>
-              <tr><td><strong>Permissions</strong></td><td>Access rules are defined inside the service.</td><td>DWN protocols can describe roles, actions and authorization rules for records.</td></tr>
-              <tr><td><strong>Portability</strong></td><td>Moving data often depends on platform export tools.</td><td>The architecture is designed to separate data and identity from a single application endpoint.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section id="dwn-did">
-        <h2>DWN and DID: how they fit together</h2>
-        <p>A <a href="https://www.w3.org/TR/did-core/" rel="nofollow">Decentralized Identifier (DID)</a> is an identifier designed for decentralized identity systems. DID Core defines the DID syntax, data model, core properties and resolution model.</p>
-        <p>A DWN works at a different layer: it is about data and message storage/relay. In a decentralized application, the identity layer and data layer can therefore be connected without making them the same thing.</p>
-        <div class="panel">
-          <p><strong>Think of it as:</strong> DID = identity anchor. DWN = data and message layer. Application = the experience that uses both.</p>
-        </div>
-      </section>
-
-      <section id="milan">
-        <h2>How MILAN uses DWN</h2>
-        <p><strong>MILAN</strong> is a privacy-first decentralized social network. Its public product pages describe a model where users have a decentralized identity and a user-centered data layer based on Decentralized Web Nodes.</p>
-        <h3>Identity</h3>
-        <p>MILAN uses decentralized identity concepts, including DID-based identity, as a foundation for user accounts and identity-aware sharing.</p>
-        <h3>Data</h3>
-        <p>MILAN's architecture is designed around a per-user data space rather than treating the social feed as the only home of a user's content. Posts, media and other records are handled according to the access model chosen by the user.</p>
-        <h3>Sharing</h3>
-        <p>MILAN's privacy documentation describes private, public and DID-based sharing modes. The practical product goal is to make access decisions explicit instead of making every social interaction public by default.</p>
-        <p>Read the product's <a href="/privacy">Privacy Policy</a> for the current storage and sharing claims, or explore the <a href="/decentralized-social-media">Decentralized Social Network</a> page for the wider application architecture.</p>
-      </section>
-
-      <section id="why-it-matters">
-        <h2>Why DWN matters for social networking</h2>
-        <p>DWN changes the architectural question from “Which platform stores my social data?” toward “Which applications can interact with data associated with my identity, and under what rules?” That distinction is useful when designing privacy-first social products.</p>
-        <p>For MILAN, this supports a product thesis: social networking can remain familiar to users while the underlying relationship between identity, data and permissions is made more explicit.</p>
-      </section>
-
-      <section id="references" class="refs">
-        <h2>Primary technical references</h2>
-        <p><a href="https://identity.foundation/decentralized-web-node/spec/" rel="nofollow">DIF Decentralized Web Node specification</a> — the current draft specification for DWN.</p>
-        <p><a href="https://identity.foundation/decentralized-web-node/guide/" rel="nofollow">DIF Decentralized Web Node Companion Guide</a> — a non-normative implementation-oriented guide.</p>
-        <p><a href="https://www.w3.org/TR/did-core/" rel="nofollow">W3C DID Core</a> — the W3C specification for Decentralized Identifiers.</p>
-      </section>
-
-      <section id="faq" class="faq">
-        <h2>Frequently asked questions</h2>
-        <details open><summary>What is a Decentralized Web Node?</summary><p>A DWN is a decentralized data storage and message relay layer used with decentralized identity systems.</p></details>
-        <details><summary>How is DWN related to DID?</summary><p>DID provides an identity layer; DWN provides a data and message layer associated with that identity.</p></details>
-        <details><summary>How does MILAN use DWN?</summary><p>MILAN describes its social architecture around DID identity, a user-centered DWN data layer and permission-aware sharing.</p></details>
-        <details><summary>Is the DIF DWN specification final?</summary><p>No. The current DIF DWN specification is published as a draft and is under active development.</p></details>
-      </section>
-
-      <a class="cta" href="/app">Enter MILAN →</a>
-    </article>
-
-    <aside class="toc panel" aria-label="On this page">
-      <strong>On this page</strong>
-      <a href="#what-is-dwn">What is DWN?</a>
-      <a href="#dwn-vs-database">DWN vs database</a>
-      <a href="#dwn-did">DWN + DID</a>
-      <a href="#milan">How MILAN uses DWN</a>
-      <a href="#why-it-matters">Why it matters</a>
-      <a href="#references">Technical references</a>
-      <a href="#faq">FAQ</a>
-    </aside>
-  </main>
-
-  <div class="dwn-foot" role="contentinfo">
-  <div class="dwn-foot-links">
-    <a href="/">Home</a><a href="/decentralized-social-media">Social network</a><a href="/what-is-web5">Web5</a><a href="/decentralized-web-node">DWN</a><a href="/social-media-privacy">Privacy</a><a href="/about">About</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms</a><a href="/app">Enter MILAN</a>
-  </div>
-  <div>© 2026 MILAN · Decentralized Social Web</div>
-</div>
-</div>
-<script src="/milan.min.js?v=20261127h" defer></script><script>(function(){var b=document.getElementById("dwnBar"),t=document.getElementById("dwnBurger");if(!b||!t)return;t.addEventListener("click",function(){var o=b.classList.toggle("open");t.setAttribute("aria-expanded",o?"true":"false");});b.addEventListener("click",function(e){if(e.target.closest&&e.target.closest(".dwn-nav a"))b.classList.remove("open");});document.addEventListener("keydown",function(e){if(e.key==="Escape")b.classList.remove("open");});})();</script>
+  <h2>What we are still building</h2>
+  <div class="soon"><p>We are working on sending messages directly from one person's DWN to another's without the MILAN server in the middle, and on two-factor sign-in. We will update this page as each part goes live.</p></div>
+</main>
 </body>
 </html>
