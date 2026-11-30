@@ -35,7 +35,7 @@ MILAN states that it is ad-free, does not track users for advertising and does n
 - About MILAN: https://milanlife.in/about
 - Privacy Policy: https://milanlife.in/privacy
 - Terms: https://milanlife.in/terms
-- Storage plans: https://milanlife.in/storage-upgrade.html
+- Storage plans: https://milanlife.in/storage-upgrade
 
 ## Entity relationships
 
