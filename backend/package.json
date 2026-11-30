@@ -11,6 +11,7 @@
     "build": "node -e \"console.log('MILAN V3 Engagement Engine — 500 Techniques Active ✦')\""
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1181.0",
     "@simplewebauthn/server": "^14.1.0",
     "@supabase/supabase-js": "^2.112.3",
     "@tbd54566975/dwn-sdk-js": "^0.5.2",
