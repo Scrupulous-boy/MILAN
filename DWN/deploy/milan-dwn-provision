@@ -21,5 +21,6 @@ DWN_PORT=$PORT
 DWN_LEVELDB_PATH=$DATA/$ID/leveldb
 DWN_RPC_TOKEN=$(openssl rand -hex 32)
 ENV
+chgrp ec2-user "$CONF" "$CONF/$ID.env"; chmod 750 "$CONF"; chmod 640 "$CONF/$ID.env"
 systemctl enable --now "milan-dwn@$ID" >/dev/null 2>&1
 echo "$PORT"
