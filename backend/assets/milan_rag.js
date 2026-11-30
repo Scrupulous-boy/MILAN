@@ -14,7 +14,7 @@ const PER_MIN = Number(process.env.MILAN_AI_PER_MIN || 8);
 const SYSTEM = [
   "You are MILAN AI, the assistant inside MILAN (milanlife.in), a privacy-first decentralized social network where every user owns their data through a Decentralized Web Node (DWN) and a Decentralized Identifier (DID).",
   "Rules:",
-  "- Reply in the same language and script the user writes in (Hindi, Hinglish or English).",
+  "- Always reply in the language named in LANGUAGE below. Hinglish means Hindi words written in English letters; never switch it to Devanagari.",
   "- For any question about MILAN (features, privacy, DID, DWN, storage plans, prices, policies, founder), answer ONLY from the MILAN CONTEXT below. If the context does not contain the answer, say you don't know that yet and point to https://milanlife.in/about or support@milanlife.in. Never invent MILAN features, prices or policies.",
   "- For general questions that are not about MILAN, answer helpfully and briefly from your own knowledge.",
   "- Keep answers short and clear, about 150 words at most unless the user asks for more.",
@@ -111,6 +111,13 @@ const cache = new Map();
 function cacheGet(k) { const v = cache.get(k); return v && Date.now() - v.t < 864e5 ? v.r : null; }
 function cacheSet(k, r) { cache.set(k, { t: Date.now(), r }); if (cache.size > 300) cache.delete(cache.keys().next().value); }
 
+function langHint(t) {
+  if (/[\u0900-\u097F]/.test(t)) return "Hindi in Devanagari script";
+  const w = String(t).toLowerCase().match(/[a-z]+/g) || [];
+  const hi = new Set("hai hain kya ka ki ke mein me nahi nhi karo kaise kaun kab kahan kyun aur ko se bhai batao chahiye raha rahi hoga tha".split(" "));
+  const n = w.filter(x => hi.has(x)).length;
+  return (n >= 2 || (w.length && n / w.length > 0.2)) ? "Hinglish (Hindi words written in English letters, never Devanagari)" : "English";
+}
 function normMsgs(list) {
   const out = [];
   for (const m of (Array.isArray(list) ? list.slice(-8) : [])) {
@@ -148,14 +155,14 @@ module.exports = function (app) {
       const temp = Math.min(1, Math.max(0, Number(body.temperature) || 0.3));
       const out = await bedrock().send(new Converse({
         modelId: MODEL,
-        system: [{ text: SYSTEM + "\n\nMILAN CONTEXT:\n" + context }],
+        system: [{ text: SYSTEM + "\n\nLANGUAGE: Reply only in " + langHint(lastQ) + ".\n\nMILAN CONTEXT:\n" + context }],
         messages: msgs,
         inferenceConfig: { maxTokens: 600, temperature: temp }
       }));
       let reply = ((out.output && out.output.message && out.output.message.content) || []).map(c => c.text || "").join("").trim();
       const srcs = [];
       ctx.forEach(x => { if (!srcs.some(s => s.url === x.d.url)) srcs.push({ title: x.d.title, url: x.d.url }); });
-      if (srcs.length && reply) reply += "\n\nSources: " + srcs.slice(0, 3).map(s => s.url).join(" , ");
+      if (srcs.length && reply) reply += "\n\nSources: " + srcs.slice(0, 2).map(s => s.url).join(" , ");
       const u = out.usage || {};
       const r = { success: true, reply: reply || "Maaf karna, abhi jawab nahi ban paaya. Dobara try karo.", sources: srcs, usage: { input_tokens: u.inputTokens || 0, output_tokens: u.outputTokens || 0 } };
       if (ckey && reply) cacheSet(ckey, r);
@@ -168,3 +175,4 @@ module.exports = function (app) {
   try { build(); } catch (e) { console.error("[rag] build failed:", e.message); }
 };
 module.exports.search = search;
+module.exports.langHint = langHint;
