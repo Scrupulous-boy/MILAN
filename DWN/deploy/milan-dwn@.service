@@ -1,0 +1,19 @@
+[Unit]
+Description=MILAN DWN instance %i
+After=network.target
+
+[Service]
+User=ec2-user
+Environment=DWN_HOST=127.0.0.1
+Environment=DWN_LOG_LEVEL=info
+Environment=DWN_SERVER_NAME=milan-dwn-%i
+Environment=DWN_TLS_ENABLED=false
+EnvironmentFile=/etc/milan-dwn/instances/%i.env
+ExecStart=/usr/local/bin/milan-dwn
+Restart=on-failure
+RestartSec=3
+Nice=10
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

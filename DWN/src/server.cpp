@@ -1,3 +1,8 @@
+#include <regex>
+#include <cctype>
+#include <chrono>
+#include <ctime>
+#include <cstdio>
 #include <cstdlib>
 
 #include "dwn/server.hpp"
@@ -319,6 +324,172 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
         }
     }
 
+    // MILAN-CHAT-INTERNAL-START
+    if(target.rfind("/internal/chat/", 0) == 0){
+        auto reply = [&](http::status st, const nlohmann::json& body){
+            res.result(st);
+            res.set(http::field::content_type, "application/json");
+            res.body() = body.dump();
+            res.prepare_payload();
+        };
+        const char* chatTokEnv = std::getenv("DWN_RPC_TOKEN");
+        const std::string chatExpected = std::string("Bearer ") + (chatTokEnv ? chatTokEnv : "");
+        if(!chatTokEnv || !*chatTokEnv || std::string(req[http::field::authorization]) != chatExpected){
+            reply(http::status::unauthorized, nlohmann::json{{"error", "Unauthorized"}});
+            return;
+        }
+        if(req.method() != http::verb::post){
+            reply(http::status::method_not_allowed, nlohmann::json{{"error", "POST only"}});
+            return;
+        }
+        static const std::regex didRe("^did:milan:[0-9a-f]{32}$");
+        auto isDid = [&](const std::string& v){ return std::regex_match(v, didRe); };
+        auto nowMs = [](){
+            return static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count());
+        };
+        auto isoFromMs = [](long long ms){
+            std::time_t t = static_cast<std::time_t>(ms / 1000);
+            std::tm tmv{};
+            gmtime_r(&t, &tmv);
+            char buf[32];
+            std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S", &tmv);
+            char out[48];
+            std::snprintf(out, sizeof(out), "%s.%03lldZ", buf, ms % 1000);
+            return std::string(out);
+        };
+        auto safeId = [](const std::string& v){
+            std::string o;
+            for(char c : v){
+                if(std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_' || c == '.') o.push_back(c);
+            }
+            if(o.size() > 64) o.resize(64);
+            return o;
+        };
+        auto parseData = [](const Record& r){
+            return nlohmann::json::parse(std::string(r.data.begin(), r.data.end()));
+        };
+        auto makeRec = [&](const std::string& tenant, const std::string& peer, const nlohmann::json& m){
+            Record r;
+            r.recordId = m.at("messageId").get<std::string>();
+            r.targetDid = tenant;
+            r.ownerDid = m.at("senderDid").get<std::string>();
+            r.schema = "milan/chat-message";
+            r.dataFormat = "application/json";
+            r.protocol = "milan-chat";
+            r.protocolPath = "chat/" + peer;
+            r.recipient = m.at("recipientDid").get<std::string>();
+            r.published = false;
+            r.dateCreated = isoFromMs(m.at("sentMs").get<long long>());
+            r.dateModified = isoFromMs(nowMs());
+            r.deleted = false;
+            r.metadata = nlohmann::json{{"kind", "chat"}};
+            const std::string raw = m.dump();
+            r.data.assign(raw.begin(), raw.end());
+            r.dataSize = r.data.size();
+            return r;
+        };
+        try {
+            auto body = nlohmann::json::parse(req.body());
+
+            if(target == "/internal/chat/send"){
+                const std::string from = body.value("senderDid", "");
+                const std::string to = body.value("recipientDid", "");
+                const std::string text = body.value("text", "");
+                const std::string mid = safeId(body.value("messageId", ""));
+                if(!isDid(from) || !isDid(to) || from == to || mid.empty() || text.empty() || text.size() > 4000){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "invalid chat message"}});
+                    return;
+                }
+                storage_.ensure_tenant(from);
+                storage_.ensure_tenant(to);
+                nlohmann::json m;
+                auto existing = storage_.read_record(from, mid);
+                if(existing && !existing->deleted){
+                    m = parseData(*existing);
+                    if(m.value("senderDid", "") != from){
+                        reply(http::status::conflict, nlohmann::json{{"error", "message id already used"}});
+                        return;
+                    }
+                    if(!storage_.read_record(to, mid)) storage_.write_record(makeRec(to, from, m));
+                } else {
+                    const long long ms = nowMs();
+                    m = nlohmann::json{{"messageId", mid}, {"senderDid", from}, {"recipientDid", to},
+                                       {"text", text}, {"sentMs", ms}, {"readMs", nullptr}};
+                    if(!storage_.write_record(makeRec(to, from, m)) || !storage_.write_record(makeRec(from, to, m))){
+                        reply(http::status::internal_server_error, nlohmann::json{{"error", "storage write failed"}});
+                        return;
+                    }
+                }
+                reply(http::status::created, nlohmann::json{{"message", m}});
+                return;
+            }
+
+            if(target == "/internal/chat/history"){
+                const std::string did = body.value("did", "");
+                const std::string peer = body.value("peerDid", "");
+                if(!isDid(did) || !isDid(peer)){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "invalid did"}});
+                    return;
+                }
+                const long long afterMs = body.value("afterMs", 0LL);
+                int limit = body.value("limit", 200);
+                if(limit < 1) limit = 1;
+                if(limit > 500) limit = 500;
+                RecordsFilter f;
+                f.protocolPath = "chat/" + peer;
+                f.limit = limit;
+                f.offset = 0;
+                auto recs = storage_.query_records(did, f);
+                nlohmann::json arr = nlohmann::json::array();
+                for(auto it = recs.rbegin(); it != recs.rend(); ++it){
+                    try {
+                        auto m = parseData(*it);
+                        if(m.value("sentMs", 0LL) < afterMs) continue;
+                        arr.push_back(m);
+                    } catch(...) {}
+                }
+                reply(http::status::ok, nlohmann::json{{"messages", arr}});
+                return;
+            }
+
+            if(target == "/internal/chat/read"){
+                const std::string reader = body.value("readerDid", "");
+                const std::string sender = body.value("senderDid", "");
+                if(!isDid(reader) || !isDid(sender) || !body.contains("messageIds") || !body["messageIds"].is_array()){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "invalid read request"}});
+                    return;
+                }
+                const long long now = nowMs();
+                nlohmann::json updated = nlohmann::json::array();
+                int n = 0;
+                for(const auto& idj : body["messageIds"]){
+                    if(++n > 200) break;
+                    if(!idj.is_string()) continue;
+                    const std::string id = safeId(idj.get<std::string>());
+                    if(id.empty()) continue;
+                    auto rec = storage_.read_record(reader, id);
+                    if(!rec || rec->deleted) continue;
+                    auto m = parseData(*rec);
+                    if(m.value("recipientDid", "") != reader || m.value("senderDid", "") != sender) continue;
+                    if(m.contains("readMs") && !m["readMs"].is_null()) continue;
+                    m["readMs"] = now;
+                    storage_.write_record(makeRec(reader, sender, m));
+                    storage_.write_record(makeRec(sender, reader, m));
+                    updated.push_back(id);
+                }
+                reply(http::status::ok, nlohmann::json{{"readMs", now}, {"updated", updated}});
+                return;
+            }
+
+            reply(http::status::not_found, nlohmann::json{{"error", "unknown chat route"}});
+            return;
+        } catch(const std::exception& e){
+            reply(http::status::bad_request, nlohmann::json{{"error", std::string("chat request failed: ") + e.what()}});
+            return;
+        }
+    }
+    // MILAN-CHAT-INTERNAL-END
     if(target=="/json-rpc" && req.method()==http::verb::post){
         const std::string authz = std::string(req[http::field::authorization]);
         const char* rpcTokEnv = std::getenv("DWN_RPC_TOKEN");
