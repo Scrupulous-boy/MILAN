@@ -122,6 +122,25 @@ html body .pillar-icon,html body .layer-visual{margin-left:auto!important;margin
 @keyframes aiB{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:.9;transform:translateY(-3px)}}
 .ai-msg p{margin:0 0 8px}.ai-msg p:last-child{margin-bottom:0}.ai-msg ul,.ai-msg ol{margin:4px 0 8px;padding-left:20px}.ai-msg li{margin:3px 0}.ai-msg code{font-size:13px;padding:1px 5px;border-radius:6px;background:rgba(127,127,127,.18)}
 </style>
+<style id="ai-theme">
+.ai-page{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#e6ecff}
+.ai-head h1{color:#fff;letter-spacing:-.02em}
+.ai-head p{color:#a9b7da;opacity:1}
+.ai-msg{font-size:15px}
+.ai-msg.bot{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e6ecff}
+.ai-msg.bot a{color:#8fb3ff}
+.ai-msg.user{background:linear-gradient(135deg,#245dff,#5b3df5);color:#fff}
+.ai-msg p{margin:0 0 8px}.ai-msg p:last-child{margin-bottom:0}
+.ai-msg ul,.ai-msg ol{margin:4px 0 8px;padding-left:20px}.ai-msg li{margin:3px 0}
+.ai-msg code{font-size:13px;padding:1px 5px;border-radius:6px;background:rgba(255,255,255,.12)}
+.ai-src a{color:#c9d6ff;border-color:rgba(143,179,255,.45);opacity:1}
+.ai-chips button{color:#dbe5ff;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18)}
+.ai-note{color:#8b98bb;opacity:1}
+.ai-composer textarea{color:#fff;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);overflow-y:auto;scrollbar-width:none}
+.ai-composer textarea::-webkit-scrollbar{display:none}
+.ai-composer textarea::placeholder{color:#8b98bb}
+.ai-composer textarea:focus{border-color:#5b8cff}
+</style>
 </head>
 <body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
 <div class="dwn-bar" id="dwnBar" role="banner">
@@ -143,18 +162,18 @@ html body .pillar-icon,html body .layer-visual{margin-left:auto!important;margin
 <main class="ai-page">
   <div class="ai-head">
     <h1>MILAN AI</h1>
-    <p>MILAN ke baare mein kuch bhi poochho: Hindi, Hinglish ya English mein.</p>
+    <p>Ask anything about MILAN, DID, DWN, privacy or storage plans.</p>
   </div>
   <div id="aiLog" class="ai-log" aria-live="polite"></div>
   <div id="aiChips" class="ai-chips">
-    <button type="button">MILAN kya hai?</button>
-    <button type="button">Storage plans ka price kya hai?</button>
+    <button type="button">What is MILAN?</button>
+    <button type="button">How much do storage plans cost?</button>
     <button type="button">What is a DWN?</button>
     <button type="button">Is my data private on MILAN?</button>
   </div>
-  <p class="ai-note">MILAN AI galti kar sakta hai. Zaroori baatein linked pages par check karein.</p>
+  <p class="ai-note">MILAN AI can make mistakes. Check important details on the linked pages.</p>
   <form id="aiForm" class="ai-composer" autocomplete="off">
-    <textarea id="aiInput" rows="1" maxlength="2000" placeholder="MILAN AI se poochho…" aria-label="Message"></textarea>
+    <textarea id="aiInput" rows="1" maxlength="2000" placeholder="Ask MILAN AI…" aria-label="Message"></textarea>
     <button id="aiSend" type="submit" aria-label="Send">➤</button>
   </form>
 </main>
@@ -193,7 +212,7 @@ html body .pillar-icon,html body .layer-visual{margin-left:auto!important;margin
     try{
       var r=await fetch("/api/ai/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-8)})});
       var d=await r.json().catch(function(){return{}});
-      if(!r.ok||!d.success) throw new Error(d.error||"MILAN AI abhi jawab nahi de pa raha.");
+      if(!r.ok||!d.success) throw new Error(d.error||"MILAN AI can't answer right now.");
       var text=String(d.reply||"").replace(/\n*Sources:[^\n]*$/,"").trim();
       history.push({role:"assistant",content:text});
       var src=(d.sources||[]).slice(0,2).map(function(s){var p=s.url.replace("https://milanlife.in","")||"/";return '<a href="'+esc(p)+'">'+esc(s.title||p)+'</a>'}).join("");
@@ -205,7 +224,7 @@ html body .pillar-icon,html body .layer-visual{margin-left:auto!important;margin
   inp.addEventListener("input",grow);
   inp.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&window.matchMedia("(min-width:700px)").matches){e.preventDefault();form.requestSubmit()}});
   chips.addEventListener("click",function(e){var b=e.target.closest("button");if(b)ask(b.textContent)});
-  add("bot",fmt("Namaste! Main MILAN AI hoon. MILAN, DID, DWN, privacy ya storage plans ke baare mein kuch bhi poochho."));
+  add("bot",fmt("Hi! I'm MILAN AI. Ask me anything about MILAN, DID, DWN, privacy or storage plans."));
 })();
 </script>
 </body>

@@ -18,6 +18,7 @@ const SYSTEM = [
   "- For any question about MILAN (features, privacy, DID, DWN, storage plans, prices, policies, founder), answer ONLY from the MILAN CONTEXT below. If the context does not contain the answer, say you don't know that yet and point to https://milanlife.in/about or support@milanlife.in. Never invent MILAN features, prices or policies.",
   "- For general questions that are not about MILAN, answer helpfully and briefly from your own knowledge.",
   "- Keep answers short and clear, about 150 words at most unless the user asks for more.",
+  "- If the user only greets you (hi, hello, hey, namaste), reply with one short friendly line and ask how you can help. No links, no description of MILAN.",
   "- Start with the direct answer in the first sentence. Do not open with a general description of MILAN unless the user asked what MILAN is.",
   "- Write clean, natural text in short paragraphs. Use simple '- ' bullets only for a list of three or more items. No headings, no tables, no emojis.",
   "- Mention https://milanlife.in/about or support@milanlife.in only when you cannot answer from the context.",
@@ -105,9 +106,9 @@ function ipOf(req) { return String(req.headers["cf-connecting-ip"] || (req.heade
 function allow(ip) {
   const today = new Date().toISOString().slice(0, 10);
   if (today !== day) { day = today; dayCount = 0; hits.clear(); }
-  if (dayCount >= DAILY_LIMIT) return "MILAN AI ki aaj ki limit poori ho gayi. Kal phir try karo.";
+  if (dayCount >= DAILY_LIMIT) return "MILAN AI has reached today's limit. Please try again tomorrow.";
   const now = Date.now(), arr = (hits.get(ip) || []).filter(t => now - t < 60000);
-  if (arr.length >= PER_MIN) return "Thoda ruk ke try karo, ek minute mein bahut saare sawaal ho gaye.";
+  if (arr.length >= PER_MIN) return "Too many questions in a minute. Please wait a moment and try again.";
   arr.push(now); hits.set(ip, arr); dayCount++; return null;
 }
 const cache = new Map();
@@ -144,7 +145,7 @@ module.exports = function (app) {
     try {
       const body = req.body || {};
       const msgs = normMsgs(body.messages);
-      if (!msgs.length) return res.status(400).json({ success: false, error: "Message khaali hai." });
+      if (!msgs.length) return res.status(400).json({ success: false, error: "Please type a message." });
       const lastQ = msgs[msgs.length - 1].content[0].text;
       const ckey = msgs.length === 1 ? crypto.createHash("sha1").update(lastQ.toLowerCase().replace(/\s+/g, " ").trim()).digest("hex") : null;
       if (ckey) { const c = cacheGet(ckey); if (c) return res.json(c); }
@@ -169,12 +170,12 @@ module.exports = function (app) {
       (showSrc ? ctx : []).forEach(x => { if (!srcs.some(s => s.url === x.d.url)) srcs.push({ title: x.d.title, url: x.d.url }); });
       if (srcs.length && reply) reply += "\n\nSources: " + srcs.slice(0, 2).map(s => s.url).join(" , ");
       const u = out.usage || {};
-      const r = { success: true, reply: reply || "Maaf karna, abhi jawab nahi ban paaya. Dobara try karo.", sources: srcs, usage: { input_tokens: u.inputTokens || 0, output_tokens: u.outputTokens || 0 } };
+      const r = { success: true, reply: reply || "Sorry, I couldn't generate an answer. Please try again.", sources: srcs, usage: { input_tokens: u.inputTokens || 0, output_tokens: u.outputTokens || 0 } };
       if (ckey && reply) cacheSet(ckey, r);
       res.json(r);
     } catch (e) {
       console.error("[rag] chat error:", e.name, e.message);
-      res.status(500).json({ success: false, error: "MILAN AI abhi jawab nahi de pa raha. Thodi der baad try karo." });
+      res.status(500).json({ success: false, error: "MILAN AI can't answer right now. Please try again in a little while." });
     }
   });
   try { build(); } catch (e) { console.error("[rag] build failed:", e.message); }
