@@ -29,7 +29,7 @@ async function spMe(req) {
 }
 function spAvatarUrl(did, spaceId) {
   try {
-    var dir = path.join(__dirname, "../../DWN", String(spaceId));
+    var dir = path.join(ENG_USERS, String(spaceId));
     var meta = JSON.parse(fs.readFileSync(path.join(dir, "dp", "avatar.meta.json"), "utf8"));
     if (!fs.existsSync(path.join(dir, "dp", "avatar.bin"))) return "";
     return "/api/social/avatar/" + did + "?v=" + encodeURIComponent(meta.recordId || "1");
@@ -41,7 +41,7 @@ app.get(["/social/avatar/:did", "/api/social/avatar/:did"], async function (req,
     if (!SP_DID.test(did)) return res.status(400).end();
     var [r] = await pool.execute("SELECT space_id FROM users WHERE did = ?", [did]);
     if (!r.length) return res.status(404).end();
-    var dir = path.join(__dirname, "../../DWN", String(r[0].space_id), "dp");
+    var dir = path.join(ENG_USERS, String(r[0].space_id), "dp");
     var meta = JSON.parse(fs.readFileSync(path.join(dir, "avatar.meta.json"), "utf8"));
     var mime = String(meta.mime || "");
     if (mime.indexOf("image/") !== 0) return res.status(404).end();
@@ -393,7 +393,7 @@ app.post(["/auth/register", "/api/auth/register"], async (req, res) => {
     var spaceId = makeSpaceId(did);
     var hash = await bcrypt.hash(password, 10);
     var dwnDir = path.join(__dirname, "../../DWN", spaceId); if (!fs.existsSync(dwnDir)) fs.mkdirSync(dwnDir, { recursive: true }); fs.writeFileSync(path.join(dwnDir, "profile.json"), JSON.stringify({ did, space_id: spaceId, name, email, created: new Date().toISOString() })); var [r] = await pool.execute("INSERT INTO users (name, email, password_hashed, did, space_id) VALUES (?,?,?,?,?)", [name, email, hash, did, spaceId]);
-    chProvision(spaceId, did).catch(function () {});
+    chProvision(spaceId, did).then(function (ok) { if (ok) return pfSaveProfile(did, { name: name, email: email, did: did, spaceId: spaceId, created: new Date().toISOString() }); }).catch(function () {});
     if (mailReady()) { sendVerifyMail({ id: r.insertId, name: name, email: email }).catch(function (me) { console.error("verify mail failed:", me.message); }); return res.status(201).json({ message: "Account created. Please check your email to verify.", email: email, emailVerificationRequired: true, did: did, space_id: spaceId, deviceToken: jwt.sign({ id: r.insertId, did: did }, JWT_SECRET + ":devreg", { expiresIn: "15m" }) }); }
     await pool.execute("UPDATE users SET email_verified = 1 WHERE id = ?", [r.insertId]);
     var token = jwt.sign({ id: r.insertId, email, did, space_id: spaceId }, JWT_SECRET, { expiresIn: "7d" });
@@ -439,6 +439,60 @@ function authFromReq(req, res) {
     return d;
   } catch (e) { res.status(401).json({ error: "Invalid token" }); return null; }
 }
+/* MILAN-PROFILE-ENGINE: profile + avatar live in the user's own DWN engine */
+var ENG_USERS = "/var/lib/milan-dwn/users";
+function pfDir(d) { return path.join(ENG_USERS, String(d.space_id)); }
+function pfRecord(did, route, body) {
+  var eng = chEngine(did);
+  if (!eng) return Promise.resolve(null);
+  return new Promise(function (resolve) {
+    var data = JSON.stringify(body);
+    var rq = chHttp.request({ host: "127.0.0.1", port: eng.port, path: "/internal/records/" + route, method: "POST", timeout: 8000,
+      headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data), Authorization: "Bearer " + eng.token } }, function (rs) {
+      var buf = ""; rs.setEncoding("utf8");
+      rs.on("data", function (c) { buf += c; });
+      rs.on("end", function () { var b = null; try { b = JSON.parse(buf || "{}"); } catch (e) {} resolve({ status: rs.statusCode, body: b }); });
+    });
+    rq.on("timeout", function () { rq.destroy(new Error("engine timeout")); });
+    rq.on("error", function (e) { console.error("profile record:", e.message); resolve(null); });
+    rq.end(data);
+  });
+}
+function pfSaveProfile(did, p) {
+  return pfRecord(did, "write", { recordId: "profile", protocol: "milan-profile", protocolPath: "profile", data: p });
+}
+setTimeout(async function () {
+  var flag = path.join(require("os").homedir(), ".config", "milan", "profile-migrated.flag");
+  if (fs.existsSync(flag)) return;
+  try {
+    var [us] = await pool.execute("SELECT did, space_id FROM users");
+    var np = 0, na = 0;
+    for (var i = 0; i < us.length; i++) {
+      var u = us[i];
+      if (!/^space-[0-9a-f]{24}$/.test(String(u.space_id || "")) || !chEngine(u.did)) continue;
+      var old = path.join(__dirname, "../../DWN", u.space_id), ed = path.join(ENG_USERS, u.space_id);
+      try {
+        var pj = JSON.parse(fs.readFileSync(path.join(old, "profile.json"), "utf8"));
+        var w = await pfSaveProfile(u.did, { name: pj.name || "", email: pj.email || "", did: u.did, spaceId: u.space_id, created: pj.created || null });
+        if (w && w.status === 201) np++;
+      } catch (e) {}
+      try {
+        var meta = JSON.parse(fs.readFileSync(path.join(old, "dp", "avatar.meta.json"), "utf8"));
+        var bin = path.join(old, "dp", "avatar.bin");
+        if (fs.existsSync(bin) && !fs.existsSync(path.join(ed, "dp", "avatar.bin"))) {
+          fs.mkdirSync(path.join(ed, "dp"), { recursive: true });
+          fs.copyFileSync(bin, path.join(ed, "dp", "avatar.bin"));
+          fs.writeFileSync(path.join(ed, "dp", "avatar.meta.json"), JSON.stringify(meta));
+          var wa = await pfRecord(u.did, "write", { recordId: "avatar", protocol: "milan-profile", protocolPath: "avatar", data: { recordId: meta.recordId, mime: meta.mime, bytes: meta.bytes, file: "dp/avatar.bin" } });
+          if (wa && wa.status === 201) na++;
+        }
+      } catch (e) {}
+    }
+    fs.mkdirSync(path.dirname(flag), { recursive: true });
+    fs.writeFileSync(flag, np + " profiles, " + na + " avatars");
+    console.log("MILAN profiles migrated to DWN engines:", np, "avatars:", na);
+  } catch (e) { console.error("profile migrate:", e.message); }
+}, 6000);
 function readAvatarRecord(dir) {
   try {
     var meta = JSON.parse(fs.readFileSync(path.join(dir, "dp", "avatar.meta.json"), "utf8"));
@@ -450,7 +504,7 @@ function readAvatarRecord(dir) {
 async function profileView(d) {
   var u = {};
   try { var r = await pool.execute("SELECT name, email FROM users WHERE id = ?", [d.id]); u = r[0][0] || {}; } catch (e) {}
-  var a = readAvatarRecord(dwnSpaceDir(d));
+  var a = readAvatarRecord(pfDir(d));
   var p = { name: u.name || "", email: u.email || d.email || "", did: d.did, spaceId: d.space_id,
     avatar: a ? a.avatar : "", avatarRecordId: a ? a.recordId : "", avatarSync: a ? "synced" : "none" };
   return Object.assign({}, p, { profile: p });
@@ -497,11 +551,12 @@ app.put("/api/profile", express.raw({ type: "multipart/form-data", limit: "3mb" 
         if (!/^image\/(jpeg|png|webp|gif)$/i.test(f.type) || !f.buf.length || f.buf.length > 900000) {
           return res.status(400).json({ error: "Invalid image (jpeg/png/webp/gif, max 900KB)" });
         }
-        fs.mkdirSync(path.join(dir, "dp"), { recursive: true });
-        var qerr = checkQuota(dir, f.buf.length, fileSize(path.join(dir, "dp", "avatar.bin"))); if (qerr) return res.status(qerr.code).json(qerr.body);
+        fs.mkdirSync(path.join(pfDir(d), "dp"), { recursive: true });
+        var qerr = checkQuota(dir, f.buf.length, fileSize(path.join(pfDir(d), "dp", "avatar.bin"))); if (qerr) return res.status(qerr.code).json(qerr.body);
         var recordId = "avatar-" + crypto.randomBytes(12).toString("hex");
-        fs.writeFileSync(path.join(dir, "dp", "avatar.bin"), f.buf);
-        fs.writeFileSync(path.join(dir, "dp", "avatar.meta.json"), JSON.stringify({ recordId: recordId, mime: f.type.toLowerCase(), bytes: f.buf.length, updatedAt: new Date().toISOString() }));
+        fs.writeFileSync(path.join(pfDir(d), "dp", "avatar.bin"), f.buf);
+        fs.writeFileSync(path.join(pfDir(d), "dp", "avatar.meta.json"), JSON.stringify({ recordId: recordId, mime: f.type.toLowerCase(), bytes: f.buf.length, updatedAt: new Date().toISOString() }));
+        await pfRecord(d.did, "write", { recordId: "avatar", protocol: "milan-profile", protocolPath: "avatar", data: { recordId: recordId, mime: f.type.toLowerCase(), bytes: f.buf.length, file: "dp/avatar.bin" } });
       }
     }
     var view = await profileView(d);
@@ -512,7 +567,8 @@ app.delete("/api/profile/avatar", async (req, res) => {
   var d = authFromReq(req, res); if (!d) return;
   try {
     var dir = dwnSpaceDir(d);
-    ["avatar.bin", "avatar.meta.json"].forEach(function (n) { try { fs.unlinkSync(path.join(dir, "dp", n)); } catch (e) {} });
+    ["avatar.bin", "avatar.meta.json"].forEach(function (n) { try { fs.unlinkSync(path.join(pfDir(d), "dp", n)); } catch (e) {} });
+    await pfRecord(d.did, "delete", { recordId: "avatar" });
     var view = await profileView(d);
     res.json(Object.assign({ ok: true }, view));
   } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
@@ -569,7 +625,7 @@ app.get("/api/storage", function (req, res) {
     });
   } catch (x) {}
   res.set("Cache-Control", "no-store");
-  res.json(Object.assign(storageSummary(dir), { components: { dp: { bytes: dirSize(path.join(dir, "dp")) }, posts: { bytes: dirSize(path.join(dir, "posts")), count: files.length }, payments: { bytes: dirSize(path.join(dir, "payments")) } }, avatarBytes: fileSize(path.join(dir, "dp", "avatar.bin")), files: files }));
+  res.json(Object.assign(storageSummary(dir), { components: { dp: { bytes: dirSize(path.join(pfDir(d), "dp")) }, posts: { bytes: dirSize(path.join(dir, "posts")), count: files.length }, payments: { bytes: dirSize(path.join(dir, "payments")) } }, avatarBytes: fileSize(path.join(dir, "dp", "avatar.bin")), files: files }));
 });
 app.post("/api/dwn/files", express.raw({ type: "application/octet-stream", limit: "100mb" }), function (req, res) {
   var d = authFromReq(req, res); if (!d) return;
