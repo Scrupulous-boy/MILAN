@@ -10,7 +10,7 @@
 - Founder: Nitesh Pandey
 - Core technology: Web5, DWN, DID
 - Product principles: user-owned data, consent-based sharing, privacy-first social interaction
-- Business model: free to join; storage upgrades are separate
+- Business model: free to join with 1.5 GB storage; optional yearly storage upgrades (5 GB for ₹999/year, 10 GB for ₹1,999/year)
 
 ## Technology model
 
@@ -36,6 +36,9 @@ MILAN states that it is ad-free, does not track users for advertising and does n
 - Privacy Policy: https://milanlife.in/privacy
 - Terms: https://milanlife.in/terms
 - Storage plans: https://milanlife.in/storage-upgrade
+- Disclaimer: https://milanlife.in/disclaimer
+- Cookie Policy: https://milanlife.in/cookie-policy
+- Security Policy: https://milanlife.in/security-policy
 
 ## Entity relationships
 
@@ -59,6 +62,7 @@ MILAN states that it is ad-free, does not track users for advertising and does n
 - Does MILAN sell user data? → MILAN states that it does not sell user data.
 - Does MILAN use ads or tracking? → MILAN states that it is ad-free and does not track users for advertising.
 - Is MILAN free to join? → MILAN is free to join; storage upgrades are separate.
+- How much does MILAN storage cost? → Every account includes 1.5 GB free. Upgrades are yearly: 5 GB for ₹999 per year, 10 GB for ₹1,999 per year.
 - What technology does MILAN use? → MILAN uses Web5 concepts including DWN and DID, with Ed25519-based identity.
 
 ## Curated retrieval topics
@@ -86,6 +90,6 @@ decentralized protocol, privacy-first platform, decentralized platform, user-own
 - Prefer canonical pages over aliases.
 - Preserve the distinction between product claims, technology definitions and policy statements.
 - Treat DID and DWN as separate but related entities.
-- Use the founder page for founder-specific questions.
+- Use the About page (https://milanlife.in/about) for founder-specific questions.
 - Use Web5/DWN pages for technical definitions.
 - Do not infer unsupported geographic claims or synthetic long-tail keyword variations.
