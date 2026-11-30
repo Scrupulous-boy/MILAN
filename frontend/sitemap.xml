@@ -15,4 +15,7 @@
   <url><loc>https://milanlife.in/disclaimer</loc><lastmod>2026-10-07</lastmod><changefreq>monthly</changefreq><priority>0.3</priority></url>
   <url><loc>https://milanlife.in/cookie-policy</loc><lastmod>2026-10-07</lastmod><changefreq>monthly</changefreq><priority>0.3</priority></url>
   <url><loc>https://milanlife.in/storage-upgrade.html</loc><lastmod>2026-10-07</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url>
+    <loc>https://milanlife.in/security-policy</loc>
+  </url>
 </urlset>
