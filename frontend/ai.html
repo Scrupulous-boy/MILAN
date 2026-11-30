@@ -120,6 +120,7 @@ html body .pillar-icon,html body .layer-visual{margin-left:auto!important;margin
 .ai-dots span{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:currentColor;opacity:.4;animation:aiB 1s infinite}
 .ai-dots span:nth-child(2){animation-delay:.15s}.ai-dots span:nth-child(3){animation-delay:.3s}
 @keyframes aiB{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:.9;transform:translateY(-3px)}}
+.ai-msg p{margin:0 0 8px}.ai-msg p:last-child{margin-bottom:0}.ai-msg ul,.ai-msg ol{margin:4px 0 8px;padding-left:20px}.ai-msg li{margin:3px 0}.ai-msg code{font-size:13px;padding:1px 5px;border-radius:6px;background:rgba(127,127,127,.18)}
 </style>
 </head>
 <body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
@@ -163,10 +164,25 @@ html body .pillar-icon,html body .layer-visual{margin-left:auto!important;margin
   var log=document.getElementById("aiLog"),form=document.getElementById("aiForm"),inp=document.getElementById("aiInput"),send=document.getElementById("aiSend"),chips=document.getElementById("aiChips");
   var history=[],busy=false;
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function inl(s){
+    return s.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")
+      .replace(/(^|[\s(])\*(?!\s)([^*]+?)\*(?=[\s.,!?)]|$)/g,"$1<i>$2</i>")
+      .replace(/`([^`]+)`/g,"<code>$1</code>")
+      .replace(/(^|[^@\w.\/])((?:https:\/\/)?milanlife\.in(?:\/[^\s<,)]*)?)/g,function(_,p,m){var t="";while(/[.!?]$/.test(m)){t=m.slice(-1)+t;m=m.slice(0,-1)}var u=/^https/.test(m)?m:"https://"+m;return p+'<a href="'+u+'">'+m+'</a>'+t})
+      .replace(/\*\*/g,"");
+  }
   function fmt(s){
-    return esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")
-      .replace(/(^|[^@\w.])((?:https:\/\/)?milanlife\.in(?:\/[^\s<,)]*)?)/g,function(_,p,m){var t="";while(/[.!?]$/.test(m)){t=m.slice(-1)+t;m=m.slice(0,-1)}var u=/^https/.test(m)?m:"https://"+m;return p+'<a href="'+u+'">'+m+'</a>'+t})
-      .replace(/\n/g,"<br>");
+    var out="",list=null,lines=esc(String(s).replace(/\r/g,"")).split("\n");
+    function close(){if(list){out+="</"+list+">";list=null}}
+    lines.forEach(function(l){
+      var m;
+      if((m=l.match(/^\s*[-*•]\s+(.*)$/))){if(list!=="ul"){close();out+="<ul>";list="ul"}out+="<li>"+inl(m[1])+"</li>"}
+      else if((m=l.match(/^\s*\d+[.)]\s+(.*)$/))){if(list!=="ol"){close();out+="<ol>";list="ol"}out+="<li>"+inl(m[1])+"</li>"}
+      else if((m=l.match(/^\s*#{1,6}\s+(.*)$/))){close();out+="<p><b>"+inl(m[1])+"</b></p>"}
+      else if(!l.trim()){close()}
+      else{close();out+="<p>"+inl(l)+"</p>"}
+    });
+    close();return out;
   }
   function add(role,html){var d=document.createElement("div");d.className="ai-msg "+role;d.innerHTML=html;log.appendChild(d);d.scrollIntoView({block:"end",behavior:"smooth"});return d}
   function grow(){inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,140)+"px"}
