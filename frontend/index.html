@@ -61,7 +61,7 @@
 <!-- MILAN sober premium theme — authoritative, loaded last -->
 
 
-<link rel="prefetch" href="/app">
+
 
 
 
@@ -172,6 +172,51 @@ pre{max-width:100%;overflow-x:auto}
   };
 })();
 </script>
+<style id="milan-login-mobile-v2">
+@media (max-width:780px){
+html,body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+html:root:root body.mlp:not(.zz) #root{overflow-x:hidden!important}
+html:root:root body.mlp:not(.zz) #root .milan-container{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;width:100%!important;max-width:100%!important;min-height:100dvh!important;margin:0!important;padding:calc(env(safe-area-inset-top,0px) + 16px) 14px calc(env(safe-area-inset-bottom,0px) + 16px)!important;box-sizing:border-box!important}
+html:root:root body.mlp:not(.zz) #root .hero-panel{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important;opacity:0!important;pointer-events:none!important}
+html:root:root body.mlp:not(.zz) #root .login-card{width:100%!important;max-width:420px!important;margin:0 auto!important;padding:24px 18px 22px!important;border-radius:24px!important;box-sizing:border-box!important;position:relative!important;animation:mlpIn .5s cubic-bezier(.2,.8,.2,1) both}
+html:root:root body.mlp:not(.zz) #root .logo-center img{width:64px!important;height:64px!important;margin:0 auto 10px!important}
+html:root:root body.mlp:not(.zz) #root .card-header{text-align:center!important;margin:0 0 16px!important}
+html:root:root body.mlp:not(.zz) #root .card-header h3{font-size:20px!important;line-height:1.3!important;margin:0 0 4px!important}
+html:root:root body.mlp:not(.zz) #root .card-header p{font-size:13px!important;margin:0!important}
+html:root:root body.mlp:not(.zz) #root .tabs{display:grid!important;grid-template-columns:1fr 1fr!important;gap:6px!important;margin:0 0 18px!important;padding:4px!important}
+html:root:root body.mlp:not(.zz) #root .tabs .tab{width:100%!important;height:42px!important;min-height:42px!important;margin:0!important;font-size:15px!important;transition:background-color .25s ease,color .25s ease,box-shadow .25s ease!important}
+html:root:root body.mlp:not(.zz) #root #loginBox:not(.hidden),html:root:root body.mlp:not(.zz) #root #registerBox:not(.hidden){animation:mlpFade .28s ease both}
+html:root:root body.mlp:not(.zz) #root .input-group{margin:0 0 14px!important}
+html:root:root body.mlp:not(.zz) #root .input-label{display:block!important;font-size:13px!important;margin:0 0 6px!important}
+html:root:root body.mlp:not(.zz) #root .input-wrapper{position:relative!important;display:block!important;width:100%!important}
+html:root:root body.mlp:not(.zz) #root .input-wrapper .input-icon{position:absolute!important;left:15px!important;top:50%!important;transform:translateY(-50%)!important;margin:0!important;pointer-events:none!important;z-index:2!important}
+html:root:root body.mlp:not(.zz) #root .input-wrapper .input-field{display:block!important;width:100%!important;height:50px!important;min-height:50px!important;margin:0!important;padding:0 46px 0 44px!important;font-size:16px!important;line-height:50px!important;border-radius:14px!important;box-sizing:border-box!important;transition:border-color .2s ease,box-shadow .2s ease!important}
+html:root:root body.mlp:not(.zz) #root .input-wrapper .eye-btn{position:absolute!important;right:6px!important;top:50%!important;transform:translateY(-50%)!important;width:40px!important;height:40px!important;display:flex!important;align-items:center!important;justify-content:center!important;margin:0!important;cursor:pointer!important;z-index:3!important}
+html:root:root body.mlp:not(.zz) #root .options-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;margin:2px 0 16px!important;font-size:13px!important}
+html:root:root body.mlp:not(.zz) #root .login-button,html:root:root body.mlp:not(.zz) #root .did-button{display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;width:100%!important;margin:0!important;border-radius:14px!important;transition:transform .12s ease,filter .2s ease!important;touch-action:manipulation}
+html:root:root body.mlp:not(.zz) #root .login-button{height:52px!important;min-height:52px!important;font-size:16px!important}
+html:root:root body.mlp:not(.zz) #root .did-button{height:50px!important;font-size:15px!important}
+html:root:root body.mlp:not(.zz) #root .login-button:active,html:root:root body.mlp:not(.zz) #root .did-button:active,html:root:root body.mlp:not(.zz) #root .tabs .tab:active{transform:scale(.98)!important;filter:brightness(.95)}
+html:root:root body.mlp:not(.zz) #root .divider{display:flex!important;align-items:center!important;gap:12px!important;margin:18px 0!important;font-size:12px!important}
+html:root:root body.mlp:not(.zz) #root .divider::before,html:root:root body.mlp:not(.zz) #root .divider::after{content:""!important;position:static!important;flex:1!important;height:1px!important;background:rgba(255,255,255,.14)!important}
+html:root:root body.mlp:not(.zz) #root .register-link{text-align:center!important;margin:16px 0 0!important;font-size:14px!important}
+}
+@media (max-width:780px) and (display-mode:standalone){html:root:root body.mlp:not(.zz) #root .milan-container{padding-top:calc(env(safe-area-inset-top,0px) + 22px)!important}}
+@media (max-width:360px){html:root:root body.mlp:not(.zz) #root .login-card{padding:20px 14px!important}}
+@media (prefers-reduced-motion:reduce){html:root:root body.mlp:not(.zz) #root .login-card,html:root:root body.mlp:not(.zz) #root #loginBox,html:root:root body.mlp:not(.zz) #root #registerBox{animation:none!important}}
+@keyframes mlpIn{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes mlpFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.login-card:has(#loginBox.hidden) .register-link{display:none}
+</style>
+<style id="milan-vt">@view-transition{navigation:auto}::view-transition-old(root),::view-transition-new(root){animation-duration:.3s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}</style>
+<style id="milan-login-smooth">
+#loginBtn:disabled,#registerBtn:disabled{opacity:.92!important;cursor:progress!important}
+#loginBtn:disabled::before,#registerBtn:disabled::before{content:"";display:inline-block;width:18px;height:18px;margin-right:6px;vertical-align:-4px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:mlpSpin .7s linear infinite}
+@keyframes mlpSpin{to{transform:rotate(360deg)}}
+</style>
+<script id="milan-app-prefetch">(function(){var c=navigator.connection;if(c&&c.saveData)return;var seen={};function add(u){if(seen[u])return;seen[u]=1;var l=document.createElement("link");l.rel="prefetch";l.href=u;document.head.appendChild(l);}
+function go(){add("/app.html");fetch("/app.html",{credentials:"same-origin"}).then(function(r){return r.text();}).then(function(t){t.replace(/(?:href|src)="(\/[^"]+\.(?:css|js)(?:\?[^"]*)?)"/g,function(m,u){add(u);return m;});}).catch(function(){});}
+addEventListener("load",function(){(window.requestIdleCallback||function(f){setTimeout(f,600);})(go,{timeout:2000});},{once:true});})();</script>
 </head>
 <body class="mlp">
 
@@ -231,7 +276,7 @@ pre{max-width:100%;overflow-x:auto}
         <label class="input-label">Email</label>
         <div class="input-wrapper">
           <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 8l10 7 10-7"/></svg>
-          <label for="loginEmail" class="sr-only">Email address</label><input type="email" class="input-field" id="loginEmail" style="padding-left: 56px !important" placeholder="Enter your email" autocomplete="email">
+          <label for="loginEmail" class="sr-only">Email address</label><input type="email" class="input-field" id="loginEmail" placeholder="Enter your email" autocomplete="email">
         </div>
       </div>
       <div class="input-group">
@@ -246,7 +291,7 @@ pre{max-width:100%;overflow-x:auto}
         <label class="checkbox"><input type="checkbox" checked id="rememberMeCheckbox"> Remember me</label>
         <a href="/reset-password" class="forgot-link" id="forgotPasswordLink">Forgot password?</a>
       </div>
-      <button class="login-button" id="loginBtn" onclick="(async()=>{var e=document.getElementById('loginEmail').value.trim().toLowerCase();var pw=document.getElementById('loginPass').value;if(!e||!pw){(window.milanLoginEmpty?window.milanLoginEmpty(e,pw):alert('Please enter email and password.'));return;}var b=document.getElementById('loginBtn');b.textContent='Logging in...';b.disabled=true;try{var r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e,password:pw})});var d=await r.json();if(!r.ok) throw new Error(d.error||'Login failed');localStorage.setItem('milan_token',d.token);localStorage.setItem('milan_did',d.did);localStorage.setItem('milan_space_id',d.space_id);window.location.href='/app.html';}catch(err){(window.milanLoginError?window.milanLoginError(err.message):alert(err.message));b.textContent='Login ';b.disabled=false;}})()">Login →</button>
+      <button class="login-button" id="loginBtn" onclick="(async()=>{var e=document.getElementById('loginEmail').value.trim().toLowerCase();var pw=document.getElementById('loginPass').value;if(!e||!pw){(window.milanLoginEmpty?window.milanLoginEmpty(e,pw):alert('Please enter email and password.'));return;}var b=document.getElementById('loginBtn');b.textContent='Logging in...';b.disabled=true;try{var r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e,password:pw})});var d=await r.json();if(!r.ok) throw new Error(d.error||'Login failed');localStorage.setItem('milan_token',d.token);localStorage.setItem('milan_did',d.did);localStorage.setItem('milan_space_id',d.space_id);b.textContent='Opening MILAN…';location.replace('/app.html');}catch(err){(window.milanLoginError?window.milanLoginError(err.message):alert(err.message));b.textContent='Login ';b.disabled=false;}})()">Login →</button>
     </div>
 
     <!-- REGISTER FORM -->
@@ -269,7 +314,7 @@ pre{max-width:100%;overflow-x:auto}
         <label class="input-label">Password</label>
         <div class="input-wrapper">
           <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <input type="password" class="input-field" id="regPass" style="padding-right:2.5rem;" placeholder="Create a strong password"><span class="eye-btn" style="cursor:pointer;" onclick="var i=document.getElementById('regPass');if(i)i.type=i.type==='password'?'text':'password';">👁</span>
+          <input type="password" class="input-field" id="regPass" placeholder="Create a strong password"><span class="eye-btn" style="cursor:pointer;" onclick="var i=document.getElementById('regPass');if(i)i.type=i.type==='password'?'text':'password';">👁</span>
         </div>
       </div>
       <button class="login-button" type="button" id="registerBtn" onclick="(async()=>{var n=document.getElementById('regName').value.trim();var e=document.getElementById('regEmail').value.trim().toLowerCase();var pw=document.getElementById('regPass').value;if(!n||!e||!pw){alert('Please fill all fields.');return;}if(pw.length<8){alert('Password must be at least 8 characters.');return;}var x=document.getElementById('regErrMsg');if(x)x.style.display='none';var b=document.getElementById('registerBtn');b.textContent='Creating account...';b.disabled=true;try{var r=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,email:e,password:pw})});var d=await r.json();if(!r.ok) throw new Error(d.error||'Registration failed');if(d.token)localStorage.setItem('milan_token',d.token);localStorage.setItem('milan_did',d.did);localStorage.setItem('milan_space_id',d.space_id);document.querySelectorAll('.tab').forEach(tab=>{if(tab.dataset.auth==='login') tab.click();});var reg=document.getElementById('registerView');var log=document.getElementById('loginView');if(reg) reg.classList.add('hidden');if(log) log.classList.remove('hidden');b.textContent='Create my MILAN space';b.disabled=false;}catch(err){var m=document.getElementById('regErrMsg');if(!m){m=document.createElement('div');m.id='regErrMsg';b.insertAdjacentElement('afterend',m);}m.textContent=err.message;m.style.display='block';b.textContent='Create my MILAN space';b.disabled=false;}})()" style="background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 50%, #d946ef 100%);">Create my MILAN space</button>
@@ -278,7 +323,7 @@ pre{max-width:100%;overflow-x:auto}
     <div id="authMsg" class="auth-msg"></div>
     <div class="divider">OR</div>
     <button class="did-button" id="didLoginBtn"><span class="did-badge">did</span> Sign in with DID</button>
-    <div class="register-link">Don't have an account? <a id="switchToRegister" href="javascript:void(0)" onclick="document.getElementById('loginCard').style.display='none';document.getElementById('registerCard').style.display='block';">Register</a></div>
+    <div class="register-link">Don't have an account? <a id="switchToRegister" href="javascript:void(0)" onclick="document.querySelector('.tab[data-auth=register]').click();">Register</a></div>
   </div>
 </div>
 </div>
@@ -306,19 +351,7 @@ window.addEventListener("DOMContentLoaded", function () {
      Not ?v=-versioned — see the note on the stylesheet link above. -->
 
 
-<script src="/milan.min.js?v=20261127h" defer></script><script id="milan-hscroll-fix">
-(function(){
-var seen=0;
-function fix(){var b=document.body,d=document.documentElement,a=document.querySelector('.app');
-seen=Math.max(seen,b.scrollLeft||0,d.scrollLeft||0,a?a.scrollLeft||0:0);
-if(b.scrollLeft)b.scrollLeft=0;if(d.scrollLeft)d.scrollLeft=0;if(a&&a.scrollLeft)a.scrollLeft=0;}
-document.addEventListener('scroll',fix,true);
-window.addEventListener('resize',fix);
-document.addEventListener('focusin',function(){setTimeout(fix,0)},true);
-fix();
-})();
-</script>
-<script id="milan-did-device">
+<script src="/milan.min.js?v=20261127h" defer></script><script id="milan-did-device">
 (function(){
 "use strict";
 var DBN="milan_did_device",ST="keys",ID_KEY="milan_device_key_id",of=window.fetch.bind(window);
