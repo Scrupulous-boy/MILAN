@@ -1,26 +1,31 @@
 #!/bin/bash
-# usage: milan-dwn-provision <id>   prints the instance port
+# usage: milan-dwn-provision <id> [owner-did]   prints the instance port
 set -euo pipefail
-ID="${1:-}"
+ID="${1:-}"; DID="${2:-}"
 [[ "$ID" =~ ^[a-z0-9-]{3,40}$ ]] || { echo "bad id" >&2; exit 2; }
+[[ -z "$DID" || "$DID" =~ ^did:milan:[0-9a-f]{32}$ ]] || { echo "bad did" >&2; exit 2; }
 CONF=/etc/milan-dwn/instances
 DATA=/var/lib/milan-dwn/users
+REG=/etc/milan-dwn/registry.tsv
 mkdir -p "$CONF" "$DATA"
 exec 9>/etc/milan-dwn/.lock
 flock 9
-if [ -f "$CONF/$ID.env" ]; then
-  grep ^DWN_PORT= "$CONF/$ID.env" | cut -d= -f2
-  exit 0
+if [ ! -f "$CONF/$ID.env" ]; then
+  last=$(cat "$CONF"/*.env 2>/dev/null | grep -h ^DWN_PORT= | cut -d= -f2 | sort -n | tail -1 || true)
+  PORT=$(( ${last:-20999} + 1 ))
+  install -d -o ec2-user -g ec2-user "$DATA/$ID" "$DATA/$ID/leveldb"
+  (umask 077; printf 'DWN_PORT=%s\nDWN_LEVELDB_PATH=%s\nDWN_RPC_TOKEN=%s\n' "$PORT" "$DATA/$ID/leveldb" "$(openssl rand -hex 32)" > "$CONF/$ID.env")
 fi
-last=$(cat "$CONF"/*.env 2>/dev/null | grep -h ^DWN_PORT= | cut -d= -f2 | sort -n | tail -1 || true)
-PORT=$(( ${last:-20999} + 1 ))
-install -d -o ec2-user -g ec2-user "$DATA/$ID" "$DATA/$ID/leveldb"
-umask 077
-cat > "$CONF/$ID.env" <<ENV
-DWN_PORT=$PORT
-DWN_LEVELDB_PATH=$DATA/$ID/leveldb
-DWN_RPC_TOKEN=$(openssl rand -hex 32)
-ENV
+PORT=$(grep ^DWN_PORT= "$CONF/$ID.env" | cut -d= -f2)
+if [ -n "$DID" ]; then
+  sed -i '/^DWN_OWNER_DID=/d' "$CONF/$ID.env"
+  echo "DWN_OWNER_DID=$DID" >> "$CONF/$ID.env"
+  touch "$REG"
+  awk -F'\t' -v id="$ID" -v did="$DID" '$3!=id && $1!=did' "$REG" > "$REG.tmp"
+  printf '%s\t%s\t%s\n' "$DID" "$PORT" "$ID" >> "$REG.tmp"
+  chmod 644 "$REG.tmp"; mv "$REG.tmp" "$REG"
+fi
 chgrp ec2-user "$CONF" "$CONF/$ID.env"; chmod 750 "$CONF"; chmod 640 "$CONF/$ID.env"
-systemctl enable --now "milan-dwn@$ID" >/dev/null 2>&1
+systemctl enable "milan-dwn@$ID" >/dev/null 2>&1
+systemctl restart "milan-dwn@$ID"
 echo "$PORT"

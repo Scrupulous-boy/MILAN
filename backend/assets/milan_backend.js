@@ -190,6 +190,26 @@ function chCall(eng, route, body) {
     rq.end(data);
   });
 }
+var chExec = require("child_process").execFile;
+function chProvision(spaceId, did) {
+  return new Promise(function (resolve) {
+    if (!/^space-[0-9a-f]{24}$/.test(String(spaceId || "")) || !SP_DID.test(String(did || ""))) return resolve(false);
+    chExec("sudo", ["-n", "/usr/local/bin/milan-dwn-provision", spaceId, did], { timeout: 20000 }, function (err) {
+      if (err) console.error("dwn provision failed:", spaceId, err.message);
+      resolve(!err);
+    });
+  });
+}
+async function chEnsureEngine(did) {
+  var eng = chEngine(did);
+  if (eng) return eng;
+  try {
+    var [r] = await pool.execute("SELECT space_id FROM users WHERE did = ?", [did]);
+    if (!r.length) return null;
+    if (await chProvision(r[0].space_id, did)) { await new Promise(function (ok) { setTimeout(ok, 1500); }); return chEngine(did); }
+  } catch (e) { console.error("chEnsureEngine:", e.message); }
+  return null;
+}
 function chFromEng(m) {
   return { id: String(m.sentMs), messageId: m.messageId, conversationId: chKey(m.senderDid, m.recipientDid), senderDid: m.senderDid, recipientDid: m.recipientDid, text: m.text,
     sentAt: new Date(Number(m.sentMs)).toISOString(), readAt: m.readMs ? new Date(Number(m.readMs)).toISOString() : null, status: "sent" };
@@ -200,7 +220,7 @@ app.get(["/chat/conversations", "/api/chat/conversations"], async function (req,
     if (!me) return res.status(401).json({ error: "Please sign in again." });
     var fr = await chFriends(me.did);
     if (!fr.length) return res.json({ conversations: [] });
-    var eng = chEngine(me.did);
+    var eng = await chEnsureEngine(me.did);
     if (!eng) return res.status(503).json({ error: "Your DWN is not available." });
     var pm = {}; (await chPersons(fr)).forEach(function (p) { pm[p.did] = p; });
     var rows = await Promise.all(fr.filter(function (o) { return pm[o]; }).map(async function (other) {
@@ -225,7 +245,7 @@ app.get(["/chat/with/:did", "/api/chat/with/:did"], async function (req, res) {
     var other = String(req.params.did || "");
     if (!SP_DID.test(other)) return res.status(400).json({ error: "Invalid DID" });
     if (!(await chIsFriend(me.did, other))) return res.status(403).json({ error: "You can chat only with friends." });
-    var eng = chEngine(me.did);
+    var eng = await chEnsureEngine(me.did);
     if (!eng) return res.status(503).json({ error: "Your DWN is not available." });
     var after = 0;
     if (req.query.after !== undefined) { after = Date.parse(String(req.query.after || "")); if (!isFinite(after)) after = 0; }
@@ -246,8 +266,9 @@ app.post(["/chat/with/:did/messages", "/api/chat/with/:did/messages"], async fun
     if (!text) return res.status(400).json({ error: "Message is empty." });
     if (text.length > 4000) return res.status(400).json({ error: "Message is too long." });
     var mid = String((req.body || {}).clientMessageId || "").replace(/[^\w.\-]/g, "").slice(0, 64) || crypto.randomBytes(12).toString("hex");
-    var eng = chEngine(me.did);
+    var eng = await chEnsureEngine(me.did);
     if (!eng) return res.status(503).json({ error: "Your DWN is not available." });
+    await chEnsureEngine(to);
     var r = await chCall(eng, "send", { recipientDid: to, messageId: mid, text: text });
     if (r.status === 409) return res.status(409).json({ error: "Message id already used." });
     if (r.status !== 201 || !r.body.message) return res.status(502).json({ error: "Your DWN could not store the message." });
@@ -265,7 +286,7 @@ app.post(["/chat/with/:did/read", "/api/chat/with/:did/read"], async function (r
     var other = String(req.params.did || "");
     if (!SP_DID.test(other) || !(await chIsFriend(me.did, other))) return res.status(403).json({ error: "Friends only." });
     var ids = ((req.body || {}).messageIds || []).map(String).slice(0, 200);
-    var eng = chEngine(me.did);
+    var eng = await chEnsureEngine(me.did);
     if (ids.length && eng) {
       var r = await chCall(eng, "read", { senderDid: other, messageIds: ids });
       var at = new Date(Number((r.body && r.body.readMs) || Date.now())).toISOString();
@@ -372,6 +393,7 @@ app.post(["/auth/register", "/api/auth/register"], async (req, res) => {
     var spaceId = makeSpaceId(did);
     var hash = await bcrypt.hash(password, 10);
     var dwnDir = path.join(__dirname, "../../DWN", spaceId); if (!fs.existsSync(dwnDir)) fs.mkdirSync(dwnDir, { recursive: true }); fs.writeFileSync(path.join(dwnDir, "profile.json"), JSON.stringify({ did, space_id: spaceId, name, email, created: new Date().toISOString() })); var [r] = await pool.execute("INSERT INTO users (name, email, password_hashed, did, space_id) VALUES (?,?,?,?,?)", [name, email, hash, did, spaceId]);
+    chProvision(spaceId, did).catch(function () {});
     if (mailReady()) { sendVerifyMail({ id: r.insertId, name: name, email: email }).catch(function (me) { console.error("verify mail failed:", me.message); }); return res.status(201).json({ message: "Account created. Please check your email to verify.", email: email, emailVerificationRequired: true, did: did, space_id: spaceId, deviceToken: jwt.sign({ id: r.insertId, did: did }, JWT_SECRET + ":devreg", { expiresIn: "15m" }) }); }
     await pool.execute("UPDATE users SET email_verified = 1 WHERE id = ?", [r.insertId]);
     var token = jwt.sign({ id: r.insertId, email, did, space_id: spaceId }, JWT_SECRET, { expiresIn: "7d" });
