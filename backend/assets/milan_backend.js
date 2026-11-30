@@ -659,19 +659,60 @@ function diskUsedPct() {
     return Math.round((1 - s.bavail / s.blocks) * 100);
   } catch (e) { return null; }
 }
+/* MILAN-ELASTIC-QUOTA: usage comes from each user's own DWN engine (LevelDB Blob store).
+   Every user is guaranteed DWN_QUOTA_BYTES (1.5 GB). Half of the space other users leave unused
+   can be lent to a user who needs more, up to the engine's hard cap. */
+var DWN_ENGINE_CAP = 4831838208;
+var QUOTA_USAGE = {}, QUOTA_USERS = [];
+function pfUsage(eng) {
+  return new Promise(function (resolve) {
+    var rq = chHttp.request({ host: "127.0.0.1", port: eng.port, path: "/internal/usage", method: "POST", timeout: 5000,
+      headers: { "Content-Length": 0, Authorization: "Bearer " + eng.token } }, function (rs) {
+      var buf = ""; rs.setEncoding("utf8"); rs.on("data", function (c) { buf += c; });
+      rs.on("end", function () { try { resolve(Number(JSON.parse(buf).blobBytes)); } catch (e) { resolve(null); } });
+    });
+    rq.on("timeout", function () { rq.destroy(new Error("timeout")); });
+    rq.on("error", function () { resolve(null); });
+    rq.end();
+  });
+}
+var quotaLogged = false;
+async function quotaRefresh() {
+  try {
+    var [us] = await pool.execute("SELECT did, space_id FROM users");
+    await Promise.all(us.map(async function (u) {
+      var eng = chEngine(u.did); if (!eng) return;
+      var b = await pfUsage(eng); if (b !== null && isFinite(b)) QUOTA_USAGE[u.space_id] = b;
+    }));
+    QUOTA_USERS = us.map(function (u) { return u.space_id; });
+    if (!quotaLogged) {
+      quotaLogged = true;
+      var tot = QUOTA_USERS.reduce(function (t, s) { return t + (QUOTA_USAGE[s] || 0); }, 0);
+      console.log("MILAN elastic quota: users", QUOTA_USERS.length, "used bytes", tot, "pool bytes", QUOTA_USERS.length * DWN_QUOTA_BYTES);
+    }
+  } catch (e) { console.error("quota refresh:", e.message); }
+}
+setTimeout(quotaRefresh, 10000);
+setInterval(quotaRefresh, 60000).unref();
+function elasticLimit(space) {
+  var spare = 0;
+  QUOTA_USERS.forEach(function (s) { if (s !== space) spare += Math.max(0, DWN_QUOTA_BYTES - (QUOTA_USAGE[s] || 0)); });
+  return Math.min(DWN_ENGINE_CAP, DWN_QUOTA_BYTES + Math.floor(spare * 0.5));
+}
 function storageSummary(dir) {
-  var used = dirSize(dir);
-  return { usedBytes: used, quotaBytes: DWN_QUOTA_BYTES, freeBytes: Math.max(0, DWN_QUOTA_BYTES - used), percent: Math.round(used * 1000 / DWN_QUOTA_BYTES) / 10 };
+  var space = path.basename(String(dir || "")), used = QUOTA_USAGE[space] || 0, limit = elasticLimit(space);
+  return { usedBytes: used, quotaBytes: DWN_QUOTA_BYTES, elasticQuotaBytes: limit, freeBytes: Math.max(0, limit - used), percent: Math.round(used * 1000 / DWN_QUOTA_BYTES) / 10 };
 }
 function checkQuota(dir, addBytes, replaceBytes) {
   var pct = diskUsedPct();
   if (pct !== null && pct >= DISK_GUARD_PCT) {
     return { code: 507, body: { error: "Server storage is almost full. Uploads are paused.", diskUsedPercent: pct } };
   }
-  var used = dirSize(dir);
-  if (used - (replaceBytes || 0) + addBytes > DWN_QUOTA_BYTES) {
-    return { code: 413, body: { error: "Storage quota exceeded", usedBytes: used, quotaBytes: DWN_QUOTA_BYTES, upgrade: "/storage-upgrade.html" } };
+  var space = path.basename(String(dir || "")), used = QUOTA_USAGE[space] || 0, limit = elasticLimit(space);
+  if (used - (replaceBytes || 0) + addBytes > limit) {
+    return { code: 413, body: { error: "Storage quota exceeded", usedBytes: used, quotaBytes: DWN_QUOTA_BYTES, elasticQuotaBytes: limit, upgrade: "/storage-upgrade.html" } };
   }
+  QUOTA_USAGE[space] = used - (replaceBytes || 0) + addBytes;
   return null;
 }
 function safeFileName(n) {

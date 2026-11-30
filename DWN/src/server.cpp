@@ -420,6 +420,20 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
                     reply(http::status::bad_request, nlohmann::json{{"error", "size mismatch"}, {"stored", total}});
                     return;
                 }
+                const char* qEnv = std::getenv("DWN_QUOTA_BYTES");
+                unsigned long long quota = 0;
+                if(qEnv && *qEnv){ try { quota = std::stoull(qEnv); } catch(...) { quota = 0; } }
+                if(quota > 0){
+                    unsigned long long oldSize = 0;
+                    auto oldMeta = bdb->get_blob_meta(blOwner, id);
+                    if(oldMeta) oldSize = oldMeta->value("size", 0ULL);
+                    const unsigned long long usedNow = bdb->tenant_blob_bytes(blOwner);
+                    if(usedNow - oldSize + size > quota){
+                        bdb->delete_blob(blOwner, id);
+                        reply(http::status::payload_too_large, nlohmann::json{{"error", "DWN storage quota exceeded"}, {"usedBytes", usedNow - oldSize}, {"quotaBytes", quota}});
+                        return;
+                    }
+                }
                 nlohmann::json meta{{"chunks", chunks}, {"size", size}, {"mime", mime}};
                 if(!bdb->put_blob_meta(blOwner, id, meta)){
                     reply(http::status::internal_server_error, nlohmann::json{{"error", "meta write failed"}});

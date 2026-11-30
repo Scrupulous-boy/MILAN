@@ -9,6 +9,7 @@ Environment=DWN_LOG_LEVEL=info
 Environment=DWN_SERVER_NAME=milan-dwn-%i
 Environment=DWN_TLS_ENABLED=false
 Environment=DWN_RATE_LIMIT=100000
+Environment=DWN_QUOTA_BYTES=4831838208
 EnvironmentFile=/etc/milan-dwn/instances/%i.env
 EnvironmentFile=-/etc/milan-dwn/federation.env
 Environment=DWN_REGISTRY=/etc/milan-dwn/registry.tsv
