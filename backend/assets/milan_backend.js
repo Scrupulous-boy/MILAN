@@ -630,7 +630,7 @@ function elasticLimit(space) {
 }
 function storageSummary(dir) {
   var space = path.basename(String(dir || "")), used = QUOTA_USAGE[space] || 0, limit = elasticLimit(space);
-  return { usedBytes: used, quotaBytes: Math.max(DWN_QUOTA_BYTES, (global.MILAN_PLAN_QUOTA || {})[space] || 0), elasticQuotaBytes: limit, freeBytes: Math.max(0, limit - used), percent: Math.round(used * 1000 / DWN_QUOTA_BYTES) / 10 };
+  return { usedBytes: used, quotaBytes: Math.max(DWN_QUOTA_BYTES, (global.MILAN_PLAN_QUOTA || {})[space] || 0), elasticQuotaBytes: limit, freeBytes: Math.max(0, limit - used), percent: Math.round(used * 1000 / Math.max(DWN_QUOTA_BYTES, (global.MILAN_PLAN_QUOTA || {})[space] || 0)) / 10 };
 }
 function checkQuota(dir, addBytes, replaceBytes) {
   var pct = diskUsedPct();
@@ -639,7 +639,7 @@ function checkQuota(dir, addBytes, replaceBytes) {
   }
   var space = path.basename(String(dir || "")), used = QUOTA_USAGE[space] || 0, limit = elasticLimit(space);
   if (used - (replaceBytes || 0) + addBytes > limit) {
-    return { code: 413, body: { error: "Storage quota exceeded", usedBytes: used, quotaBytes: DWN_QUOTA_BYTES, elasticQuotaBytes: limit, upgrade: "/storage-upgrade.html" } };
+    return { code: 413, body: { error: "Storage quota exceeded", usedBytes: used, quotaBytes: Math.max(DWN_QUOTA_BYTES, (global.MILAN_PLAN_QUOTA || {})[space] || 0), elasticQuotaBytes: limit, upgrade: "/storage-upgrade.html" } };
   }
   QUOTA_USAGE[space] = used - (replaceBytes || 0) + addBytes;
   return null;
