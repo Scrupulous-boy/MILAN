@@ -4,7 +4,7 @@ This folder contains a standalone C++20 DWN-oriented component with a LevelDB-ba
 
 ## Scope and integration boundary
 
-The canonical CMake target in `CMakeLists.txt` links LevelDB and removes `src/postgres_storage.cpp` from its build. PostgreSQL environment variables are not proof that PostgreSQL support is compiled or exercised.
+The canonical CMake target links LevelDB, which is the only storage backend.
 
 This component is separate from the main MILAN Express application. Its presence here does **not** mean the production web/API path sends signed DWN protocol messages to it. See [the production protocol status](../docs/REAL_DWN_IMPLEMENTATION.md).
 

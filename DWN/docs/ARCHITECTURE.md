@@ -1,2 +1,2 @@
 # Architecture
-Beast HTTP -> JSON-RPC -> Records -> Postgres
+Beast HTTP -> JSON-RPC -> Records -> LevelDB

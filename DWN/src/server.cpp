@@ -115,7 +115,7 @@ void DwnServer::handle_database_snapshot(
     if(!db){
         res.result(http::status::not_implemented);
         res.set(http::field::content_type, "application/json");
-        res.body() = R"({"ok":false,"error":"Postgres snapshot backend unavailable"})";
+        res.body() = R"({"ok":false,"error":"LevelDB snapshot backend unavailable"})";
         res.prepare_payload();
         return;
     }
@@ -292,7 +292,7 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
     }
 
     // Milan REST database snapshot compatibility routes.
-    // These map to the same PostgreSQL-backed snapshot store.
+    // These map to the same LevelDB-backed snapshot store.
     const std::vector<std::string> snapshotPrefixes = {
         "/api/dwn/database/",
         "/api/cloud-dwn/database/",
