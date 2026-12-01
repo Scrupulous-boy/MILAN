@@ -1,0 +1,5 @@
+[Unit]
+Description=Process MILAN DWN provisioning requests
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/milan-dwn-queue

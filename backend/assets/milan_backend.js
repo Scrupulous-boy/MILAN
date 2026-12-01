@@ -246,10 +246,21 @@ var chExec = require("child_process").execFile;
 function chProvision(spaceId, did) {
   return new Promise(function (resolve) {
     if (!/^space-[0-9a-f]{24}$/.test(String(spaceId || "")) || !SP_DID.test(String(did || ""))) return resolve(false);
-    chExec("sudo", ["-n", "/usr/local/bin/milan-dwn-provision", spaceId, did], { timeout: 20000 }, function (err) {
-      if (err) console.error("dwn provision failed:", spaceId, err.message);
-      resolve(!err);
-    });
+    var base = path.join("/var/lib/milan-dwn/requests", "r-" + Date.now() + "-" + crypto.randomBytes(6).toString("hex"));
+    try { fs.writeFileSync(base + ".tmp", spaceId + " " + did + "\n"); fs.renameSync(base + ".tmp", base + ".req"); }
+    catch (e) { console.error("dwn provision request:", e.message); return resolve(false); }
+    var t0 = Date.now();
+    (function poll() {
+      try {
+        if (fs.existsSync(base + ".done")) {
+          var out = fs.readFileSync(base + ".done", "utf8"); try { fs.unlinkSync(base + ".done"); } catch (e) {}
+          if (out.indexOf("ok ") !== 0) console.error("dwn provision failed:", spaceId, out.trim());
+          return resolve(out.indexOf("ok ") === 0);
+        }
+      } catch (e) {}
+      if (Date.now() - t0 > 20000) { console.error("dwn provision timeout:", spaceId); return resolve(false); }
+      setTimeout(poll, 250);
+    })();
   });
 }
 async function chEnsureEngine(did) {
