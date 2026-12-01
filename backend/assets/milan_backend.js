@@ -6,6 +6,31 @@ var jwt = require("jsonwebtoken");
 var mysql = require("mysql2/promise");
 var crypto = require("crypto");
 var app = express();
+/* SEO: canonical URL redirects + security headers (runs before static files) */
+var SEO_FRONT = path.join(__dirname, "../../frontend");
+var SEO_CLEAN = new Set();
+try {
+  (fs.readFileSync(path.join(SEO_FRONT, "sitemap.xml"), "utf8").match(/<loc>[^<]+<\/loc>/g) || []).forEach(function (l) {
+    var p = l.replace(/<\/?loc>/g, "").replace("https://milanlife.in", "");
+    if (p && p !== "/" && !/\.html$/.test(p)) SEO_CLEAN.add(p + ".html");
+  });
+} catch (e) { console.error("[seo] sitemap read failed:", e.message); }
+app.use(function (req, res, next) {
+  res.setHeader("Strict-Transport-Security", "max-age=31536000");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  var p = req.path, q = req.url.slice(req.path.length);
+  if (p.indexOf("/api/") === 0) return next();
+  if (p === "/index.html") return res.redirect(301, "/" + q);
+  if (SEO_CLEAN.has(p)) return res.redirect(301, p.slice(0, -5) + q);
+  if (p.length > 1 && /\/$/.test(p)) {
+    var t = p.replace(/\/+$/, "");
+    if (fs.existsSync(path.join(SEO_FRONT, t + ".html"))) return res.redirect(301, t + q);
+  }
+  next();
+});
+
 require("./ai-routes")(app, express);
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
@@ -1014,7 +1039,7 @@ app.get("*", (req, res) => {
   var f = path.join(__dirname, "../../frontend", req.path === "/" ? "index.html" : req.path);
   if (!fs.existsSync(f) && fs.existsSync(f + ".html")) f = f + ".html";
   if (fs.existsSync(f) && fs.statSync(f).isFile()) return res.sendFile(f);
-  res.sendFile(path.join(__dirname, "../../frontend/index.html"));
+  res.status(404).sendFile(path.join(__dirname, "../../frontend/404.html"));
 });
 var PORT = Number(process.env.PORT || 5001);
 app.listen(PORT, () => console.log("MILAN running at http://localhost:" + PORT));
