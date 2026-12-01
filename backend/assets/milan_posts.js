@@ -5,7 +5,7 @@ var http = require("http");
 var crypto = require("crypto");
 
 module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
-  var JWT_SECRET = process.env.JWT_SECRET || "milan-secret-2026";
+  var JWT_SECRET = (function () { var s = process.env.JWT_SECRET || ""; if (s.length < 16) { console.error("FATAL: JWT_SECRET missing or too short - refusing to start"); process.exit(1); } return s; })();
   var MAX_BYTES = 500 * 1024 * 1024;
   var MODES = { private: 1, friends: 1, public: 1 };
   var TYPES = {
