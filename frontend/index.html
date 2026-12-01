@@ -333,7 +333,7 @@ html:root:root body:not(.zz).milan-drawer-open,html:root:root body:not(.zz).mila
 img,video,canvas,svg,table{max-width:100%}
 pre{max-width:100%;overflow-x:auto}
 </style>
-<script src="/pwa-install.js?v=20261127f"></script>
+<script defer src="/pwa-install.js?v=20261127f"></script>
 <style>#milan-pwa-install-v2{display:none!important}</style><script id="milan-login-error">
 (function () {
   'use strict';
@@ -431,6 +431,7 @@ html:root:root body.mlp:not(.zz) #root .register-link{text-align:center!importan
 <script id="milan-app-prefetch">(function(){var c=navigator.connection;if(c&&c.saveData)return;var seen={};function add(u){if(seen[u])return;seen[u]=1;var l=document.createElement("link");l.rel="prefetch";l.href=u;document.head.appendChild(l);}
 function go(){add("/app.html");fetch("/app.html",{credentials:"same-origin"}).then(function(r){return r.text();}).then(function(t){t.replace(/(?:href|src)="(\/[^"]+\.(?:css|js)(?:\?[^"]*)?)"/g,function(m,u){add(u);return m;});}).catch(function(){});}
 addEventListener("load",function(){(window.requestIdleCallback||function(f){setTimeout(f,600);})(go,{timeout:2000});},{once:true});})();</script>
+<script src="/milan-vitals.js?v=1" defer id="milan-vitals"></script>
 </head>
 <body class="mlp">
 
@@ -449,7 +450,7 @@ addEventListener("load",function(){(window.requestIdleCallback||function(f){setT
   <!-- LEFT HERO (exactly as per image) -->
   <div class="hero-panel">
     <div>
-      <h1 class="hero-title">MILAN — Decentralized Social Network<br><span>Your Data. Your Privacy. Our Future.</span></h1>
+      <h1 class="hero-title"><span>Your Data. Your Privacy.</span><br>MILAN — Decentralized Social Network</h1>
       <div class="auth-value"><strong>Your space. Your data. Your people.</strong><span>Join MILAN for free — a privacy-first social network with no ads, no tracking, and data you control.</span></div>
 
       <div class="feature-grid">
@@ -679,5 +680,113 @@ html:root:root body.mlp:not(.zz) #root .login-card{max-height:calc(100dvh - 24px
 html:root:root body.mlp:not(.zz) #root .login-card::-webkit-scrollbar{display:none!important}
 }
 </style>
+<style id="milan-login-desktop">
+@media (min-width:781px){
+html.mld-split:root:root,html.mld-split:root:root body:not(.zz):not(.zy){height:100%!important;overflow:hidden!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root{height:100vh!important;min-height:0!important;max-height:none!important;overflow:hidden!important;padding:0!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .milan-container{display:contents!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .hero-panel,html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card{position:fixed!important;margin:0!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;justify-content:center!important;overflow:hidden!important;transform:none!important;animation:none!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card{align-items:center!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card>*{width:100%!important;max-width:460px!important;box-sizing:border-box!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card::-webkit-scrollbar,html.mld-split:root:root body.mlp:not(.zz) #root#root .hero-panel::-webkit-scrollbar{display:none!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .tabs{position:relative!important;display:grid!important;grid-template-columns:1fr 1fr!important;gap:6px!important;padding:4px!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .tabs::before,html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .tabs::after,html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .tabs .tab::before,html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .tabs .tab::after{display:none!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .tabs .tab{color:#b9c5e2!important;-webkit-text-fill-color:#b9c5e2!important;background:transparent!important;border:1px solid transparent!important;border-radius:11px!important;opacity:1!important;font-weight:700!important;text-shadow:none!important;filter:none!important;position:relative!important;z-index:1!important;cursor:pointer}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .tabs .tab:not(.active):hover{color:#fff!important;-webkit-text-fill-color:#fff!important;background:rgba(255,255,255,.05)!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .tabs .tab.active{color:#1a1204!important;-webkit-text-fill-color:#1a1204!important;background:linear-gradient(135deg,#f59e0b,#fbbf24)!important;box-shadow:0 6px 18px rgba(245,158,11,.25)!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card #loginBox .options-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card #loginBox .checkbox{display:inline-flex!important;align-items:center!important;gap:8px!important;margin:0!important;padding:0!important;line-height:1.2!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card #loginBox .forgot-link{line-height:1.2!important}
+}
+</style>
+<style id="milan-login-premium">
+@media (min-width:781px){
+html.mld-split:root:root body.mlp:not(.zz) #root#root .hero-panel,html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card{border-radius:28px!important;box-shadow:0 40px 90px -40px rgba(0,0,0,.95),0 0 0 1px rgba(148,163,184,.08),inset 0 1px 0 rgba(255,255,255,.06)!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .hero-panel{padding:44px 52px!important;background:linear-gradient(160deg,rgba(18,28,58,.80),rgba(7,11,27,.90))!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .hero-panel h1{font-size:clamp(30px,2.8vw,46px)!important;line-height:1.08!important;letter-spacing:-.03em!important;font-weight:800!important;text-wrap:balance}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card{padding:24px!important;background:radial-gradient(520px 380px at 88% 0%,rgba(245,158,11,.12),transparent 62%),radial-gradient(520px 420px at 8% 100%,rgba(217,70,239,.12),transparent 62%),linear-gradient(160deg,rgba(13,21,46,.86),rgba(5,9,22,.94))!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card>.mld-form{position:relative!important;width:420px!important;max-width:100%!important;flex:0 0 auto!important;padding:28px 32px 24px!important;border-radius:24px!important;background:linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.018))!important;border:1px solid rgba(148,163,184,.16)!important;box-shadow:0 34px 80px -34px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.08)!important;box-sizing:border-box!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card>.mld-form::before{content:"";position:absolute;left:28px;right:28px;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(251,191,36,.8),rgba(217,70,239,.8),transparent);pointer-events:none}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .mld-form>*{width:100%!important;max-width:none!important;box-sizing:border-box!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .logo-center{text-align:center!important;margin:0!important;padding:0!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .logo-center img{width:46px!important;height:46px!important;border-radius:14px!important;margin:0 auto!important;box-shadow:0 0 0 1px rgba(251,191,36,.35),0 12px 32px -10px rgba(245,158,11,.65)!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .logo-center h2{font-size:11px!important;letter-spacing:.36em!important;margin:8px 0 0!important;line-height:1.2!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .card-header{margin:12px 0 18px!important;text-align:center!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .card-header h3{font-size:22px!important;font-weight:800!important;letter-spacing:-.025em!important;color:#f7f9ff!important;margin:0 0 4px!important;line-height:1.2!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .card-header p{font-size:13px!important;color:#8fa0c8!important;margin:0!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .tabs{background:rgba(5,10,24,.55)!important;border:1px solid rgba(148,163,184,.14)!important;border-radius:14px!important;margin:0 0 18px!important;padding:4px!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .tabs .tab{height:38px!important;min-height:38px!important;border-radius:10px!important;font-size:14px!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card #loginBox,html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card #registerBox{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;border-radius:0!important;margin:0!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .input-group{margin:0 0 12px!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .input-label{font-size:10.5px!important;font-weight:800!important;letter-spacing:.16em!important;text-transform:uppercase!important;color:#8fa0c8!important;margin:0 0 6px!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .input-wrapper .input-field{height:46px!important;min-height:46px!important;line-height:46px!important;border-radius:12px!important;background:rgba(5,10,24,.55)!important;border:1px solid rgba(148,163,184,.18)!important;font-size:14.5px!important;box-shadow:none!important;transition:border-color .2s ease,box-shadow .2s ease,background .2s ease!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .input-wrapper .input-field:hover{border-color:rgba(148,163,184,.34)!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .input-wrapper .input-field:focus{outline:none!important;border-color:rgba(251,191,36,.7)!important;background:rgba(5,10,24,.75)!important;box-shadow:0 0 0 4px rgba(251,191,36,.12)!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .input-icon{color:#8fa0c8!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card #loginBox .options-row{margin:2px 0 16px!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card #loginBox .checkbox{color:#c3cde3!important;font-size:13px!important;font-weight:600!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card #loginBox .forgot-link{color:#fbbf24!important;font-size:13px!important;font-weight:700!important;text-decoration:none!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card #loginBox .forgot-link:hover{text-decoration:underline!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .login-button{height:48px!important;min-height:48px!important;border-radius:12px!important;font-size:15px!important;font-weight:800!important;letter-spacing:.02em!important;box-shadow:0 14px 32px -14px rgba(245,158,11,.75),inset 0 1px 0 rgba(255,255,255,.35)!important;transition:transform .15s ease,box-shadow .2s ease,filter .2s ease!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .login-button:hover{transform:translateY(-1px)!important;filter:brightness(1.06)!important;box-shadow:0 20px 40px -14px rgba(245,158,11,.85),0 0 28px -10px rgba(217,70,239,.6),inset 0 1px 0 rgba(255,255,255,.4)!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .divider{margin:14px 0!important;font-size:10.5px!important;letter-spacing:.22em!important;color:#6f80a6!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .did-button{height:44px!important;min-height:44px!important;border-radius:12px!important;background:rgba(5,10,24,.45)!important;border:1px solid rgba(148,163,184,.2)!important;color:#e8eeff!important;font-weight:700!important;font-size:14px!important;transition:border-color .2s ease,background .2s ease,transform .15s ease!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .did-button:hover{border-color:rgba(34,211,238,.5)!important;background:rgba(34,211,238,.07)!important;transform:translateY(-1px)!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .register-link{margin:14px 0 0!important;font-size:13px!important;color:#8fa0c8!important;text-align:center!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card .register-link a{color:#fbbf24!important;font-weight:700!important}
+}
+</style>
+<script id="milan-login-desktop-js">
+(function(){
+var MQ=matchMedia("(min-width:781px)"),HT=document.documentElement,t=0,G=0,K=["position","top","left","width","height","zoom","overflow-y"];
+function q(x){return document.querySelector(x)}
+function clr(e){K.forEach(function(k){e.style.removeProperty(k)})}
+function set(e,k,v){e.style.setProperty(k,v,"important")}
+function wrap(c){var w=c.querySelector(":scope>.mld-form");if(w)return w;w=document.createElement("div");w.className="mld-form";while(c.firstChild)w.appendChild(c.firstChild);c.appendChild(w);return w}
+function unwrap(c){var w=c.querySelector(":scope>.mld-form");if(!w)return;while(w.firstChild)c.insertBefore(w.firstChild,w);w.remove()}
+function geo(e,L,W,A,z){set(e,"position","fixed");set(e,"top",(G/z)+"px");set(e,"left",(L/z)+"px");set(e,"width",(W/z)+"px");set(e,"height",(A/z)+"px")}
+function fit(){var h=q("#root .hero-panel"),c=q("#root .login-card");if(!h||!c)return;
+ if(!MQ.matches){clr(h);clr(c);unwrap(c);HT.classList.remove("mld-split");return}
+ HT.classList.add("mld-split");
+ var W=Math.floor((innerWidth-G*3)/2),A=innerHeight-G*2;
+ clr(h);set(h,"position","fixed");set(h,"top",G+"px");set(h,"left",G+"px");set(h,"width",W+"px");set(h,"height","auto");
+ var z=Math.min(1,A/h.getBoundingClientRect().height);if(z<.6)z=.6;z=Math.floor(z*1000)/1000;
+ set(h,"zoom",String(z));geo(h,G,W,A,z);if(z<=.6)set(h,"overflow-y","auto");
+ clr(c);geo(c,G*2+W,W,A,1);
+ var f=wrap(c);f.style.removeProperty("zoom");
+ var cs=getComputedStyle(c),inner=A-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom),fz=Math.min(1,inner/f.getBoundingClientRect().height);
+ if(fz<.6){fz=.6;set(c,"overflow-y","auto")}
+ f.style.setProperty("zoom",String(Math.floor(fz*1000)/1000),"important")}
+function later(){clearTimeout(t);t=setTimeout(fit,60)}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",fit);else fit();
+addEventListener("load",function(){fit();setTimeout(fit,400)});
+addEventListener("resize",later);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+(MQ.addEventListener?MQ.addEventListener("change",fit):MQ.addListener(fit));
+var card=q("#root .login-card");
+if(card&&window.MutationObserver)new MutationObserver(later).observe(card,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["class","hidden"]});
+})();
+</script>
+<style id="milan-login-fullbleed">
+@media (min-width:781px){
+html.mld-split:root:root body.mlp:not(.zz) #root#root .hero-panel,html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card{border-radius:0!important;box-shadow:none!important;border:0!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .hero-panel{padding:56px clamp(40px,5vw,84px)!important;background:radial-gradient(760px 520px at 0% 0%,rgba(59,130,246,.16),transparent 60%),radial-gradient(640px 520px at 100% 100%,rgba(245,158,11,.09),transparent 62%),linear-gradient(160deg,#0b1430 0%,#070c1d 60%,#050915 100%)!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card{border-left:1px solid rgba(148,163,184,.10)!important;background:radial-gradient(560px 420px at 90% 0%,rgba(245,158,11,.13),transparent 62%),radial-gradient(560px 460px at 10% 100%,rgba(217,70,239,.13),transparent 62%),linear-gradient(160deg,#0a1129 0%,#060a1a 60%,#04070f 100%)!important}
+html.mld-split:root:root body.mlp:not(.zz) #root#root .login-card>.mld-form{width:440px!important}
+}
+</style>
+<script id="milan-hero-order-js">
+(function(){
+function go(){var hp=document.querySelector("#root .hero-panel");if(!hp)return;
+ var c=hp.querySelector(".auth-value"),h=hp.querySelector("h1");if(!c||!h)return;
+ var t=h,n=h.nextElementSibling;if(n&&n!==c&&!n.textContent.trim()&&!n.querySelector("img,svg"))t=n;
+ if(t.nextElementSibling!==c)t.insertAdjacentElement("afterend",c);
+ var o=getComputedStyle(h).order||"0";
+ [c,t].forEach(function(e){e.style.setProperty("order",o,"important")});
+ c.style.setProperty("position","relative","important");c.style.setProperty("top","auto","important");c.style.setProperty("transform","none","important");
+ if(window.dispatchEvent)window.dispatchEvent(new Event("resize"))}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go();
+})();
+</script>
 </body>
 </html>

@@ -1049,7 +1049,7 @@ html:root:root body:not(.zz).milan-drawer-open,html:root:root body:not(.zz).mila
 img,video,canvas,svg,table{max-width:100%}
 pre{max-width:100%;overflow-x:auto}
 </style>
-<script src="/pwa-install.js?v=20261127f"></script>
+<script defer src="/pwa-install.js?v=20261127f"></script>
 
 <style id="milan-people-scroll">
 #peopleConnectList.milan-people-list{
@@ -1068,6 +1068,7 @@ pre{max-width:100%;overflow-x:auto}
 <style id="milan-scroll-fast">@media(max-width:768px){*{box-shadow:none!important;text-shadow:none!important}}</style><style id="milan-vt">@view-transition{navigation:auto}::view-transition-old(root),::view-transition-new(root){animation-duration:.3s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}</style>
 <script type="speculationrules" id="milan-speculation">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/"}},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/milan-pay*"}},{"not":{"href_matches":"/admin*"}},{"not":{"href_matches":"/chat*"}},{"not":{"href_matches":"/reset-password*"}},{"not":{"href_matches":"/verify-email*"}},{"not":{"selector_matches":"[data-no-prerender],[target=_blank],[download]"}}]},"eagerness":"moderate"}],"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/admin*"}}]},"eagerness":"moderate"}]}</script>
 <script src="/milan-scroller.js?v=20261130c" defer id="milan-scroller"></script>
+<script src="/milan-vitals.js?v=1" defer id="milan-vitals"></script>
 </head>
 <body class="map">
 <div class="app">
@@ -1936,8 +1937,7 @@ function hideG(){
     }
   }
 }
-function unlock(){
-  if(!wide.matches)return;
+function unlock(){ if(!wide.matches||document.body.classList.contains('app-shell'))return;
   var l=document.querySelector('main.layout');if(!l)return;
   var list=[],e=l,c=document.querySelector('.centerRail');
   while(e&&e!==document.body&&e!==document.documentElement){list.push(e);e=e.parentElement;}
@@ -2421,6 +2421,149 @@ function find(){var c=document.querySelector(".composer");if(!c)return null;
 function fix(){var el=find();if(!el)return false;el.classList.add("mc-aud-fix");var p=el.parentElement;if(p&&p.children.length===1&&!p.classList.contains("composer"))p.classList.add("mc-aud-wrap");return true}
 if(!fix()){var mo=new MutationObserver(function(){if(fix())mo.disconnect()});mo.observe(document.documentElement,{childList:true,subtree:true});setTimeout(function(){mo.disconnect()},15000)}
 })();</script>
+<style id="app-desk-menu">
+@media (min-width:1001px){
+html body.map aside.leftRail #milanMobileDrawer#milanMobileDrawer nav.milan-drawer-nav{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;justify-content:flex-start!important;grid-template-columns:none!important;column-count:auto!important;gap:4px!important;width:100%!important;margin:0!important;padding:0!important}
+html body.map aside.leftRail #milanMobileDrawer#milanMobileDrawer nav.milan-drawer-nav>*{display:flex!important;align-items:center!important;gap:10px!important;width:100%!important;max-width:none!important;flex:0 0 auto!important;float:none!important;position:relative!important;min-height:42px!important;margin:0!important;padding:10px 14px!important;border:1px solid transparent!important;border-radius:12px!important;background:transparent!important;background-image:none!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;color:#d3dcf0!important;-webkit-text-fill-color:#d3dcf0!important;font:600 14.5px/1.2 Inter,system-ui,-apple-system,"Segoe UI",sans-serif!important;text-align:left!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;box-sizing:border-box!important;cursor:pointer!important;transition:background .18s ease,color .18s ease,border-color .18s ease!important}
+html body.map aside.leftRail #milanMobileDrawer#milanMobileDrawer nav.milan-drawer-nav>*:hover{background:rgba(255,255,255,.06)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html body.map aside.leftRail #milanMobileDrawer#milanMobileDrawer nav.milan-drawer-nav>*:is(.active,[aria-current]){background:linear-gradient(100deg,rgba(245,158,11,.22),rgba(217,70,239,.14))!important;border-color:rgba(245,158,11,.35)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html body.map aside.leftRail #milanMobileDrawer#milanMobileDrawer nav.milan-drawer-nav>*:is(.active,[aria-current])::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:3px;border-radius:99px;background:linear-gradient(180deg,#f59e0b,#d946ef)}
+}
+</style>
+<style id="app-topbar-fixed">
+@media (min-width:1001px){
+html body.map.mtb-on{padding-top:var(--mtb-h,76px)!important}
+html body.map.mtb-on .topbar.topbar.topbar{position:fixed!important;top:0!important;left:0!important;right:0!important;width:auto!important;max-width:none!important;margin:0!important;border-radius:0!important;border:0!important;border-bottom:1px solid rgba(148,163,184,.12)!important;padding:10px 28px!important;z-index:900!important;background:rgba(6,11,26,.88)!important;-webkit-backdrop-filter:blur(14px) saturate(140%)!important;backdrop-filter:blur(14px) saturate(140%)!important;box-shadow:0 10px 30px -18px rgba(0,0,0,.9)!important;box-sizing:border-box!important;transform:none!important}
+html body.map.mtb-on aside.leftRail.leftRail,html body.map.mtb-on aside.rightRail.rightRail{top:calc(var(--mtb-h,76px) + 12px)!important}
+html body.map.mtb-on aside.leftRail.leftRail{max-height:calc(100dvh - var(--mtb-h,76px) - 24px)!important}
+}
+</style>
+<script id="app-topbar-fixed-js">
+(function(){
+var MQ=matchMedia("(min-width:1001px)"),R=document.documentElement;
+function tb(){return document.querySelector(".topbar")}
+function upd(){var t=tb();if(!t)return;
+ if(!MQ.matches){document.body.classList.remove("mtb-on");R.style.removeProperty("--mtb-h");return}
+ document.body.classList.add("mtb-on");R.style.setProperty("--mtb-h",Math.ceil(t.getBoundingClientRect().bottom)+"px")}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",upd);else upd();
+addEventListener("load",function(){upd();setTimeout(upd,500)});
+addEventListener("resize",upd);
+(MQ.addEventListener?MQ.addEventListener("change",upd):MQ.addListener(upd));
+var t=tb();if(t&&window.ResizeObserver)new ResizeObserver(upd).observe(t);
+})();
+</script>
+<script id="app-hide-semhint">
+(function(){
+var RX=/Semantic search:\s*try/i;
+function kill(){var t=document.querySelector(".topbar");if(!t)return;
+ t.querySelectorAll("*").forEach(function(e){if(!RX.test(e.textContent||""))return;
+  for(var i=0;i<e.children.length;i++){if(RX.test(e.children[i].textContent||""))return}
+  e.style.setProperty("display","none","important")})}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",kill);else kill();
+addEventListener("load",kill);
+var t=document.querySelector(".topbar");
+if(t&&window.MutationObserver)new MutationObserver(kill).observe(t,{childList:true,subtree:true});
+})();
+</script>
+<style id="app-left-attach">
+@media (min-width:1001px){
+html body.map.mtb-on aside.leftRail.leftRail.leftRail{position:fixed!important;top:var(--mtb-h,64px)!important;left:0!important;bottom:0!important;width:280px!important;height:auto!important;max-height:none!important;margin:0!important;padding:28px 14px 24px!important;border:0!important;border-right:1px solid rgba(148,163,184,.12)!important;border-radius:0!important;background:rgba(6,11,26,.9)!important;box-shadow:none!important;transform:none!important;will-change:auto!important;z-index:800!important;overflow-y:auto!important;overflow-x:hidden!important;box-sizing:border-box!important;scrollbar-width:thin!important;scrollbar-color:transparent transparent!important}
+html body.map.mtb-on aside.leftRail.leftRail.leftRail:hover{scrollbar-color:rgba(245,158,11,.35) transparent!important}
+html body.map.mtb-on aside.leftRail.leftRail.leftRail::-webkit-scrollbar{width:6px!important}
+html body.map.mtb-on aside.leftRail.leftRail.leftRail::-webkit-scrollbar-thumb{background:transparent!important}
+html body.map.mtb-on aside.leftRail.leftRail.leftRail:hover::-webkit-scrollbar-thumb{background:rgba(245,158,11,.35)!important}
+html body.map.mtb-on main.layout.layout{grid-template-columns:minmax(0,1fr) 320px!important;width:auto!important;max-width:none!important;margin:14px 24px 28px 304px!important;padding:0!important}
+}
+</style>
+<script id="app-left-pin-js">
+(function(){
+var MQ=matchMedia("(min-width:1001px)"),t0=0,first=true,T0=Date.now();
+function q(x){return document.querySelector(x)}
+function set(e,k,v){e.style.setProperty(k,v,"important")}
+function pin(){var r=q("aside.leftRail"),t=q(".topbar");if(!r||!t)return;
+ if(!MQ.matches){["position","top","left","bottom","width","height","max-height","overflow-y","overflow-x"].forEach(function(k){r.style.removeProperty(k)});return}
+ for(var e=r.parentElement;e&&e!==document.documentElement;e=e.parentElement){var cs=getComputedStyle(e);
+  if(cs.transform!=="none"||cs.filter!=="none"||(cs.backdropFilter&&cs.backdropFilter!=="none")||(cs.webkitBackdropFilter&&cs.webkitBackdropFilter!=="none")||cs.perspective!=="none"||/paint|layout|strict|content/.test(cs.contain||"")||/transform|filter|perspective/.test(cs.willChange||"")||cs.contentVisibility==="auto"){
+   set(e,"transform","none");set(e,"filter","none");set(e,"backdrop-filter","none");set(e,"-webkit-backdrop-filter","none");set(e,"perspective","none");set(e,"contain","none");set(e,"will-change","auto");set(e,"content-visibility","visible")}}
+ var hb=Math.max(0,Math.ceil(t.getBoundingClientRect().bottom));
+ set(r,"position","fixed");set(r,"top",hb+"px");set(r,"left","0px");set(r,"bottom","0px");set(r,"width","280px");var rh=Math.max(200,innerHeight-hb)+"px";set(r,"height",rh);set(r,"max-height",rh);set(r,"overflow-y","auto");set(r,"overflow-x","hidden");
+ if(Date.now()-T0<6000)r.scrollTop=0}
+function later(){clearTimeout(t0);t0=setTimeout(pin,60)}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",pin);else pin();
+addEventListener("load",function(){pin();setTimeout(pin,600);setTimeout(pin,1800);setTimeout(pin,4500)});
+addEventListener("resize",later);
+(MQ.addEventListener?MQ.addEventListener("change",pin):MQ.addListener(pin));
+var t=q(".topbar");if(t&&window.ResizeObserver)new ResizeObserver(later).observe(t);
+})();
+</script>
+<style id="app-left-flow">
+@media (min-width:1001px){
+html body.map.mtb-on aside.leftRail.leftRail.leftRail{display:block!important;overflow-anchor:none!important}
+html body.map.mtb-on aside.leftRail.leftRail.leftRail #milanMobileDrawer{display:flex!important;flex-direction:column!important;justify-content:flex-start!important;align-items:stretch!important;margin:0!important;height:auto!important;min-height:0!important;max-height:none!important;transform:none!important;translate:none!important;top:auto!important}
+html body.map.mtb-on aside.leftRail.leftRail.leftRail #milanMobileDrawer .mdp{margin:0!important;transform:none!important;translate:none!important;padding-top:4px!important}
+html body.map.mtb-on aside.leftRail.leftRail.leftRail #milanMobileDrawer .mdp-av{margin:0 auto!important;transform:none!important}
+}
+</style>
+<script id="app-left-nudge-js">
+(function(){
+var MQ=matchMedia("(min-width:1001px)"),t0=0;
+function nudge(){var r=document.querySelector("aside.leftRail"),t=document.querySelector(".topbar");if(!r||!t)return;
+ r.style.removeProperty("padding-top");if(!MQ.matches)return;
+ r.scrollTop=0;
+ var hb=t.getBoundingClientRect().bottom,top=Infinity;
+ r.querySelectorAll("#milanMobileDrawer .mdp,#milanMobileDrawer .mdp-av,#milanMobileDrawer #mdpAvatar").forEach(function(e){var b=e.getBoundingClientRect();if(b.height>0)top=Math.min(top,b.top)});
+ if(top===Infinity)return;
+ var want=hb+24;if(top<want){var pt=parseFloat(getComputedStyle(r).paddingTop)||0;r.style.setProperty("padding-top",Math.ceil(pt+(want-top))+"px","important")}}
+function later(){clearTimeout(t0);t0=setTimeout(nudge,120)}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",nudge);else nudge();
+addEventListener("load",function(){nudge();setTimeout(nudge,700);setTimeout(nudge,2000);setTimeout(nudge,5000)});
+addEventListener("resize",later);
+})();
+</script>
+<style id="app-left-own-scroll">@media (min-width:1001px){html body.map.mtb-on aside.leftRail.leftRail.leftRail{overflow-y:auto!important;overscroll-behavior:contain!important;overscroll-behavior-y:contain!important;-webkit-overflow-scrolling:touch}}</style>
+<style id="app-shell">
+@media (min-width:1001px){
+body.app-shell .centerRail>*{flex-shrink:0!important}
+body.app-shell .centerRail,body.app-shell aside.rightRail{scrollbar-width:thin;scrollbar-color:transparent transparent}
+body.app-shell .centerRail:hover,body.app-shell aside.rightRail:hover{scrollbar-color:rgba(245,158,11,.35) transparent}
+body.app-shell .centerRail::-webkit-scrollbar,body.app-shell aside.rightRail::-webkit-scrollbar{width:6px}
+body.app-shell .centerRail::-webkit-scrollbar-thumb,body.app-shell aside.rightRail::-webkit-scrollbar-thumb{background:transparent;border-radius:99px}
+body.app-shell .centerRail:hover::-webkit-scrollbar-thumb,body.app-shell aside.rightRail:hover::-webkit-scrollbar-thumb{background:rgba(245,158,11,.35)}
+}
+</style>
+<script id="app-shell-js">
+(function(){
+var MQ=matchMedia("(min-width:1001px)"),t0=0,K=["overflow","overflow-x","overflow-y","height","max-height","margin-top","margin-bottom","align-items","overscroll-behavior","position","top","align-self","padding-bottom"];
+function q(x){return document.querySelector(x)}
+function set(e,k,v){if(e)e.style.setProperty(k,v,"important")}
+function clr(e){if(e)K.forEach(function(k){e.style.removeProperty(k)})}
+if(MQ.matches)document.body.classList.add("app-shell");
+function apply(){var H=document.documentElement,B=document.body,L=q("main.layout"),C=q(".centerRail"),R=q("aside.rightRail"),T=q(".topbar");
+ if(!MQ.matches){B.classList.remove("app-shell");[H,B,L,C,R].forEach(clr);return}
+ B.classList.add("app-shell");
+ set(H,"overflow","hidden");set(H,"height","100%");set(B,"overflow","hidden");set(B,"height","100%");
+ var top=T?Math.ceil(T.getBoundingClientRect().bottom):64,h=Math.max(300,innerHeight-top-14)+"px";
+ set(L,"height",h);set(L,"max-height",h);set(L,"overflow","hidden");set(L,"margin-top","14px");set(L,"margin-bottom","0px");set(L,"align-items","stretch");
+ [C,R].forEach(function(e){set(e,"height","100%");set(e,"max-height","100%");set(e,"overflow-y","auto");set(e,"overflow-x","hidden");set(e,"overscroll-behavior","contain");set(e,"position","relative");set(e,"top","auto");set(e,"align-self","stretch");set(e,"padding-bottom","32px")});
+ window.scrollTo(0,0)}
+function later(){clearTimeout(t0);t0=setTimeout(apply,80)}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",apply);else apply();
+addEventListener("load",function(){apply();setTimeout(apply,1700);setTimeout(apply,4200);setTimeout(apply,6000)});
+addEventListener("resize",later);
+(MQ.addEventListener?MQ.addEventListener("change",apply):MQ.addListener(apply));
+})();
+</script>
+<style id="app-search-right">@media (min-width:1001px){html body.map.mtb-on .topbar.topbar .search.search{flex:0 1 460px!important;width:460px!important;max-width:46vw!important;margin-left:auto!important;margin-right:0!important}html body.map.mtb-on .topbar.topbar .search.search input{width:100%!important;max-width:none!important}}</style>
+<style id="app-desktop-perf">
+@media (min-width:1001px){
+html body.map #map-bg .map-blob{animation:none!important;will-change:auto!important}
+html body.map :is(.milan-avatar-upload-icon,.nav button.accent){animation:none!important}
+html body.map :is(.right-card .empty,.heroIntro)::after{animation:none!important}
+html body.map :is(.centerRail .card,.centerRail .composer,.milan-home-feed,.post,.milan-feed-card,.heroIntro,aside.rightRail .right-card,aside.leftRail,aside.leftRail *){-webkit-backdrop-filter:none!important;backdrop-filter:none!important;will-change:auto!important}
+html body.map :is(.composer,.milan-home-feed,.heroIntro,.right-card,aside.leftRail,.sidebar):hover{transform:none!important}
+html body.map #milanFeedList>*{content-visibility:auto;contain-intrinsic-size:auto 360px}
+}
+</style>
 </body>
 </html>
 

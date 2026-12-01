@@ -1,76 +1,23 @@
-/* MILAN service worker */
-var CACHE_NAME = 'milan-brand-icons';
-var OFFLINE_URL = '/offline.html';
-var PRECACHE = [OFFLINE_URL, '/favicon.ico', '/favicon.svg', '/apple-touch-icon.png', '/safari-pinned-tab.svg', '/assets/favicon-192x192.png', '/assets/favicon-512x512.png', '/manifest.json'];
-
-self.addEventListener('install', function (event) {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(function (cache) {
-      return Promise.all(PRECACHE.map(function (u) {
-        return cache.add(u).catch(function () {});
-      }));
-    }).then(function () { return self.skipWaiting(); })
-  );
+/* MILAN service worker v20261201a */
+var CACHE='milan-v20261201a',OFFLINE='/offline.html';
+var PRECACHE=[OFFLINE,'/favicon.ico','/favicon.svg','/apple-touch-icon.png','/assets/favicon-192x192.png','/assets/favicon-512x512.png','/manifest.json'];
+var FRESH=/\/(logout|reset|verify|admin|milan-pay|pay|index)(\.html)?$|^\/$/i;
+self.addEventListener('install',function(e){e.waitUntil(caches.open(CACHE).then(function(c){return Promise.all(PRECACHE.map(function(u){return c.add(u).catch(function(){})}))}).then(function(){return self.skipWaiting()}))});
+self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return k!==CACHE?caches.delete(k):null}))}).then(function(){return self.clients.claim()}))});
+function keep(req,res){if(res&&res.ok&&res.type==='basic'&&!res.redirected){var c=res.clone();caches.open(CACHE).then(function(x){x.put(req,c)})}return res}
+self.addEventListener('fetch',function(e){
+ var req=e.request;if(req.method!=='GET')return;
+ var u=new URL(req.url);if(u.origin!==self.location.origin)return;
+ if(u.pathname.indexOf('/api/')===0||u.pathname.indexOf('/avatar/')===0||u.pathname==='/sw.js'||req.headers.has('range')||/\.(mp4|webm|mov|m4v|3gp|m3u8|mp3|m4a|ogg|wav)$/i.test(u.pathname))return;
+ if(req.mode==='navigate'){
+  if(FRESH.test(u.pathname)){e.respondWith(fetch(req).catch(function(){return caches.match(OFFLINE)}));return}
+  var net=fetch(req).then(function(r){return keep(req,r)}).catch(function(){return null});
+  e.respondWith(caches.match(req).then(function(hit){return hit||net.then(function(r){return r||caches.match(OFFLINE)})}));
+  e.waitUntil(net);return}
+ if(/\.(js|css)$/i.test(u.pathname)&&/[?&]v=/.test(u.search)){
+  e.respondWith(caches.match(req).then(function(hit){return hit||fetch(req).then(function(r){return keep(req,r)})}));return}
+ if(/\.(js|css|png|jpe?g|webp|gif|svg|ico|woff2?|json)$/i.test(u.pathname)){
+  var n2=fetch(req).then(function(r){return keep(req,r)}).catch(function(){return null});
+  e.respondWith(caches.match(req).then(function(hit){return hit||n2.then(function(r){return r||Response.error()})}));
+  e.waitUntil(n2)}
 });
-
-self.addEventListener('activate', function (event) {
-  event.waitUntil(
-    caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) {
-        return (/^milan-/i.test(k) && k !== CACHE_NAME) ? caches.delete(k) : null;
-      }));
-    }).then(function () { return self.clients.claim(); })
-  );
-});
-
-self.addEventListener('fetch', function (event) {
-  var req = event.request;
-  if (req.method !== 'GET') return;
-  var url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname.indexOf('/api/') === 0 || req.headers.has('range') ||
-      /\.(mp4|webm|mov|m4v|3gp|m3u8)$/i.test(url.pathname)) return;
-
-  // Versioned JS/CSS (?v=...): cache-first. URL badalta hai to file bhi badalti hai.
-  if (/\.(js|css)$/i.test(url.pathname) && /[?&]v=/.test(url.search)) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then(function (cache) {
-        return cache.match(req).then(function (hit) {
-          if (hit) return hit;
-          return fetch(req).then(function (res) {
-            if (res && res.ok) cache.put(req, res.clone());
-            return res;
-          });
-        });
-      })
-    );
-    return;
-  }
-
-  // Pages: hamesha network se; offline ho to offline page.
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req, { cache: 'no-store' })
-        .catch(function () { return fetch(req); })
-        .catch(function () { return caches.match(OFFLINE_URL); })
-        .then(function (r) { return r || Response.error(); })
-    );
-  }
-});
-
-
-/* MILAN FORCE FRESH ASSETS */
-self.addEventListener("install", function () {
-  self.skipWaiting();
-});
-self.addEventListener("activate", function (event) {
-  event.waitUntil(
-    caches.keys()
-      .then(function (keys) {
-        return Promise.all(keys.map(function (key) { return caches.delete(key); }));
-      })
-      .then(function () { return self.clients.claim(); })
-  );
-});
-
-/* MILAN LOGIN SESSION FIX 20261127074733 */

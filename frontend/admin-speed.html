@@ -1,0 +1,32 @@
+<!doctype html><html lang="en-US"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Speed · MILAN</title><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#071126">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="/milan-theme.css?v=20261130h" id="milan-theme"><script src="/milan-nav.js?v=20261130h" defer id="milan-nav"></script><script src="/milan-scroller.js?v=20261130c" defer id="milan-scroller"></script>
+<style>*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#f7f9ff}
+.wrap{max-width:1100px;margin:0 auto;padding:30px 18px 64px}.eyebrow{font-size:10px;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:#96a5c4;margin:0 0 12px}
+h1{margin:0 0 12px;font-size:clamp(2.2rem,7vw,3.6rem);font-weight:800;letter-spacing:-.05em;line-height:1;background:linear-gradient(135deg,#fff 18%,#fbbf24 52%,#e879f9 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:#c3cde3;font-size:16px;line-height:1.7;margin:0 0 20px}.tabs{display:flex;gap:8px;margin:0 0 14px}
+.tabs button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(148,163,184,.22);background:rgba(255,255,255,.04);color:#d8e1f3;font:700 14px Inter,system-ui,sans-serif;cursor:pointer}
+.tabs button.on{color:#071020;background:linear-gradient(135deg,#f59e0b,#fbbf24);border-color:transparent}
+.card{padding:16px;border-radius:20px;border:1px solid rgba(148,163,184,.15);background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015));overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}th,td{padding:10px 8px;text-align:left;border-bottom:1px solid rgba(148,163,184,.1);white-space:nowrap}
+th{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8fa0c8}td.g{color:#62e6a3;font-weight:800}td.a{color:#fbbf24;font-weight:800}td.p{color:#ff8b8b;font-weight:800}
+.muted{color:#6f80a6;font-size:13px;margin:12px 0 0}.pill{display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.06);font-size:12px}</style><script src="/milan-vitals.js?v=1" defer id="milan-vitals"></script>
+</head>
+<body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
+<main class="wrap"><div class="eyebrow">MILAN · Admin</div><h1>Speed</h1>
+<p class="lead">Real load times from real visits, by page and device. Each number is the 75th percentile, the value Google uses for Core Web Vitals.</p>
+<div class="tabs"><button data-d="1">24 hours</button><button data-d="7" class="on">7 days</button><button data-d="30">30 days</button></div>
+<div class="card" id="out"><p class="muted" style="margin:0">Loading…</p></div>
+<p class="muted">Green = good, amber = needs work, red = slow. TTFB is server response, FCP first paint, LCP main content, INP tap/click response, CLS layout jumps. "SW" is the share of loads served through the service worker.</p></main>
+<script>(function(){var T="";try{T=localStorage.getItem("milan_token")||""}catch(e){}
+var TH={ttfb:[800,1800],fcp:[1800,3000],lcp:[2500,4000],inp:[200,500],cls:[.1,.25]},out=document.getElementById("out"),D=7;
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function cell(k,v){if(v==null)return"<td>—</td>";var t=TH[k],c=v<=t[0]?"g":v<=t[1]?"a":"p",txt=k==="cls"?Number(v).toFixed(3):k==="inp"?Math.round(v)+" ms":(v/1000).toFixed(2)+" s";return'<td class="'+c+'">'+txt+"</td>"}
+function load(){if(!T){out.innerHTML='<p class="muted" style="margin:0">Please log in as admin.</p>';return}out.innerHTML='<p class="muted" style="margin:0">Loading…</p>';
+ fetch("/api/vitals/summary?days="+D,{headers:{Authorization:"Bearer "+T},cache:"no-store"}).then(function(r){return r.json().then(function(x){if(!r.ok)throw new Error(x.error||"Error");return x})}).then(function(d){
+  if(!d.groups.length){out.innerHTML='<p class="muted" style="margin:0">No data yet. Numbers appear as people use MILAN.</p>';return}
+  out.innerHTML="<table><thead><tr><th>Page</th><th>Device</th><th>Mode</th><th>Loads</th><th>SW</th><th>TTFB</th><th>FCP</th><th>LCP</th><th>INP</th><th>CLS</th></tr></thead><tbody>"+d.groups.map(function(g){return"<tr><td>"+esc(g.page)+'</td><td><span class="pill">'+esc(g.device)+'</span></td><td><span class="pill">'+esc(g.mode)+"</span></td><td>"+g.loads+"</td><td>"+g.swPct+"%</td>"+cell("ttfb",g.ttfb)+cell("fcp",g.fcp)+cell("lcp",g.lcp)+cell("inp",g.inp)+cell("cls",g.cls)+"</tr>"}).join("")+"</tbody></table>"
+ }).catch(function(e){out.innerHTML='<p class="muted" style="margin:0">'+esc(e.message)+"</p>"})}
+document.querySelectorAll(".tabs button").forEach(function(b){b.onclick=function(){document.querySelectorAll(".tabs button").forEach(function(x){x.classList.toggle("on",x===b)});D=+b.dataset.d;load()}});load()})();</script>
+</body></html>

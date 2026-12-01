@@ -1006,6 +1006,7 @@ app.post(["/auth/reset-password", "/api/auth/reset-password"], async function (r
 
 require("./milan_posts.js")(app, pool, dwnSpaceDir, path, fs, checkQuota);
 require("./milan_billing.js")(app, pool, jwt, JWT_SECRET, fs, path);
+require("./milan_vitals.js")(app, pool, jwt, JWT_SECRET);
 require("./milan_settings.js")(app, pool, jwt, JWT_SECRET, bcrypt);
 require("./milan_rag.js")(app);
 app.all(/^\/api\//, function (req, res) { res.status(404).json({ error: "Not found" }); });
