@@ -86,6 +86,17 @@ html:root:root body .music-topbar .music-search-shell{flex:1 1 auto!important;wi
 </style>
 <script src="/milan-scroller.js?v=20261130c" defer id="milan-scroller"></script>
 <script src="/milan-vitals.js?v=1" defer id="milan-vitals"></script>
+<style id="mz-navbar-fix">
+html:root:root body #mp-bar{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:auto!important;width:100%!important;max-width:none!important;height:60px!important;margin:0!important;padding:0 max(16px,calc((100vw - 1180px)/2))!important;transform:none!important;border:0!important;border-bottom:1px solid rgba(155,177,255,.16)!important;border-radius:0!important;background:rgba(5,10,24,.94)!important;box-shadow:0 6px 24px rgba(0,0,0,.25)!important;z-index:99990!important;box-sizing:border-box!important}
+html:root:root body #mp-bar .mp-brand{display:flex!important;align-items:center!important;gap:10px!important;margin:0!important;color:#fff!important;font:900 17px Inter,system-ui,sans-serif!important;letter-spacing:.18em!important;text-decoration:none!important}
+html:root:root body #mp-bar .mp-brand img{width:34px!important;height:34px!important;border-radius:50%!important;margin:0!important}
+html:root:root body #mp-bar .mp-burger{display:flex!important;flex-direction:column!important;justify-content:center!important;gap:5px!important;width:42px!important;height:42px!important;padding:0 10px!important;margin:0!important;border-radius:12px!important;border:1px solid rgba(155,177,255,.25)!important;background:rgba(255,255,255,.05)!important;position:static!important;transform:none!important;box-shadow:none!important}
+html:root:root body #mp-bar .mp-burger span{display:block!important;width:100%!important;height:2px!important;margin:0!important;background:#fff!important}
+html:root:root body:not(.zz){padding-top:60px!important}
+html:root:root body .music-topbar{display:flex!important;align-items:center!important;justify-content:center!important;position:sticky!important;top:60px!important;left:0!important;right:0!important;z-index:60!important;width:100%!important;max-width:none!important;margin:0!important;padding:10px 16px!important;transform:none!important;border:0!important;border-bottom:1px solid rgba(155,177,255,.12)!important;border-radius:0!important;background:rgba(5,10,24,.88)!important;box-sizing:border-box!important}
+html:root:root body .music-topbar .music-brand,html:root:root body .music-topbar .music-back{display:none!important}
+html:root:root body .music-topbar .music-search-shell{position:relative!important;flex:1 1 auto!important;width:100%!important;max-width:640px!important;margin:0 auto!important;left:auto!important;top:auto!important;transform:none!important}
+</style>
 </head>
 <body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
 
