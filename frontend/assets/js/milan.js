@@ -529,7 +529,8 @@ var API_BASE = "/api";
           (window.__milanAvatarUploadCommittedAt = Date.now()),
           ["myAvatar", "composerAvatar"].forEach((u) => {
             a(u, T);
-          }));
+          }),
+          window.milanApplyAvatar && window.milanApplyAvatar(T));
         const r = e("editProfilePhotoPreview");
         return (
           r && ((r.src = T), (r.style.display = "block")),
@@ -7536,4 +7537,28 @@ function bind() {
     setTimeout(banner, 4000);
   }
   if (document.readyState === "complete") start(); else window.addEventListener("load", start);
+})();
+
+/* MILAN-ONE: live profile-picture sync. After a verified upload, every avatar on the page updates at once. */
+;(function () {
+  var REPLACE = "#myAvatar, #composerAvatar, #mdpAvatar, .milan-identity-avatar, .leftRail .milan-avatar-upload .avatar";
+  var IMG_ONLY = ".mdp-av img, .mpe-av img, .mini-avatar img";
+  function myDid() {
+    try { var m = window.me || {}; return String(m.did || (m.user && m.user.did) || (m.profile && m.profile.did) || "").trim(); } catch (e) { return ""; }
+  }
+  window.milanApplyAvatar = function (url) {
+    url = String(url || "").trim(); if (!url) return;
+    window.__milanPersistentAvatar = url;
+    try { localStorage.setItem("milanAvatar", url); } catch (e) {}
+    document.querySelectorAll(REPLACE).forEach(function (el) {
+      if (el.tagName === "IMG") { if (el.getAttribute("src") !== url) el.src = url; return; }
+      var img = el.querySelector("img");
+      if (!img) { img = document.createElement("img"); img.alt = "Profile photo"; img.decoding = "async"; el.textContent = ""; el.appendChild(img); }
+      if (img.getAttribute("src") !== url) img.src = url;
+    });
+    document.querySelectorAll(IMG_ONLY).forEach(function (im) { if (im.getAttribute("src") !== url) im.src = url; });
+    var did = myDid();
+    if (did) document.querySelectorAll('img[src*="/api/social/avatar/' + did + '"]').forEach(function (im) { im.src = "/api/social/avatar/" + did + "?v=" + Date.now(); });
+    try { window.dispatchEvent(new CustomEvent("milan:avatar", { detail: { url: url } })); } catch (e) {}
+  };
 })();
