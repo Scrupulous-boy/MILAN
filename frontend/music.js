@@ -12,6 +12,7 @@ window.toast=window.toast||function(t){try{console.log("[MILAN]",t)}catch(e){}};
   function fmt(s){s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
   function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(m){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[m];});}
   function decode(s){var t=document.createElement("textarea");t.innerHTML=String(s||"");return t.value;}
+  function withTimeout(p,ms){return new Promise(function(res,rej){var tm=setTimeout(function(){rej(new Error("timeout"));},ms);p.then(function(v){clearTimeout(tm);res(v);},function(e){clearTimeout(tm);rej(e);});});}
 
   /* ── YouTube IFrame API ───────────────────────────────── */
   window.onYouTubeIframeAPIReady=function(){
@@ -540,7 +541,8 @@ window.toast=window.toast||function(t){try{console.log("[MILAN]",t)}catch(e){}};
     }
 
     setTitle('🔎 "'+q+'"',"via YouTube");
-    ytSearch(q).catch(function(){
+    skel(12);
+    Promise.resolve().then(function(){ return ytSearch(q); }).catch(function(){
       setTitle('🔎 "'+q+'"',"via Audius");
       return audiusSearch(q);
     }).catch(function(){
