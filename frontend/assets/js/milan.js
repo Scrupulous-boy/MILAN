@@ -916,7 +916,7 @@ const MilanUtils = {
       try {
         return e(t);
       } catch {
-        return (console.warn("JSON parse fail:", t.substring(0, 50)), null);
+        return (/^(did:|space-)/.test(String(t)) || console.warn("JSON parse fail:", String(t).substring(0, 50)), null);
       }
     }),
       (window.getMilanUser = () => {
@@ -1658,9 +1658,9 @@ async function boot() {
               renderSummaryCounts(t.summary));
           }
           try {
-            me = await api("/auth/me", { timeoutMs: e ? 9e3 : 15e3 });
+            me = await authenticatedJson("/auth/me", { timeoutMs: e ? 9e3 : 15e3 });
             try {
-              const t = await api("/profile", { timeoutMs: 15e3 });
+              const t = await authenticatedJson("/profile", { timeoutMs: 15e3 });
               me.profile = { ...(me.profile || {}), ...(t || {}) };
             } catch (t) {
               console.warn("Profile restore failed:", t.message);
