@@ -10,13 +10,61 @@
   mark.id = "milanLoadMark";
   mark.setAttribute("aria-hidden", "true");
   document.body.appendChild(mark);
+  /* Instant refresh (desktop): until the real app is ready, show the app exactly as it
+     looked before the refresh. Saved on pagehide in THIS tab only (sessionStorage). */
+  var SNAP = "milan_app_snapshot_v1", snap = null, snapData = null;
+  function bucket(w) { return w >= 1001 ? "d" : "m"; }
+  function myDid() { try { return localStorage.getItem("milan_did") || ""; } catch (e) { return ""; } }
+  try {
+    var raw = sessionStorage.getItem(SNAP);
+    if (raw && localStorage.getItem("milan_token") && bucket(innerWidth) === "d") {
+      snapData = JSON.parse(raw);
+      if (snapData && snapData.html && snapData.did === myDid() && Math.abs(snapData.vw - innerWidth) < 40) {
+        snap = document.createElement("div");
+        snap.id = "milanSnap";
+        snap.setAttribute("aria-hidden", "true");
+        snap.innerHTML = snapData.html;
+        var sm = snap.firstElementChild;
+        if (sm) {
+          ["position:absolute", "margin:0", "top:" + snapData.t + "px", "left:" + snapData.l + "px", "width:" + snapData.w + "px",
+           "height:" + snapData.h + "px", "opacity:1", "transform:none", "animation:none"].forEach(function (d) {
+            var i = d.indexOf(":"); sm.style.setProperty(d.slice(0, i), d.slice(i + 1), "important");
+          });
+          document.body.appendChild(snap);
+          var sc = snap.querySelector(".centerRail"); if (sc) sc.scrollTop = snapData.cs || 0;
+          document.body.classList.add("milan-has-snap");
+        } else snap = null;
+      }
+    }
+  } catch (e) { snap = null; }
+  function dropSnap() {
+    if (!snap) return;
+    try { var rc = document.querySelector("main.layout .centerRail"); if (rc && snapData && snapData.cs) rc.scrollTop = snapData.cs; } catch (e) {}
+    var s = snap; snap = null;
+    requestAnimationFrame(function () { if (s.parentNode) s.parentNode.removeChild(s); document.body.classList.remove("milan-has-snap"); });
+  }
+  addEventListener("pagehide", function () {
+    try {
+      if (!document.body.classList.contains("milan-shell-in") || bucket(innerWidth) !== "d") return;
+      var L = document.querySelector("main.layout"); if (!L) return;
+      var r = L.getBoundingClientRect(), C = L.querySelector(".centerRail");
+      var html = L.outerHTML
+        .replace(/\s(id|for|name)="[^"]*"/g, "")
+        .replace(/\sautoplay(="[^"]*")?/g, "")
+        .replace(/(src|href|poster)="blob:[^"]*"/g, '$1="data:image/gif;base64,R0lGODlhAQABAAAAACw="')
+        .replace(/url\((&quot;|"|')?blob:[^)]*\)/g, "none")
+        .replace(/<video\b/g, '<video preload="none"');
+      if (html.length > 3000000) return;
+      sessionStorage.setItem(SNAP, JSON.stringify({ did: myDid(), vw: innerWidth, html: html, t: r.top, l: r.left, w: r.width, h: r.height, cs: C ? C.scrollTop : 0 }));
+    } catch (e) {}
+  });
   function painted() {
     var e = document.getElementById("myEmail");
     return !!(e && /@/.test(e.textContent || ""));
   }
   function show() {
     requestAnimationFrame(function () {
-      requestAnimationFrame(function () { document.body.classList.add("milan-shell-in"); setTimeout(function () { if (mark.parentNode) mark.parentNode.removeChild(mark); }, 500); });
+      requestAnimationFrame(function () { document.body.classList.add("milan-shell-in"); dropSnap(); setTimeout(function () { if (mark.parentNode) mark.parentNode.removeChild(mark); }, 500); });
     });
   }
   /* wait until the profile is painted AND nothing new has been added for a moment,

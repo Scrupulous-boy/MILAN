@@ -17894,3 +17894,8 @@ html body.map:not(.milan-shell-in) ~ #milan-pwa-host { visibility: hidden !impor
   body.map main.layout, body.map.milan-shell-in main.layout { transform: none; transition: none; }
   #milanLoadMark { animation: none; }
 }
+
+/* MILAN-ONE — instant refresh snapshot (desktop app.html) */
+#milanSnap { position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: auto; background: transparent; }
+body.milan-has-snap #milanLoadMark { display: none !important; }
+body.milan-has-snap main.layout { transition: none !important; transform: none !important; }
