@@ -1,0 +1,361 @@
+/* MILAN-ONE: app.html styles, moved out of inline <style> blocks in original order. */
+/* ---- from app.html <style id=milan-app-login-fix> ---- */
+#loginPage,.login-page,.auth-page,#authGate,.login-container,.login-wrap{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;min-height:100vh!important;min-height:100dvh!important;padding:20px!important;background:#f8fafc!important;box-sizing:border-box!important}
+#loginPage .card,.login-page .card,.auth-page .card,.login-card,.auth-card{width:100%!important;max-width:420px!important;padding:24px!important;border-radius:20px!important;background:#fff!important;box-shadow:0 10px 30px rgba(0,0,0,0.1)!important}
+#loginPage input,.login-page input,.auth-page input,.login-card input,.auth-card input{width:100%!important;padding:12px!important;border-radius:10px!important;margin:8px 0!important;border:1px solid #e2e8f0!important;box-sizing:border-box!important;font-size:16px!important}
+#loginPage button,.login-page button,.auth-page button,.login-card button,.auth-card button{width:100%!important;padding:12px!important;border-radius:10px!important;cursor:pointer!important;background:#f59e0b!important;color:#fff!important;border:0!important;font-weight:700!important;font-size:16px!important;margin-top:8px!important}
+#loginPage h1,#loginPage h2,.login-page h1,.login-page h2{text-align:center!important;margin:0 0 12px!important}
+#loginPage p,.login-page p{text-align:center!important;color:#64748b!important}
+
+/* ---- from app.html <style id=mobile-fix> ---- */
+html:root:root{position:static!important;inset:auto!important;width:100%!important;height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
+html:root:root body:not(.zz){position:static!important;inset:auto!important;height:auto!important;min-height:100vh!important;min-height:100dvh!important;overflow:visible!important;touch-action:pan-y;overscroll-behavior-y:auto;padding-bottom:env(safe-area-inset-bottom)}
+html:root:root body:not(.zz).milan-drawer-open,html:root:root body:not(.zz).milan-mobile-menu-open{overflow:hidden!important}
+@media (max-width:780px){html:root:root #root,html:root:root #app,html:root:root .milan-container,html:root:root .hero-panel,html:root:root .login-card,html:root:root main,html:root:root .container,html:root:root .wrapper,html:root:root .page{height:auto!important;max-height:none!important;overflow:visible!important}}
+img,video,canvas,svg,table{max-width:100%}
+pre{max-width:100%;overflow-x:auto}
+
+/* ---- from app.html <style id=milan-people-scroll> ---- */
+#peopleConnectList.milan-people-list{
+  max-height:min(55dvh, 500px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding-right:4px;
+  scrollbar-width:thin;
+}
+@media (max-width:1000px){
+  #peopleConnectList.milan-people-list{max-height:360px}
+}
+
+/* ---- from app.html <style id=milan-smooth> ---- */
+html{-webkit-text-size-adjust:100%;overscroll-behavior-y:none}body{-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}button,a,[role=button]{touch-action:manipulation}img,video{max-width:100%;height:auto}@media(max-width:768px){*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* ---- from app.html <style id=milan-scroll-fast> ---- */
+@media(max-width:768px){*{box-shadow:none!important;text-shadow:none!important}}
+
+/* ---- from app.html <style id=fab-position-fix> ---- */
+/* Settings FAB sits above the orange mic button on tablet/desktop so both stay fully visible */@media (min-width:769px){html:root:root body.map #milanControlFab{bottom:152px!important;right:22px!important}}
+
+/* ---- from app.html <style id=milan-drawer-profile-css> ---- */
+#milanMobileDrawer .mdp{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 4px 14px;text-align:center;border-bottom:1px solid rgba(255,255,255,.12)}
+html body #milanMobileDrawer .mdp-av{position:relative;display:grid!important;place-items:center!important;flex:0 0 auto;box-sizing:border-box!important;width:104px!important;height:104px!important;min-width:104px!important;min-height:104px!important;margin:0!important;padding:3px!important;border-radius:50%!important;background:linear-gradient(135deg,#60a5fa,#a78bfa,#f472b6)!important;cursor:pointer;box-shadow:0 8px 24px rgba(99,102,241,.35)}
+html body #milanMobileDrawer #mdpAvatar{display:grid!important;place-items:center!important;box-sizing:border-box!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;border-radius:50%!important;overflow:hidden!important;background:linear-gradient(135deg,#1e3a8a,#6d28d9)!important;border:3px solid #0f172a!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html body #milanMobileDrawer #mdpAvatar img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
+html body #milanMobileDrawer #mdpAvatar b{display:block!important;margin:0!important;padding:0!important;font-size:42px!important;font-weight:700!important;line-height:1!important;text-align:center!important;letter-spacing:0!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+#milanMobileDrawer .mdp-cam{position:absolute;right:-3px;bottom:-3px;width:28px;height:28px;border-radius:50%;background:#fff;color:#0f172a;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;border:2px solid #0f172a;box-sizing:border-box;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+#milanMobileDrawer #mdpName{font-size:17px;font-weight:700;letter-spacing:.01em;color:#fff;-webkit-text-fill-color:#fff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#milanMobileDrawer .mdp-rows{display:flex;flex-direction:column;gap:7px;width:100%}
+#milanMobileDrawer .mdp-row{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;padding:7px 10px;border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.12);text-align:left;transition:box-shadow .25s,border-color .25s}
+#milanMobileDrawer .mdp-row.flash{border-color:rgba(52,211,153,.8);box-shadow:0 0 0 3px rgba(52,211,153,.2)}
+#milanMobileDrawer .mdp-ico{flex:0 0 26px;width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:rgba(99,102,241,.25);color:#c7d2fe}
+#milanMobileDrawer .mdp-ico svg{width:14px;height:14px;display:block}
+#milanMobileDrawer .mdp-txt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+#milanMobileDrawer .mdp-txt small{font-size:9px;font-weight:700;letter-spacing:.14em;color:#a5b4cf;-webkit-text-fill-color:#a5b4cf}
+#milanMobileDrawer .mdp-txt em{display:block;font-style:normal;font-size:12px;font-weight:600;line-height:1.3;color:#fff;-webkit-text-fill-color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#milanMobileDrawer #mdpDid{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;cursor:pointer}
+#milanMobileDrawer .mdp-bar{display:block;height:4px;border-radius:4px;background:rgba(255,255,255,.14);margin-top:4px;overflow:hidden}
+#milanMobileDrawer #mdpPrivBar{display:block;height:100%;width:100%;border-radius:4px;background:linear-gradient(90deg,#34d399,#10b981);transition:width .4s}
+html body #milanMobileDrawer #mdpCopy{flex:0 0 auto;width:auto!important;height:auto!important;margin:0!important;padding:5px 11px!important;border:0!important;border-radius:999px!important;background:linear-gradient(135deg,#245dff,#7c3aed)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-size:11px!important;font-weight:700!important;letter-spacing:.02em;cursor:pointer;transition:background .2s,transform .15s}
+html body #milanMobileDrawer #mdpCopy:active{transform:scale(.94)}
+html body #milanMobileDrawer #mdpCopy.ok{background:linear-gradient(135deg,#059669,#10b981)!important}
+html body #milanMobileDrawer .milan-drawer-nav button,html body #milanMobileDrawer .milan-drawer-nav button:hover,html body #milanMobileDrawer .milan-drawer-nav button.accent{color:#fff!important;-webkit-text-fill-color:#fff!important;text-shadow:none!important;background:rgba(255,255,255,.08)!important;background-image:none!important;border:0!important}
+html body #milanMobileDrawer .milan-drawer-nav button:active,html body #milanMobileDrawer .milan-drawer-nav button.active{color:#fff!important;-webkit-text-fill-color:#fff!important;background:rgba(255,255,255,.2)!important;background-image:none!important}
+
+/* ---- from app.html <style> ---- */
+#milanMobileDrawer .m8-logout{flex:0 0 auto;margin:auto 12px 18px;padding:12px 14px;border:1px solid rgba(248,113,113,.45);border-radius:12px;background:rgba(239,68,68,.14);color:#fecaca;-webkit-text-fill-color:#fecaca;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+
+/* ---- from app.html <style id=milan-hamburger-fix> ---- */
+.milan-hamburger{display:none;width:44px;height:44px;font-size:22px;background:transparent;border:0;cursor:pointer;color:inherit;flex:0 0 auto}
+.milan-drawer-head{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.15)}
+.milan-drawer-head strong{flex:1;font-size:18px}
+.milan-drawer-head button{width:36px;height:36px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font-size:16px;cursor:pointer}
+@media (max-width:1000px){
+  .milan-hamburger{display:flex;align-items:center;justify-content:center}
+  .milan-mobile-drawer{position:fixed;top:0;left:0;width:280px;max-width:85vw;height:100dvh;background:#0f172a;color:#fff;z-index:9999;transform:translateX(-100%);transition:transform .25s ease;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  body.milan-drawer-open .milan-mobile-drawer{transform:translateX(0)}
+  .milan-drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9998;opacity:0;pointer-events:none;transition:opacity .25s}
+  body.milan-drawer-open .milan-drawer-overlay{opacity:1;pointer-events:auto}
+  .milan-drawer-nav{display:flex;flex-direction:column;gap:6px}
+  .milan-drawer-nav button{width:100%;text-align:left;padding:12px;border:0;border-radius:10px;background:rgba(255,255,255,.08);color:#fff;font-size:15px;cursor:pointer}
+}
+@media (min-width:1001px){ .milan-mobile-drawer,.milan-drawer-overlay{display:none!important} }
+
+/* ---- from app.html <style id=milan-structure-fix> ---- */
+/* ===== 1. VARIABLES ===== */
+:root{ --milan-gap:16px; --milan-radius:16px; --milan-top:78px; }
+/* ===== 2. RESET / BASE ===== */
+*{box-sizing:border-box}
+body{margin:0}
+/* ===== 3. TOPBAR - sahi jagah: hamburger | logo | search | actions ===== */
+.topbar{display:flex!important;align-items:center!important;gap:12px!important}
+.milan-hamburger{order:1!important}
+.topbar .brand{order:2!important;display:flex!important;align-items:center!important;gap:10px!important}
+.topbar .search{order:3!important;flex:1!important;min-width:0!important}
+.topbar .top-actions{order:4!important;display:flex!important;gap:6px!important}
+/* ===== 4. LAYOUT - sahi jagah: left | center | right ===== */
+.layout{display:grid!important;grid-template-columns:280px minmax(0,1fr) 320px!important;gap:var(--milan-gap)!important;max-width:1280px!important;margin:0 auto!important;padding:16px!important;align-items:start!important}
+.leftRail{order:1!important;position:sticky!important;top:var(--milan-top)!important;display:flex!important;flex-direction:column!important;gap:12px!important}
+.centerRail{order:2!important;min-width:0!important;display:flex!important;flex-direction:column!important;gap:16px!important}
+.rightRail{order:3!important;position:sticky!important;top:var(--milan-top)!important;display:flex!important;flex-direction:column!important;gap:12px!important}
+/* ===== 5. LEFT - sahi jagah: profile upar, nav neeche ===== */
+.leftRail .profile{order:1!important}
+.leftRail .nav{order:2!important;display:flex!important;flex-direction:column!important;gap:6px!important}
+/* ===== 6. CENTER - sahi jagah: composer upar, feed neeche ===== */
+.centerRail .composer{order:1!important}
+.centerRail #milanHomeFeed{order:2!important}
+/* ===== 7. RIGHT - sahi jagah: cards stack ===== */
+.rightRail .right-card{order:1!important}
+/* ===== 8. COMPONENTS ===== */
+.card{border-radius:var(--milan-radius)!important}
+.nav button{width:100%!important;text-align:left!important}
+.composer textarea{width:100%!important}
+/* ===== 9. MOBILE - sahi jagah ===== */
+@media (max-width:1000px){
+  .layout{grid-template-columns:minmax(0,1fr)!important}
+  .leftRail,.rightRail{display:none!important}
+  .topbar .search{display:none!important}
+}
+@media (min-width:1001px){ .milan-mobile-drawer,.milan-drawer-overlay{display:none!important} }
+@media (max-width:1000px){
+  .topbar{display:flex!important;align-items:center!important;flex-wrap:nowrap!important;gap:8px}
+  .topbar .brand{flex:0 1 auto;min-width:0}
+  .topbar .search{flex:1 1 auto;min-width:0}
+  .topbar #milanHamburger{order:99!important;margin-left:auto!important;margin-right:-6px!important;justify-content:flex-end!important;flex:0 0 44px}
+  #milan-burger,#milan-drawer,#milan-drawer-ov,#milan-burger-v81,#milan-drawer-v81{display:none!important}
+  html body header.topbar{padding-right:6px!important;padding-left:12px!important;justify-content:flex-start!important;align-items:center!important}
+  html body header.topbar{width:100%!important;max-width:none!important;margin:0!important;left:0!important;right:0!important;top:0!important;border-radius:0!important;box-sizing:border-box!important}
+  html body header.topbar #milanHamburger{position:static!important;inset:auto!important;transform:none!important;order:99!important;margin:0 6px 0 auto!important;width:44px!important;height:44px!important;flex:0 0 44px!important;display:flex!important;align-items:center!important;align-self:center!important;justify-content:center!important;line-height:1!important;padding:0!important}
+}
+
+/* center the 'Loading people...' / empty state */
+#peopleConnectList:not(:has(.person)),
+#peopleConnectList.empty,
+#peopleList:not(:has(.person)),
+#peopleList.empty{display:flex!important;align-items:center!important;justify-content:center!important;text-align:center!important}
+
+/* ---- from app.html <style id=milan-pwa-scroll-fix> ---- */
+html:root:root{height:auto!important;min-height:100%!important;overflow:visible!important;position:static!important;overscroll-behavior-y:auto!important}
+html:root:root body:not(.zz){height:auto!important;min-height:100vh!important;min-height:100dvh!important;overflow-x:hidden!important;overflow-y:auto!important;position:static!important;-webkit-overflow-scrolling:touch}
+html:root:root body:not(.zz) #appView,html:root:root body:not(.zz) .app{height:auto!important;min-height:100dvh!important;overflow:visible!important}
+html:root:root body:not(.zz).milan-drawer-open,html:root:root body:not(.zz).milan-mobile-menu-open{overflow:hidden!important}
+
+/* ---- from app.html <style id=milan-people-connect> ---- */
+#peopleConnectList.milan-people-list{
+  display:flex!important; flex-direction:column!important; gap:10px;
+  align-items:stretch!important; justify-content:flex-start!important;
+  text-align:left!important;
+}
+#peopleConnectList .milan-person{
+  display:flex; align-items:center; gap:9px; min-width:0;
+  padding:8px 0; border-bottom:1px solid rgba(148,163,184,.15);
+}
+#peopleConnectList .milan-person:last-child{border-bottom:0}
+#peopleConnectList .milan-person-avatar{
+  width:38px; height:38px; border-radius:50%; flex:0 0 38px;
+  overflow:hidden; display:grid; place-items:center;
+  background:linear-gradient(135deg,#7c3aed,#06b6d4); color:#fff;
+  font-size:13px; font-weight:800;
+}
+#peopleConnectList .milan-person-avatar img{
+  width:100%; height:100%; object-fit:cover; display:block;
+}
+#peopleConnectList .milan-person-info{min-width:0; flex:1}
+#peopleConnectList .milan-person-name{
+  display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-size:13px; font-weight:700;
+}
+#peopleConnectList .milan-person-did{
+  display:inline-flex; align-items:center; gap:4px; max-width:100%;
+  margin-top:3px; padding:2px 6px; border-radius:999px;
+  color:#a5b4fc; background:rgba(99,102,241,.14); font-size:10px;
+  overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+}
+#peopleConnectList .milan-follow-btn{
+  flex:0 0 auto; border:0; border-radius:8px; padding:6px 9px;
+  background:#6366f1; color:#fff; font-size:11px; font-weight:800; cursor:pointer;
+}
+#peopleConnectList .milan-follow-btn:hover:not(:disabled){background:#4f46e5}
+#peopleConnectList .milan-follow-btn:disabled{
+  cursor:default; opacity:.72; background:rgba(100,116,139,.55);
+}
+
+/* ---- from app.html <style id=milan-scroll-perf> ---- */
+@media (max-width:900px){
+html:root:root body:not(.zz) *:not(.topbar):not(.topbar *):not(#milan-drawer):not(#milan-drawer-ov):not(.milan-mobile-drawer):not(#milanControlOverlay){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html:root:root body:not(.zz){background-attachment:scroll!important}
+html:root:root body:not(.zz) :is(.milan-home-feed,#feed,.feed,#feedList,.feed-list,#postsList,.posts)>*{content-visibility:auto;contain-intrinsic-size:auto 480px}
+html:root:root body:not(.zz) #peopleConnectList>*{content-visibility:auto;contain-intrinsic-size:auto 76px}
+}
+
+/* ---- from app.html <style id=mcc-cards> ---- */
+html:root:root body #milanControlBody .mcc-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))!important;gap:14px!important;align-items:stretch!important}
+html:root:root body #milanControlBody .mcc-card{display:flex!important;flex-direction:column!important;height:100%!important;min-height:200px!important;margin:0!important;padding:20px 20px 18px!important;box-sizing:border-box!important;border-radius:22px!important;border:1px solid rgba(148,163,184,.15)!important;background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015))!important;box-shadow:none!important}
+html:root:root body #milanControlBody .mcc-card h3{margin:0 0 6px!important;font-size:18px!important;font-weight:800!important;letter-spacing:-.02em!important;color:#f7f9ff!important}
+html:root:root body #milanControlBody .mcc-muted{color:#aab5ce!important;font-size:14px!important;line-height:1.65!important}
+html:root:root body #milanControlBody .mcc-status{display:flex!important;align-items:center!important;gap:8px!important;margin:14px 0 0!important;color:#c3cde3!important;font-size:14px!important;font-weight:700!important}
+html:root:root body #milanControlBody .mcc-actions{margin-top:auto!important;padding-top:16px!important;display:flex!important;flex-wrap:wrap!important;gap:8px!important}
+html:root:root body #milanControlBody .mcc-actions button{min-height:42px!important;padding:0 16px!important;border-radius:12px!important;font:800 14px Inter,system-ui,sans-serif!important;cursor:pointer}
+html:root:root body #milanControlBody .mcc-actions button.primary{border:0!important;color:#071020!important;background:linear-gradient(135deg,#f59e0b,#fbbf24,#d946ef)!important}
+@media (max-width:620px){html:root:root body #milanControlBody .mcc-grid{grid-template-columns:1fr!important}html:root:root body #milanControlBody .mcc-card{min-height:0!important;padding:16px!important;border-radius:18px!important}}
+
+/* ---- from app.html <style id=fab-center> ---- */
+html:root:root body #milanControlFab{display:grid!important;place-items:center!important;width:48px!important;height:48px!important;min-width:48px!important;max-width:48px!important;aspect-ratio:1/1!important;padding:0!important;border-radius:50%!important;font-size:0!important;line-height:0!important;color:#fff!important;overflow:hidden!important;box-sizing:border-box!important}
+html:root:root body #milanControlFab::before,html:root:root body #milanControlFab::after{content:none!important;display:none!important}
+html:root:root body #milanControlFab>*:not(svg){display:none!important}
+html:root:root body #milanControlFab svg.fab-gear{display:block!important;width:22px!important;height:22px!important;margin:0!important;position:static!important;transform:none!important;pointer-events:none}
+
+/* ---- from app.html <style id=mcc-profile-css> ---- */
+#mpe-ov{position:fixed;inset:0;z-index:100000;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,18,.72)}
+#mpe-ov.open{display:flex}
+#mpe{width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:20px;border-radius:24px;border:1px solid rgba(148,163,184,.16);background:linear-gradient(180deg,#101a33,#0a1226);box-shadow:0 30px 90px rgba(0,0,0,.55);color:#f7f9ff;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-sizing:border-box;animation:mpeIn .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes mpeIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+#mpe .mpe-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px}
+#mpe h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.03em;background:linear-gradient(135deg,#fff 18%,#fbbf24 60%,#e879f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+#mpe .mpe-x{width:38px;height:38px;border:0;border-radius:12px;background:rgba(255,255,255,.06);color:#c3cbe0;font-size:22px;cursor:pointer}
+#mpe .mpe-id{display:flex;align-items:center;gap:12px;margin:0 0 6px;padding:14px;border-radius:18px;border:1px solid rgba(148,163,184,.15);background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015))}
+#mpe .mpe-av{flex:0 0 48px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:20px;color:#071020;background:linear-gradient(135deg,#f59e0b,#fbbf24,#d946ef)}
+#mpe .mpe-who{min-width:0;flex:1}
+#mpe .mpe-name{font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mpe .mpe-did{margin-top:2px;font:12px ui-monospace,Menlo,Consolas,monospace;color:#96a5c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mpe .mpe-copy{flex:0 0 auto;min-height:36px;padding:0 12px;border-radius:10px;border:1px solid rgba(148,163,184,.2);background:rgba(255,255,255,.05);color:#d8e0ef;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}
+#mpe label{display:block;margin:14px 0 0;font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#96a5c4}
+#mpe input,#mpe textarea{display:block;width:100%;margin-top:6px;min-height:46px;padding:11px 14px;border-radius:12px;border:1px solid rgba(148,163,184,.2);background:rgba(5,10,24,.6);color:#f7f9ff;font:500 16px Inter,system-ui,sans-serif;box-sizing:border-box;outline:none;text-transform:none;letter-spacing:0}
+#mpe textarea{min-height:92px;resize:vertical}
+#mpe input:focus,#mpe textarea:focus{border-color:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.15)}
+#mpe .mpe-count{display:block;margin-top:4px;text-align:right;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:#6f80a6}
+#mpe .mpe-msg{min-height:20px;margin:12px 0 0;font-size:14px;font-weight:700}
+#mpe .mpe-msg.ok{color:#62e6a3}#mpe .mpe-msg.bad{color:#ff8b8b}#mpe .mpe-msg.info{color:#96a5c4}
+#mpe .mpe-actions{display:flex;gap:10px;margin-top:14px}
+#mpe .mpe-actions button{flex:1;min-height:48px;border-radius:13px;font:800 15px Inter,system-ui,sans-serif;cursor:pointer}
+#mpe .mpe-cancel{border:1px solid rgba(148,163,184,.2);background:rgba(255,255,255,.05);color:#d8e0ef}
+#mpe .mpe-save{border:0;color:#071020;background:linear-gradient(135deg,#f59e0b,#fbbf24,#d946ef)}
+#mpe .mpe-save:disabled{opacity:.6}
+#mpe .mpe-more{display:block;margin-top:14px;text-align:center;color:#8fb0ff;font-size:14px;font-weight:700;text-decoration:none}
+#mpe-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100001;padding:11px 16px;border-radius:999px;background:#0b1430;border:1px solid rgba(251,191,36,.35);color:#fbbf24;font:800 14px Inter,system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+html.mpe-lock,html.mpe-lock body{overflow:hidden!important}
+#mpe .mpe-av{position:relative;overflow:hidden}
+#mpe .mpe-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+#mpe .mpe-photo{margin-top:6px;padding:0;border:0;background:none;color:#fbbf24;font:800 13px Inter,system-ui,sans-serif;cursor:pointer}
+
+@media (max-width:620px){#mpe-ov{align-items:flex-end;padding:0}#mpe{width:100%;max-height:92dvh;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}}
+
+/* compact icon buttons */
+#mpe .mpe-avw{position:relative;flex:0 0 56px;width:56px;height:56px}
+#mpe .mpe-avw .mpe-av{width:56px!important;height:56px!important;flex:none!important}
+#mpe .mpe-photo{position:absolute!important;right:-3px;bottom:-3px;width:26px!important;height:26px!important;min-height:0!important;margin:0!important;padding:0!important;display:grid!important;place-items:center!important;border-radius:8px!important;border:2px solid #0a1226!important;background:linear-gradient(135deg,#f59e0b,#fbbf24)!important;color:#071020!important;cursor:pointer}
+#mpe .mpe-didrow{display:flex;align-items:center;gap:6px;margin-top:4px;min-width:0}
+#mpe .mpe-didrow .mpe-did{margin:0!important;flex:1 1 auto;min-width:0}
+#mpe .mpe-copy{flex:0 0 28px!important;width:28px!important;height:28px!important;min-height:0!important;padding:0!important;display:grid!important;place-items:center!important;border-radius:8px!important;border:1px solid rgba(148,163,184,.25)!important;background:rgba(255,255,255,.06)!important;color:#d8e0ef!important;cursor:pointer}
+#mpe .mpe-copy:active,#mpe .mpe-photo:active{transform:scale(.92)}
+
+/* ---- from app.html <style id=drawer-icons> ---- */
+html body #milanMobileDrawer .mdp-cam{width:30px!important;height:30px!important;padding:0!important;border-radius:50%!important;font-size:0!important;line-height:0!important;color:transparent!important;background:url(/"data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23071020' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z'/%3E%3Ccircle cx='12' cy='13' r='4'/%3E%3C/svg%3E") center/15px 15px no-repeat,linear-gradient(135deg,#f59e0b,#fbbf24 55%,#f472b6)!important;border:2px solid #0b1224!important;box-shadow:0 6px 18px rgba(245,158,11,.45),0 0 0 1px rgba(251,191,36,.35)!important;cursor:pointer;overflow:hidden!important;transition:transform .15s ease}
+html body #milanMobileDrawer .mdp-cam>*,html body #milanMobileDrawer .mdp-cam::before,html body #milanMobileDrawer .mdp-cam::after{display:none!important;content:none!important}
+html body #milanMobileDrawer .mdp-cam:active{transform:scale(.92)}
+html body :is(#milanMobileDrawer,.milan-avatar-upload) :is(button,a,span,div):is([aria-label*="emove" i],[title*="emove" i],[class*="remove"],[class*="Remove"],[class*="delete"]):not(.mdp-cam){width:26px!important;height:26px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;font-size:0!important;line-height:0!important;color:transparent!important;background:url(/"data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff8b8b' stroke-width='2.8' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center/12px 12px no-repeat,rgba(11,18,36,.92)!important;border:1px solid rgba(248,113,113,.6)!important;box-shadow:0 6px 16px rgba(0,0,0,.4)!important;cursor:pointer;overflow:hidden!important;transition:transform .15s ease}
+html body :is(#milanMobileDrawer,.milan-avatar-upload) :is(button,a,span,div):is([aria-label*="emove" i],[title*="emove" i],[class*="remove"],[class*="Remove"],[class*="delete"]):not(.mdp-cam)>*,html body :is(#milanMobileDrawer,.milan-avatar-upload) :is(button,a,span,div):is([aria-label*="emove" i],[title*="emove" i],[class*="remove"],[class*="Remove"],[class*="delete"]):not(.mdp-cam)::before,html body :is(#milanMobileDrawer,.milan-avatar-upload) :is(button,a,span,div):is([aria-label*="emove" i],[title*="emove" i],[class*="remove"],[class*="Remove"],[class*="delete"]):not(.mdp-cam)::after{display:none!important;content:none!important}
+html body :is(#milanMobileDrawer,.milan-avatar-upload) :is(button,a,span,div):is([aria-label*="emove" i],[title*="emove" i],[class*="remove"],[class*="Remove"],[class*="delete"]):not(.mdp-cam):active{transform:scale(.92)}
+
+/* ---- from app.html <style id=mpe-cam-size> ---- */
+html body #mpe .mpe-photo{width:20px!important;height:20px!important;right:-4px!important;bottom:-6px!important;border-width:2px!important;border-radius:7px!important}
+html body #mpe .mpe-photo svg{width:11px!important;height:11px!important}
+html body #mpe .mpe-copy{flex:0 0 22px!important;width:22px!important;height:22px!important;border-radius:7px!important}
+html body #mpe .mpe-copy svg{width:11px!important;height:11px!important}
+
+/* ---- from app.html <style id=app-speed> ---- */
+@media (max-width:900px){
+html:root:root body #map-bg .map-blob,html:root:root body #map-bg .map-grid{animation:none!important;will-change:auto!important}
+html:root:root body .brand-text-inner strong,html:root:root body .milan-avatar-upload::before,html:root:root body .milan-avatar-upload-icon,html:root:root body .nav button.accent,html:root:root body #milanHomeIntro .heroIntro::after,html:root:root body #milanHomeIntro .heroIntro h1,html:root:root body .right-card .empty::after,html:root:root body::before,html:root:root body .milan-container::before{animation:none!important}
+html:root:root body #milanHomeFeed>*{content-visibility:auto;contain-intrinsic-size:auto 520px}
+html:root:root body #peopleConnectList>*{content-visibility:auto;contain-intrinsic-size:auto 76px}
+html:root:root body #milanHomeFeed img{content-visibility:auto}
+}
+
+/* ---- from app.html <style id=composer-spacing> ---- */
+html:root:root body .composer .composer-bottom{margin-top:14px!important}
+html:root:root body .composer :is([class*="mc-mode"],[class*="mc-aud"],[class*="mc-vis"],[class*="mc-scope"],[class*="mc-privacy"]){margin-top:14px!important}
+html:root:root body #mcFeed,html:root:root body #milanHomeFeed{margin-top:18px!important}
+html:root:root body .mc-tabs{margin:0 0 12px!important}
+
+/* ---- from app.html <style id=composer-aud-css> ---- */
+html:root:root body .composer .mc-aud-fix{display:inline-flex!important;align-items:center!important;width:auto!important;min-width:0!important;max-width:170px!important;height:42px!important;min-height:42px!important;margin:20px 0 4px!important;padding:0 34px 0 14px!important;border-radius:12px!important;font-size:15px!important;line-height:1!important;box-sizing:border-box!important;flex:0 0 auto!important;align-self:flex-start!important}
+html:root:root body .composer select.mc-aud-fix{background-position:right 12px center!important}
+html:root:root body .composer .mc-aud-wrap{width:auto!important;max-width:170px!important;flex:0 0 auto!important;align-self:flex-start!important}
+
+/* ---- from app.html <style id=app-desk-menu> ---- */
+@media (min-width:1001px){
+html body.map aside.leftRail #milanMobileDrawer#milanMobileDrawer nav.milan-drawer-nav{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;justify-content:flex-start!important;grid-template-columns:none!important;column-count:auto!important;gap:4px!important;width:100%!important;margin:0!important;padding:0!important}
+html body.map aside.leftRail #milanMobileDrawer#milanMobileDrawer nav.milan-drawer-nav>*{display:flex!important;align-items:center!important;gap:10px!important;width:100%!important;max-width:none!important;flex:0 0 auto!important;float:none!important;position:relative!important;min-height:42px!important;margin:0!important;padding:10px 14px!important;border:1px solid transparent!important;border-radius:12px!important;background:transparent!important;background-image:none!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;color:#d3dcf0!important;-webkit-text-fill-color:#d3dcf0!important;font:600 14.5px/1.2 Inter,system-ui,-apple-system,"Segoe UI",sans-serif!important;text-align:left!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;box-sizing:border-box!important;cursor:pointer!important;transition:background .18s ease,color .18s ease,border-color .18s ease!important}
+html body.map aside.leftRail #milanMobileDrawer#milanMobileDrawer nav.milan-drawer-nav>*:hover{background:rgba(255,255,255,.06)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html body.map aside.leftRail #milanMobileDrawer#milanMobileDrawer nav.milan-drawer-nav>*:is(.active,[aria-current]){background:linear-gradient(100deg,rgba(245,158,11,.22),rgba(217,70,239,.14))!important;border-color:rgba(245,158,11,.35)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html body.map aside.leftRail #milanMobileDrawer#milanMobileDrawer nav.milan-drawer-nav>*:is(.active,[aria-current])::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:3px;border-radius:99px;background:linear-gradient(180deg,#f59e0b,#d946ef)}
+}
+
+/* ---- from app.html <style id=app-topbar-fixed> ---- */
+@media (min-width:1001px){
+html body.map.mtb-on{padding-top:var(--mtb-h,76px)!important}
+html body.map.mtb-on .topbar.topbar.topbar{position:fixed!important;top:0!important;left:0!important;right:0!important;width:auto!important;max-width:none!important;margin:0!important;border-radius:0!important;border:0!important;border-bottom:1px solid rgba(148,163,184,.12)!important;padding:10px 28px!important;z-index:900!important;background:rgba(6,11,26,.88)!important;-webkit-backdrop-filter:blur(14px) saturate(140%)!important;backdrop-filter:blur(14px) saturate(140%)!important;box-shadow:0 10px 30px -18px rgba(0,0,0,.9)!important;box-sizing:border-box!important;transform:none!important}
+html body.map.mtb-on aside.leftRail.leftRail,html body.map.mtb-on aside.rightRail.rightRail{top:calc(var(--mtb-h,76px) + 12px)!important}
+html body.map.mtb-on aside.leftRail.leftRail{max-height:calc(100dvh - var(--mtb-h,76px) - 24px)!important}
+}
+
+/* ---- from app.html <style id=app-left-attach> ---- */
+@media (min-width:1001px){
+html body.map.mtb-on aside.leftRail.leftRail.leftRail{position:fixed!important;top:var(--mtb-h,64px)!important;left:0!important;bottom:0!important;width:280px!important;height:auto!important;max-height:none!important;margin:0!important;padding:28px 14px 24px!important;border:0!important;border-right:1px solid rgba(148,163,184,.12)!important;border-radius:0!important;background:rgba(6,11,26,.9)!important;box-shadow:none!important;transform:none!important;will-change:auto!important;z-index:800!important;overflow-y:auto!important;overflow-x:hidden!important;box-sizing:border-box!important;scrollbar-width:thin!important;scrollbar-color:transparent transparent!important}
+html body.map.mtb-on aside.leftRail.leftRail.leftRail:hover{scrollbar-color:rgba(245,158,11,.35) transparent!important}
+html body.map.mtb-on aside.leftRail.leftRail.leftRail::-webkit-scrollbar{width:6px!important}
+html body.map.mtb-on aside.leftRail.leftRail.leftRail::-webkit-scrollbar-thumb{background:transparent!important}
+html body.map.mtb-on aside.leftRail.leftRail.leftRail:hover::-webkit-scrollbar-thumb{background:rgba(245,158,11,.35)!important}
+html body.map.mtb-on main.layout.layout{grid-template-columns:minmax(0,1fr) 320px!important;width:auto!important;max-width:none!important;margin:14px 24px 28px 304px!important;padding:0!important}
+}
+
+/* ---- from app.html <style id=app-left-flow> ---- */
+@media (min-width:1001px){
+html body.map.mtb-on aside.leftRail.leftRail.leftRail{display:block!important;overflow-anchor:none!important}
+html body.map.mtb-on aside.leftRail.leftRail.leftRail #milanMobileDrawer{display:flex!important;flex-direction:column!important;justify-content:flex-start!important;align-items:stretch!important;margin:0!important;height:auto!important;min-height:0!important;max-height:none!important;transform:none!important;translate:none!important;top:auto!important}
+html body.map.mtb-on aside.leftRail.leftRail.leftRail #milanMobileDrawer .mdp{margin:0!important;transform:none!important;translate:none!important;padding-top:4px!important}
+html body.map.mtb-on aside.leftRail.leftRail.leftRail #milanMobileDrawer .mdp-av{margin:0 auto!important;transform:none!important}
+}
+
+/* ---- from app.html <style id=app-left-own-scroll> ---- */
+@media (min-width:1001px){html body.map.mtb-on aside.leftRail.leftRail.leftRail{overflow-y:auto!important;overscroll-behavior:contain!important;overscroll-behavior-y:contain!important;-webkit-overflow-scrolling:touch}}
+
+/* ---- from app.html <style id=app-shell> ---- */
+@media (min-width:1001px){
+body.app-shell .centerRail>*{flex-shrink:0!important}
+body.app-shell .centerRail,body.app-shell aside.rightRail{scrollbar-width:thin;scrollbar-color:transparent transparent}
+body.app-shell .centerRail:hover,body.app-shell aside.rightRail:hover{scrollbar-color:rgba(245,158,11,.35) transparent}
+body.app-shell .centerRail::-webkit-scrollbar,body.app-shell aside.rightRail::-webkit-scrollbar{width:6px}
+body.app-shell .centerRail::-webkit-scrollbar-thumb,body.app-shell aside.rightRail::-webkit-scrollbar-thumb{background:transparent;border-radius:99px}
+body.app-shell .centerRail:hover::-webkit-scrollbar-thumb,body.app-shell aside.rightRail:hover::-webkit-scrollbar-thumb{background:rgba(245,158,11,.35)}
+}
+
+/* ---- from app.html <style id=app-search-right> ---- */
+@media (min-width:1001px){html body.map.mtb-on .topbar.topbar .search.search{flex:0 1 460px!important;width:460px!important;max-width:46vw!important;margin-left:auto!important;margin-right:0!important}html body.map.mtb-on .topbar.topbar .search.search input{width:100%!important;max-width:none!important}}
+
+/* ---- from app.html <style id=app-desktop-perf> ---- */
+@media (min-width:1001px){
+html body.map #map-bg .map-blob{animation:none!important;will-change:auto!important}
+html body.map :is(.milan-avatar-upload-icon,.nav button.accent){animation:none!important}
+html body.map :is(.right-card .empty,.heroIntro)::after{animation:none!important}
+html body.map :is(.centerRail .card,.centerRail .composer,.milan-home-feed,.post,.milan-feed-card,.heroIntro,aside.rightRail .right-card,aside.leftRail,aside.leftRail *){-webkit-backdrop-filter:none!important;backdrop-filter:none!important;will-change:auto!important}
+html body.map :is(.composer,.milan-home-feed,.heroIntro,.right-card,aside.leftRail,.sidebar):hover{transform:none!important}
+html body.map #milanFeedList>*{content-visibility:auto;contain-intrinsic-size:auto 360px}
+}
+
+/* ---- from app.html <style> ---- */
+/* MOBILE PEOPLE / CONNECTION REQUESTS */
+@media (max-width:760px){
+  .layout .rightRail{
+    display:block !important;
+    width:100% !important;
+    min-width:0 !important;
+  }
+  .layout .rightbar{
+    display:flex !important;
+    width:100% !important;
+  }
+  #peopleConnectCard{
+    width:100% !important;
+  }
+}
