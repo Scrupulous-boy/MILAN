@@ -42,6 +42,9 @@ window.milanOpenApp = function () {
   save();
 })();
 
+/* run a legacy UI step; if its old element is gone, skip it instead of stopping the app */
+function milanSafe(f) { try { return f(); } catch (e) { return undefined; } }
+
 /* ============================================================
    MILAN-ONE — runs FIRST: later legacy modules in this file can
    throw on load, so new features must sit above them.
@@ -1665,8 +1668,8 @@ async function boot() {
             } catch (t) {
               console.warn("Profile restore failed:", t.message);
             }
-            (showAppShellSafe("Loading your MILAN space..."),
-              renderMe(),
+            (milanSafe(() => showAppShellSafe("Loading your MILAN space...")),
+              milanSafe(renderMe),
               e && (window.__milanFeedLimit = 5),
               await loadFeed(),
               (function () { try { renderSaved(); } catch (x) {} })(),
@@ -1677,9 +1680,9 @@ async function boot() {
               ),
               (window.__milanAppReady = !0),
               window.dispatchEvent(new CustomEvent("milan:app-ready")),
-              setBootStatus(""),
-              saveBootCache(),
-              startBackgroundUpdates(),
+              milanSafe(() => setBootStatus("")),
+              milanSafe(saveBootCache),
+              milanSafe(startBackgroundUpdates),
               Promise.allSettled([
                 loadSummary(),
                 loadPeople(),
