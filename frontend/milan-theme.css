@@ -54,3 +54,43 @@ html:root:root body:not(.zz){overflow-x:clip}
 html:root:root body img,html:root:root body video{max-width:100%;height:auto}
 html:root:root body nav.nav .brand img,html:root:root body .dwn-brand img,html:root:root body .brand>img{width:30px!important;height:30px!important;max-width:30px!important;border-radius:50%;object-fit:cover;flex:0 0 30px}
 @media (max-width:900px){html:root:root body>nav.nav,html:root:root body .dwn-bar,html:root:root body .private-topbar,html:root:root body .privacy-topbar,html:root:root body .web5-topbar{display:none!important}}
+
+/* MILAN-ONE desktop top bar + full-width content (same as the music page) */
+@media (min-width: 901px) {
+  html:root:root body #mp-bar {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    position: fixed !important;
+    top: 0 !important; left: 0 !important; right: 0 !important; bottom: auto !important;
+    width: 100% !important;
+    height: 60px !important;
+    box-sizing: border-box !important;
+    padding: 0 max(24px, calc((100vw - 1180px) / 2)) !important;
+    z-index: 99990 !important;
+    background: rgba(5, 10, 24, 0.88) !important;
+    border-bottom: 1px solid rgba(155, 177, 255, 0.14) !important;
+  }
+  html:root:root body #mp-bar .mp-brand {
+    display: flex !important; align-items: center !important; gap: 10px !important;
+    color: #fff !important; font: 900 17px Inter, system-ui, sans-serif !important;
+    letter-spacing: 0.18em !important; text-decoration: none !important;
+  }
+  html:root:root body #mp-bar .mp-brand img { width: 34px !important; height: 34px !important; border-radius: 50% !important; }
+  html:root:root body.mp-has-bar { padding-top: 60px !important; }
+  html:root:root body.mp-has-bar .mp-hide-m,
+  html:root:root body.mp-has-bar > nav.nav,
+  html:root:root body.mp-has-bar .dwn-bar,
+  html:root:root body.mp-has-bar .private-topbar,
+  html:root:root body.mp-has-bar .privacy-topbar,
+  html:root:root body.mp-has-bar .web5-topbar { display: none !important; }
+  html:root:root body.mp-has-bar main.wrap,
+  html:root:root body.mp-has-bar > .wrap {
+    max-width: min(1300px, calc(100vw - 56px)) !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    padding: 48px 28px 80px !important;
+    box-sizing: border-box !important;
+  }
+}
