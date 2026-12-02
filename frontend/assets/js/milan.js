@@ -1,3 +1,20 @@
+/* Login -> app: prerender app.html in the background with the new session, then switch to it. */
+window.milanOpenApp = function () {
+  var url = "/app.html?from=login";
+  var go = function () { location.replace(url); };
+  try {
+    if (window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports("speculationrules")) {
+      var sr = document.createElement("script");
+      sr.type = "speculationrules";
+      sr.textContent = JSON.stringify({ prerender: [{ source: "list", urls: [url], eagerness: "immediate" }] });
+      document.head.appendChild(sr);
+      setTimeout(go, 1300);
+      return;
+    }
+  } catch (e) {}
+  go();
+};
+
 /* ============================================================
    MILAN-ONE — runs FIRST: later legacy modules in this file can
    throw on load, so new features must sit above them.
@@ -39,9 +56,14 @@
   } catch (e) { snap = null; }
   function dropSnap() {
     if (!snap) return;
-    try { var rc = document.querySelector("main.layout .centerRail"); if (rc && snapData && snapData.cs) rc.scrollTop = snapData.cs; } catch (e) {}
-    var s = snap; snap = null;
-    requestAnimationFrame(function () { if (s.parentNode) s.parentNode.removeChild(s); document.body.classList.remove("milan-has-snap"); });
+    var s = snap, t0 = Date.now(); snap = null;
+    (function swap() {
+      var rc = document.querySelector("main.layout .centerRail"), want = (snapData && snapData.cs) || 0;
+      /* keep the picture until the real feed is tall enough to sit at the same scroll position */
+      if (rc && want && rc.scrollHeight - rc.clientHeight < want - 4 && Date.now() - t0 < 3500) { setTimeout(swap, 60); return; }
+      try { if (rc && want) rc.scrollTop = want; } catch (e) {}
+      requestAnimationFrame(function () { if (s.parentNode) s.parentNode.removeChild(s); document.body.classList.remove("milan-has-snap"); });
+    })();
   }
   addEventListener("pagehide", function () {
     try {
@@ -62,10 +84,14 @@
     var e = document.getElementById("myEmail");
     return !!(e && /@/.test(e.textContent || ""));
   }
+  function reveal() {
+    document.body.classList.add("milan-shell-in");
+    dropSnap();
+    setTimeout(function () { if (mark.parentNode) mark.parentNode.removeChild(mark); }, 500);
+  }
   function show() {
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () { document.body.classList.add("milan-shell-in"); dropSnap(); setTimeout(function () { if (mark.parentNode) mark.parentNode.removeChild(mark); }, 500); });
-    });
+    if (document.prerendering) { reveal(); return; } /* built in the background: ready at activation, no fade */
+    requestAnimationFrame(function () { requestAnimationFrame(reveal); });
   }
   /* wait until the profile is painted AND nothing new has been added for a moment,
      so the app appears once, already complete (no widgets popping in after) */

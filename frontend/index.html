@@ -506,7 +506,7 @@ addEventListener("load",function(){(window.requestIdleCallback||function(f){setT
         <label class="checkbox"><input type="checkbox" checked id="rememberMeCheckbox"> Remember me</label>
         <a href="/reset-password" class="forgot-link" id="forgotPasswordLink">Forgot password?</a>
       </div>
-      <button class="login-button" id="loginBtn" onclick="(async()=>{var e=document.getElementById('loginEmail').value.trim().toLowerCase();var pw=document.getElementById('loginPass').value;if(!e||!pw){(window.milanLoginEmpty?window.milanLoginEmpty(e,pw):alert('Please enter email and password.'));return;}var b=document.getElementById('loginBtn');b.textContent='Logging in...';b.disabled=true;try{var r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e,password:pw})});var d=await r.json();if(!r.ok) throw new Error(d.error||'Login failed');localStorage.setItem('milan_token',d.token);localStorage.setItem('milan_did',d.did);localStorage.setItem('milan_space_id',d.space_id);b.textContent='Opening MILAN…';location.replace('/app.html');}catch(err){(window.milanLoginError?window.milanLoginError(err.message):alert(err.message));b.textContent='Login ';b.disabled=false;}})()">Login →</button>
+      <button class="login-button" id="loginBtn" onclick="(async()=>{var e=document.getElementById('loginEmail').value.trim().toLowerCase();var pw=document.getElementById('loginPass').value;if(!e||!pw){(window.milanLoginEmpty?window.milanLoginEmpty(e,pw):alert('Please enter email and password.'));return;}var b=document.getElementById('loginBtn');b.textContent='Logging in...';b.disabled=true;try{var r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e,password:pw})});var d=await r.json();if(!r.ok) throw new Error(d.error||'Login failed');localStorage.setItem('milan_token',d.token);localStorage.setItem('milan_did',d.did);localStorage.setItem('milan_space_id',d.space_id);b.textContent='Opening MILAN…';(window.milanOpenApp?window.milanOpenApp():location.replace('/app.html'));}catch(err){(window.milanLoginError?window.milanLoginError(err.message):alert(err.message));b.textContent='Login ';b.disabled=false;}})()">Login →</button>
     </div>
 
     <!-- REGISTER FORM -->
@@ -566,7 +566,7 @@ window.addEventListener("DOMContentLoaded", function () {
      Not ?v=-versioned — see the note on the stylesheet link above. -->
 
 
-<script src="/assets/js/milan.js?v=one6" defer></script><script id="milan-did-device">
+<script src="/assets/js/milan.js?v=one7" defer></script><script id="milan-did-device">
 (function(){
 "use strict";
 var DBN="milan_did_device",ST="keys",ID_KEY="milan_device_key_id",of=window.fetch.bind(window);
