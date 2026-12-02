@@ -129,11 +129,18 @@ module.exports = function (app, dwn) {
       var trail = prev && prev.trail ? prev.trail.slice() : [];
       var travelledM = prev ? Number(prev.travelledM || 0) : 0;
       var step = null;
-      if (!last || moved >= Math.max(MIN_MOVE_M, Math.min(acc || 0, 100))) {
+      if (!last || moved >= Math.max(MIN_MOVE_M, Math.min(acc || 0, 40))) {
         if (last) travelledM += moved;
         step = { lat: lat, lng: lng, ms: now, place: place ? (place.locality === place.city ? place.city : place.locality + ", " + place.city) : null };
         trail.push(step);
         if (trail.length > TRAIL_MAX) trail = trail.slice(-TRAIL_MAX);
+      }
+      /* the phone counts distance from every GPS reading; accept it if it is physically plausible */
+      var clientM = num(b.travelledM, 0, 1e8);
+      if (clientM !== null) {
+        var base = prev ? Number(prev.travelledM || 0) : 0;
+        var secs = prev && prev.updatedMs ? Math.max(1, (now - prev.updatedMs) / 1000) : 60;
+        if (clientM >= base && clientM - base <= 70 * secs + 50) travelledM = Math.max(travelledM, clientM);
       }
       var cur = { lat: lat, lng: lng, accuracy: acc, updatedMs: now, place: place,
         startedMs: prev && prev.startedMs ? prev.startedMs : now, travelledM: travelledM, trail: trail };

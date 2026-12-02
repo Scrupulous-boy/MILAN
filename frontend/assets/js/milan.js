@@ -28,9 +28,9 @@
   if (window.__milanTravelLocation) return;
   window.__milanTravelLocation = true;
   var API = "/api/travel/location";
-  var SEND_MIN_MS = 5000, SEND_IDLE_MS = 60000, SEND_MOVE_M = 20, MAX_ACCURACY_M = 250;
+  var SEND_MIN_MS = 5000, SEND_IDLE_MS = 30000, SEND_MOVE_M = 10, MAX_ACCURACY_M = 1000;
   var panel = null, watchId = null, wakeLock = null, newTrip = false;
-  var lastSent = null, lastSentMs = 0, inFlight = false, queued = null, forgetArmed = 0;
+  var lastSent = null, lastSentMs = 0, inFlight = false, queued = null, forgetArmed = 0, anchor = null, totalM = 0;
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -83,7 +83,7 @@
     var here = placeText(cur.place);
     $("mtravelPlace").textContent = here ? "You are near " + here : "You are here";
     $("mtravelMeta").textContent = cur.lat.toFixed(5) + ", " + cur.lng.toFixed(5) + (cur.place && cur.place.country ? " \u00b7 " + cur.place.country : "");
-    $("mtravelDistance").textContent = dist(cur.travelledM || 0);
+    $("mtravelDistance").textContent = dist(Math.max(cur.travelledM || 0, watchId !== null ? totalM : 0));
     $("mtravelAccuracy").textContent = cur.accuracy ? "\u00b1" + dist(cur.accuracy) : "\u2014";
     $("mtravelUpdated").textContent = clock(cur.updatedMs);
     var all = cur.trail || [], steps = all.slice(-10).reverse();
@@ -97,10 +97,11 @@
   function send(fix) {
     if (inFlight) { queued = fix; return; }
     inFlight = true;
-    var body = { lat: fix.lat, lng: fix.lng, accuracy: Math.round(fix.accuracy) };
+    var body = { lat: fix.lat, lng: fix.lng, accuracy: Math.round(fix.accuracy), travelledM: Math.round(totalM) };
     if (newTrip) body.newTrip = true;
     api("POST", body).then(function (j) {
       newTrip = false; lastSent = fix; lastSentMs = Date.now();
+      if (j.current && j.current.travelledM > totalM) totalM = j.current.travelledM;
       render(j.current);
       setState("LIVE");
       if (j.step) say(j.step.place ? "You're now near " + j.step.place + ". Saved to your DWN." : "New position saved to your DWN.");
@@ -121,7 +122,20 @@
     if (!lastSent || metres(lastSent, fix) >= SEND_MOVE_M || now - lastSentMs >= SEND_IDLE_MS) send(fix);
   }
   function onFix(pos) {
-    consider({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy || 0 });
+    var fix = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy || 0 };
+    /* live distance on the phone: count a move once it is bigger than the GPS error */
+    if (fix.accuracy <= 100) {
+      if (!anchor) anchor = fix;
+      else {
+        var d = metres(anchor, fix);
+        if (d >= Math.min(40, Math.max(8, fix.accuracy * 0.6))) { totalM += d; anchor = fix; }
+      }
+    } else {
+      say("GPS signal is weak (\u00b1" + dist(fix.accuracy) + "). Distance will count when it improves \u2014 try an open area.");
+    }
+    var a = $("mtravelAccuracy"); if (a) a.textContent = "\u00b1" + dist(fix.accuracy);
+    var t = $("mtravelDistance"); if (t) t.textContent = dist(totalM);
+    consider(fix);
   }
   function onError(err) {
     if (err && err.code === 1) {
@@ -140,7 +154,7 @@
     if (!navigator.geolocation) { say("This device or browser does not provide GPS location."); return; }
     if (!token()) { say("Please log in to use Travel Agent."); return; }
     if (watchId !== null) return;
-    newTrip = true; lastSent = null; lastSentMs = 0;
+    newTrip = true; lastSent = null; lastSentMs = 0; anchor = null; totalM = 0;
     setState("CONNECTING");
     say("Connecting to your phone's GPS\u2026");
     watchId = navigator.geolocation.watchPosition(onFix, onError, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
