@@ -15,6 +15,33 @@ window.milanOpenApp = function () {
   go();
 };
 
+/* Open diagnostics: what moves while app.html loads. Read in console: copy(sessionStorage.milan_open_log) */
+(function () {
+  if (!document.body || !document.body.classList.contains("map")) return;
+  var log = { at: new Date().toISOString(), vw: innerWidth, vh: innerHeight, nav: "", snapSaved: false, ev: [], shifts: [] };
+  try { log.snapSaved = !!sessionStorage.getItem("milan_app_snapshot_v1"); var n = performance.getEntriesByType("navigation")[0]; log.nav = n ? n.type : ""; } catch (e) {}
+  function name(n) {
+    if (!n || !n.tagName) return "?";
+    var c = typeof n.className === "string" ? n.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+    return n.tagName.toLowerCase() + (n.id ? "#" + n.id : "") + (c ? "." + c : "");
+  }
+  function save() { try { sessionStorage.setItem("milan_open_log", JSON.stringify(log)); } catch (e) {} }
+  window.milanOpenLog = function (e) { log.ev.push([Math.round(performance.now()), e]); save(); };
+  try {
+    new PerformanceObserver(function (l) {
+      l.getEntries().forEach(function (en) {
+        if (en.startTime > 8000) return;
+        log.shifts.push([Math.round(en.startTime), Math.round(en.value * 1000) / 1000,
+          (en.sources || []).slice(0, 3).map(function (x) { return name(x.node); }).join(" | ")]);
+      });
+      save();
+    }).observe({ type: "layout-shift", buffered: true });
+    new PerformanceObserver(function (l) { l.getEntries().forEach(function (en) { log.ev.push([Math.round(en.startTime), en.name]); }); save(); })
+      .observe({ type: "paint", buffered: true });
+  } catch (e) {}
+  save();
+})();
+
 /* ============================================================
    MILAN-ONE — runs FIRST: later legacy modules in this file can
    throw on load, so new features must sit above them.
@@ -49,7 +76,7 @@ window.milanOpenApp = function () {
           });
           document.body.appendChild(snap);
           var sc = snap.querySelector(".centerRail"); if (sc) sc.scrollTop = snapData.cs || 0;
-          document.body.classList.add("milan-has-snap");
+          document.body.classList.add("milan-has-snap"); if (window.milanOpenLog) milanOpenLog("snap-shown");
         } else snap = null;
       }
     }
@@ -62,7 +89,7 @@ window.milanOpenApp = function () {
       /* keep the picture until the real feed is tall enough to sit at the same scroll position */
       if (rc && want && rc.scrollHeight - rc.clientHeight < want - 4 && Date.now() - t0 < 3500) { setTimeout(swap, 60); return; }
       try { if (rc && want) rc.scrollTop = want; } catch (e) {}
-      requestAnimationFrame(function () { if (s.parentNode) s.parentNode.removeChild(s); document.body.classList.remove("milan-has-snap"); });
+      if (window.milanOpenLog) milanOpenLog("snap-removed"); requestAnimationFrame(function () { if (s.parentNode) s.parentNode.removeChild(s); document.body.classList.remove("milan-has-snap"); });
     })();
   }
   addEventListener("pagehide", function () {
@@ -86,6 +113,7 @@ window.milanOpenApp = function () {
   }
   function reveal() {
     document.body.classList.add("milan-shell-in");
+    if (window.milanOpenLog) milanOpenLog("app-revealed");
     dropSnap();
     setTimeout(function () { if (mark.parentNode) mark.parentNode.removeChild(mark); }, 500);
   }
