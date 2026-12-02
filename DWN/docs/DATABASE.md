@@ -1,7 +1,7 @@
 # DWN storage
 
 Each MILAN user gets their own DWN engine instance, and each engine keeps its data in
-**LevelDB only** (no PostgreSQL). The path is set with `DWN_LEVELDB_PATH`.
+**LevelDB only**. The path is set with `DWN_LEVELDB_PATH`.
 
 ## Key layout
 
