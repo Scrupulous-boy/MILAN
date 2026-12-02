@@ -113,11 +113,13 @@ app.post(["/connections", "/api/connections"], async function (req, res) {
       if (ex.fromDid === to) {
         ex.status = "accepted"; ex.updatedMs = now;
         if (!(await cnPut(ex))) return res.status(503).json({ error: "DWN not available." });
+        pushNotify(to, "follow_accepted", me.did, "/app.html#people");
         return res.json({ status: "accepted", id: id });
       }
       return res.json({ status: "pending", id: id });
     }
     if (!(await cnPut({ id: id, fromDid: me.did, toDid: to, status: "pending", createdMs: now, updatedMs: now }))) return res.status(503).json({ error: "DWN not available." });
+    pushNotify(to, "follow_request", me.did, "/app.html#people");
     res.status(201).json({ status: "pending", id: id });
   } catch (e) { console.error(e); res.status(500).json({ error: "Could not send request." }); }
 });
@@ -130,6 +132,7 @@ app.post(["/connections/:id/approve", "/api/connections/:id/approve"], async fun
     if (!c || c.toDid !== me.did || c.status !== "pending") return res.status(404).json({ error: "Request not found" });
     c.status = "accepted"; c.updatedMs = Date.now();
     if (!(await cnPut(c))) return res.status(503).json({ error: "DWN not available." });
+    pushNotify(c.fromDid, "follow_accepted", me.did, "/app.html#people");
     res.json({ ok: true, status: "accepted" });
   } catch (e) { console.error(e); res.status(500).json({ error: "Could not accept." }); }
 });
@@ -355,6 +358,7 @@ app.post(["/chat/with/:did/messages", "/api/chat/with/:did/messages"], async fun
     var msg = chFromEng(r.body.message);
     var ev = { type: "notify", notifType: "chat_message", message: msg };
     chPush(to, ev); chPush(me.did, ev);
+    pushNotify(to, "chat_message", me.did, "/chat/");
     res.status(201).json({ message: msg });
   } catch (e) { console.error(e); res.status(500).json({ error: "Message could not be sent." }); }
 });
@@ -1059,6 +1063,14 @@ app.post(["/auth/reset-password", "/api/auth/reset-password"], async function (r
 var milanDwn = require("./milan_posts.js")(app, pool, dwnSpaceDir, path, fs, checkQuota);
 require("./milan_travel.js")(app, milanDwn);
 require("./milan_music.js")(app);
+var milanPush = require("./milan_push.js")(app, pool, spMe);
+function pushNotify(toDid, kind, fromDid, url) {
+  if (!milanPush || !toDid || !fromDid) return;
+  milanPush.nameOf(fromDid).then(function (n) {
+    var b = kind === "follow_request" ? n + " sent you a follow request" : kind === "follow_accepted" ? n + " accepted your follow request" : n + " sent you a message";
+    return milanPush.notify(toDid, { title: "MILAN", body: b, url: url, tag: kind + "-" + String(fromDid).slice(-12) });
+  }).catch(function (e) { console.error("pushNotify", e && e.message); });
+}
 require("./milan_billing.js")(app, pool, jwt, JWT_SECRET, fs, path);
 require("./milan_vitals.js")(app, pool, jwt, JWT_SECRET);
 require("./milan_settings.js")(app, pool, jwt, JWT_SECRET, bcrypt);
