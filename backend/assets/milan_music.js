@@ -4,6 +4,19 @@
    the frontend falls back to Audius. */
 "use strict";
 module.exports = function (app) {
+  var https = require("https");
+  /* The API key is locked to the server's IPv4 address, so always call Google over IPv4. */
+  function getJson(url) {
+    return new Promise(function (resolve, reject) {
+      var req = https.get(url, { family: 4, timeout: 6000 }, function (res) {
+        var b = ""; res.setEncoding("utf8");
+        res.on("data", function (c) { b += c; if (b.length > 2000000) req.destroy(new Error("too large")); });
+        res.on("end", function () { var j = {}; try { j = JSON.parse(b); } catch (e) {} resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, json: j }); });
+      });
+      req.on("timeout", function () { req.destroy(new Error("timeout")); });
+      req.on("error", reject);
+    });
+  }
   var KEY = process.env.YOUTUBE_API_KEY || "";
   var TTL = 6 * 3600 * 1000, MAX = 500, cache = new Map(), hits = new Map();
   function clean(q) { return String(q || "").replace(/\s+/g, " ").trim().slice(0, 120); }
@@ -23,9 +36,7 @@ module.exports = function (app) {
     if (limited(req.ip || "?")) return res.status(429).json({ error: "Too many searches, try again in a few minutes", items: [] });
     try {
       var u = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=24&safeSearch=moderate&q=" + encodeURIComponent(q) + "&key=" + encodeURIComponent(KEY);
-      var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 6000);
-      var r = await fetch(u, { signal: ctl.signal }); clearTimeout(tm);
-      var j = await r.json().catch(function () { return {}; });
+      var r = await getJson(u), j = r.json;
       if (!r.ok) { console.error("music search", r.status, j && j.error && j.error.message); return res.status(r.status === 403 ? 429 : 502).json({ error: "YouTube search unavailable", items: [] }); }
       var items = (j.items || []).filter(function (it) { return it.id && it.id.videoId; }).map(function (it) {
         var s = it.snippet || {}, th = s.thumbnails || {};
