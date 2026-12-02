@@ -1431,7 +1431,7 @@ function toggleTheme() {
 }
 async function health() {
   try {
-    /* no legacy cloud-DWN status endpoint: show the browser's own online state */
+    /* show the browser's own online state */
     const on = navigator.onLine !== false;
     $("health").textContent = on ? "MILAN online" : "Offline";
     $("health").title = on ? "Connected" : "No internet connection";
