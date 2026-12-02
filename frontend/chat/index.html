@@ -2402,6 +2402,14 @@ html body .chat-shell button[class*="chat-"]:not(.chat-person):not([class*="chat
 @media (max-width:900px) and (display-mode:standalone){
   html body .chat-composer{padding-bottom:max(env(safe-area-inset-bottom,0px),24px)!important}
 }
+
+/* MILAN-ONE chat full-screen desktop */
+@media (min-width:901px){
+  html body .chat-page{padding:0!important;margin:0!important;width:100%!important;max-width:none!important;height:100dvh!important;min-height:100dvh!important;display:block!important}
+  html body .chat-shell{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;height:100dvh!important;min-height:0!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;grid-template-columns:360px minmax(0,1fr)!important}
+  html body .chat-main{height:100dvh!important;min-height:0!important}
+  html body .chat-empty,html body .chat-conversation{width:min(1000px,100%)!important}
+}
 </style>
 <script>
 (function(){
