@@ -36,7 +36,8 @@ app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, "../../frontend")));
 var JWT_SECRET = (function () { var s = process.env.JWT_SECRET || ""; if (s.length < 16) { console.error("FATAL: JWT_SECRET missing or too short - refusing to start"); process.exit(1); } return s; })();
-var pool = mysql.createPool({ host: "localhost", user: "milan", password: "milan123", database: "milan", waitForConnections: true, connectionLimit: 10 });
+var DB_PASSWORD = (function () { var s = process.env.DB_PASSWORD || ""; if (!s) { console.error("FATAL: DB_PASSWORD missing in backend/.env - refusing to start"); process.exit(1); } return s; })();
+var pool = mysql.createPool({ host: "localhost", user: "milan", password: DB_PASSWORD, database: "milan", waitForConnections: true, connectionLimit: 10 });
 function makeDid() { return "did:milan:" + crypto.randomBytes(16).toString("hex"); }
 function makeSpaceId(did) { return "space-" + crypto.createHash("sha256").update(did).digest("hex").slice(0, 24); }
 app.get("/api/health", (req, res) => res.json({ ok: true, app: "MILAN", time: new Date().toISOString() }));
