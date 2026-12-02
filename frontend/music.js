@@ -284,7 +284,7 @@ window.toast=window.toast||function(t){try{console.log("[MILAN]",t)}catch(e){}};
         credentials:"same-origin",
         cache:"no-store"
       }),
-      2500
+      6000
     )
     .then(function(r){
       return r.json().then(function(j){
@@ -539,8 +539,11 @@ window.toast=window.toast||function(t){try{console.log("[MILAN]",t)}catch(e){}};
       return;
     }
 
-    setTitle('🔎 "'+q+'"',"via Audius");
-    audiusSearch(q).catch(function(){
+    setTitle('🔎 "'+q+'"',"via YouTube");
+    ytSearch(q).catch(function(){
+      setTitle('🔎 "'+q+'"',"via Audius");
+      return audiusSearch(q);
+    }).catch(function(){
       $("results").innerHTML='<div class="mz-empty">No songs found. Try another search.</div>';
     });
   }
