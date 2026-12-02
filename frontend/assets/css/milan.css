@@ -17767,7 +17767,7 @@ html body #milan-badge-wall > * {
    The 1.6s animation is a safety net if JS never runs. */
 body.map main.layout {
   opacity: 0;
-  animation: milan-shell-in 0.18s ease 1.6s forwards;
+  animation: milan-shell-in 0.22s ease 3s forwards;
 }
 body.map.milan-shell-in main.layout {
   opacity: 1;

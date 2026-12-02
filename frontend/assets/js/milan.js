@@ -15,9 +15,17 @@
       requestAnimationFrame(function () { document.body.classList.add("milan-shell-in"); });
     });
   }
+  /* wait until the profile is painted AND nothing new has been added for a moment,
+     so the app appears once, already complete (no widgets popping in after) */
+  var lastChange = Date.now();
+  try {
+    new MutationObserver(function () { lastChange = Date.now(); })
+      .observe(document.querySelector("main.layout") || document.body, { childList: true, subtree: true, characterData: true });
+  } catch (e) {}
   (function wait() {
-    if (painted() || Date.now() - start > 1500) return show();
-    setTimeout(wait, 40);
+    var now = Date.now();
+    if ((painted() && now - lastChange > 220) || now - start > 2600) return show();
+    setTimeout(wait, 50);
   })();
 })();
 
