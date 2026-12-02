@@ -6,13 +6,17 @@
 (function () {
   if (!document.body || !document.body.classList.contains("map")) return;
   var start = Date.now();
+  var mark = document.createElement("div");
+  mark.id = "milanLoadMark";
+  mark.setAttribute("aria-hidden", "true");
+  document.body.appendChild(mark);
   function painted() {
     var e = document.getElementById("myEmail");
     return !!(e && /@/.test(e.textContent || ""));
   }
   function show() {
     requestAnimationFrame(function () {
-      requestAnimationFrame(function () { document.body.classList.add("milan-shell-in"); });
+      requestAnimationFrame(function () { document.body.classList.add("milan-shell-in"); setTimeout(function () { if (mark.parentNode) mark.parentNode.removeChild(mark); }, 500); });
     });
   }
   /* wait until the profile is painted AND nothing new has been added for a moment,
