@@ -17784,3 +17784,54 @@ body.map.milan-shell-in main.layout {
     transition: none;
   }
 }
+
+/* ============================================================
+   MILAN-ONE — Travel Agent (live location in the user's DWN)
+   ============================================================ */
+.mtravel-btn { display: flex !important; align-items: center !important; gap: 8px !important; width: 100% !important; text-align: left !important; }
+.mtravel-panel { position: fixed; inset: 0; z-index: 100000; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(1, 6, 18, 0.74); }
+.mtravel-panel.open { display: flex; animation: mtravel-fade 0.16s ease; }
+@keyframes mtravel-fade { from { opacity: 0; } to { opacity: 1; } }
+.mtravel-card { width: min(520px, 100%); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; border-radius: 24px; padding: 20px; color: #eaf0ff; background: linear-gradient(165deg, #0d1a3d 0%, #070d22 100%); border: 1px solid rgba(245, 158, 11, 0.22); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); }
+.mtravel-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.mtravel-icon { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; font-size: 22px; border-radius: 14px; background: rgba(245, 158, 11, 0.14); }
+.mtravel-title { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+.mtravel-sub { font-size: 12.5px; color: #93a4c4; }
+.mtravel-close { margin-left: auto; width: 38px; height: 38px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.2) !important; background: rgba(2, 6, 23, 0.5) !important; color: #eaf0ff !important; box-shadow: none !important; cursor: pointer; }
+.mtravel-now { padding: 16px; border-radius: 18px; background: rgba(2, 6, 23, 0.5); border: 1px solid rgba(148, 163, 184, 0.14); }
+.mtravel-live { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.14em; color: #93a4c4; }
+.mtravel-pulse { width: 9px; height: 9px; border-radius: 50%; background: #64748b; }
+.mtravel-panel[data-state="live"] .mtravel-pulse { background: #22c55e; box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); animation: mtravel-pulse 1.6s ease-out infinite; }
+.mtravel-panel[data-state="live"] .mtravel-live b { color: #4ade80; }
+.mtravel-panel[data-state="connecting"] .mtravel-pulse { background: #fbbf24; }
+@keyframes mtravel-pulse { to { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); } }
+.mtravel-place { margin-top: 8px; font-size: 20px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; }
+.mtravel-meta { margin-top: 4px; font-size: 12.5px; color: #93a4c4; font-variant-numeric: tabular-nums; }
+.mtravel-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 14px; }
+.mtravel-stats div { padding: 10px; border-radius: 14px; background: rgba(2, 6, 23, 0.4); border: 1px solid rgba(148, 163, 184, 0.12); }
+.mtravel-stats b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+.mtravel-stats span { font-size: 11px; color: #93a4c4; }
+.mtravel-actions { display: grid; grid-template-columns: 1.6fr 1fr; gap: 8px; }
+.mtravel-primary, .mtravel-secondary, .mtravel-danger { min-height: 46px; border-radius: 14px !important; font-weight: 800 !important; cursor: pointer; }
+.mtravel-primary { background: linear-gradient(135deg, #f59e0b, #fbbf24) !important; color: #1a1204 !important; border: 0 !important; }
+.mtravel-secondary { background: rgba(2, 6, 23, 0.5) !important; color: #eaf0ff !important; border: 1px solid rgba(148, 163, 184, 0.24) !important; box-shadow: none !important; }
+.mtravel-danger { min-height: 38px; padding: 0 14px; background: transparent !important; color: #fca5a5 !important; border: 1px solid rgba(248, 113, 113, 0.35) !important; box-shadow: none !important; }
+.mtravel-msg { min-height: 20px; margin: 10px 2px 0; font-size: 13px; color: #fde68a; }
+.mtravel-steps-head { margin: 16px 0 8px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #93a4c4; }
+.mtravel-steps { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px dashed rgba(148, 163, 184, 0.25); }
+.mtravel-steps li { position: relative; display: flex; gap: 10px; padding: 6px 0; font-size: 13.5px; }
+.mtravel-steps li::before { content: ""; position: absolute; left: -20px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: #334155; }
+.mtravel-steps li.now::before { background: #f59e0b; }
+.mtravel-steps li.empty { color: #93a4c4; }
+.mtravel-steps li.empty::before { display: none; }
+.mtravel-steps time { flex: 0 0 auto; color: #93a4c4; font-variant-numeric: tabular-nums; }
+.mtravel-privacy { margin-top: 14px; padding: 12px; border-radius: 14px; font-size: 12px; line-height: 1.5; color: #b9c8ea; background: rgba(34, 197, 94, 0.07); border: 1px solid rgba(34, 197, 94, 0.2); }
+.mtravel-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 11px; color: #6f80a6; }
+@media (max-width: 560px) {
+  .mtravel-panel { padding: 8px; align-items: flex-end; }
+  .mtravel-card { padding: 16px; border-radius: 22px; }
+  .mtravel-place { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mtravel-panel.open, .mtravel-panel[data-state="live"] .mtravel-pulse { animation: none; }
+}

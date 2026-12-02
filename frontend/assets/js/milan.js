@@ -1,3 +1,240 @@
+/* ============================================================
+   MILAN-ONE — runs FIRST: later legacy modules in this file can
+   throw on load, so new features must sit above them.
+   ============================================================ */
+/* Reveal app.html once the profile is painted (smooth open after login). */
+(function () {
+  if (!document.body || !document.body.classList.contains("map")) return;
+  var start = Date.now();
+  function painted() {
+    var e = document.getElementById("myEmail");
+    return !!(e && /@/.test(e.textContent || ""));
+  }
+  function show() {
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { document.body.classList.add("milan-shell-in"); });
+    });
+  }
+  (function wait() {
+    if (painted() || Date.now() - start > 1500) return show();
+    setTimeout(wait, 40);
+  })();
+})();
+
+/* Travel Agent: live location saved only in the user's own DWN (via /api/travel/location).
+   Styles: assets/css/milan.css, section "Travel Agent". */
+(function () {
+  "use strict";
+  if (window.__milanTravelLocation) return;
+  window.__milanTravelLocation = true;
+  var API = "/api/travel/location";
+  var SEND_MIN_MS = 5000, SEND_IDLE_MS = 60000, SEND_MOVE_M = 20, MAX_ACCURACY_M = 250;
+  var panel = null, watchId = null, wakeLock = null, newTrip = false;
+  var lastSent = null, lastSentMs = 0, inFlight = false, queued = null, forgetArmed = 0;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function token() { try { return localStorage.getItem("milan_token") || ""; } catch (e) { return ""; } }
+  function api(method, body) {
+    return fetch(API, {
+      method: method, credentials: "same-origin", cache: "no-store",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token() },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { var e = new Error(j.error || "Error " + r.status); e.status = r.status; throw e; }
+        return j;
+      });
+    });
+  }
+  function metres(a, b) {
+    var R = 6371000, t = Math.PI / 180, dLat = (b.lat - a.lat) * t, dLng = (b.lng - a.lng) * t;
+    var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * t) * Math.cos(b.lat * t) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+  }
+  function dist(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + " km" : Math.round(m) + " m"; }
+  function clock(ms) { return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+  function placeText(p) {
+    if (!p) return "";
+    var a = p.locality && p.locality !== p.city ? p.locality + ", " + p.city : p.city;
+    return a + (p.state ? ", " + p.state : "");
+  }
+  function say(text) { var m = $("mtravelMessage"); if (m) m.textContent = text || ""; }
+  function setState(s) {
+    var el = $("mtravelState"); if (el) el.textContent = s;
+    if (panel) panel.setAttribute("data-state", s.toLowerCase());
+  }
+
+  function render(cur) {
+    if (!panel) return;
+    if (!cur) {
+      $("mtravelPlace").textContent = "Location not shared yet";
+      $("mtravelMeta").textContent = "Tap Start to connect your phone's GPS";
+      $("mtravelDistance").textContent = "\u2014";
+      $("mtravelAccuracy").textContent = "\u2014";
+      $("mtravelUpdated").textContent = "\u2014";
+      $("mtravelSteps").innerHTML = '<li class="empty">No steps yet</li>';
+      return;
+    }
+    var here = placeText(cur.place);
+    $("mtravelPlace").textContent = here ? "You are near " + here : "You are here";
+    $("mtravelMeta").textContent = cur.lat.toFixed(5) + ", " + cur.lng.toFixed(5) + (cur.place && cur.place.country ? " \u00b7 " + cur.place.country : "");
+    $("mtravelDistance").textContent = dist(cur.travelledM || 0);
+    $("mtravelAccuracy").textContent = cur.accuracy ? "\u00b1" + dist(cur.accuracy) : "\u2014";
+    $("mtravelUpdated").textContent = clock(cur.updatedMs);
+    var all = cur.trail || [], steps = all.slice(-10).reverse();
+    $("mtravelSteps").innerHTML = steps.length ? steps.map(function (s, i) {
+      var label = s.place || s.lat.toFixed(4) + ", " + s.lng.toFixed(4);
+      var verb = i === 0 ? "Now near " : (i === steps.length - 1 && steps.length === all.length ? "Started at " : "Passed ");
+      return "<li" + (i === 0 ? ' class="now"' : "") + "><time>" + esc(clock(s.ms)) + "</time><span>" + verb + esc(label) + "</span></li>";
+    }).join("") : '<li class="empty">No steps yet</li>';
+  }
+
+  function send(fix) {
+    if (inFlight) { queued = fix; return; }
+    inFlight = true;
+    var body = { lat: fix.lat, lng: fix.lng, accuracy: Math.round(fix.accuracy) };
+    if (newTrip) body.newTrip = true;
+    api("POST", body).then(function (j) {
+      newTrip = false; lastSent = fix; lastSentMs = Date.now();
+      render(j.current);
+      setState("LIVE");
+      if (j.step) say(j.step.place ? "You're now near " + j.step.place + ". Saved to your DWN." : "New position saved to your DWN.");
+      else say("Live \u00b7 saved to your DWN at " + clock(lastSentMs));
+    }).catch(function (e) {
+      if (e.status === 429) return;
+      if (e.status === 401) { stop(true); say("Please log in again to use Travel Agent."); return; }
+      say(e.message || "Could not save your location. Will retry.");
+    }).then(function () {
+      inFlight = false;
+      if (queued) { var q = queued; queued = null; consider(q); }
+    });
+  }
+  function consider(fix) {
+    var now = Date.now();
+    if (lastSent && fix.accuracy > MAX_ACCURACY_M) return;
+    if (lastSent && now - lastSentMs < SEND_MIN_MS) return;
+    if (!lastSent || metres(lastSent, fix) >= SEND_MOVE_M || now - lastSentMs >= SEND_IDLE_MS) send(fix);
+  }
+  function onFix(pos) {
+    consider({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy || 0 });
+  }
+  function onError(err) {
+    if (err && err.code === 1) {
+      stop(true);
+      say("Location permission is blocked. Allow location for milanlife.in in your browser settings, then tap Start again.");
+    } else {
+      say("Waiting for a GPS signal\u2026 Move to an open area if this takes long.");
+    }
+  }
+  function keepAwake() {
+    try {
+      if (navigator.wakeLock && !wakeLock) navigator.wakeLock.request("screen").then(function (l) { wakeLock = l; }).catch(function () {});
+    } catch (e) {}
+  }
+  function start() {
+    if (!navigator.geolocation) { say("This device or browser does not provide GPS location."); return; }
+    if (!token()) { say("Please log in to use Travel Agent."); return; }
+    if (watchId !== null) return;
+    newTrip = true; lastSent = null; lastSentMs = 0;
+    setState("CONNECTING");
+    say("Connecting to your phone's GPS\u2026");
+    watchId = navigator.geolocation.watchPosition(onFix, onError, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+    keepAwake();
+  }
+  function stop(silent) {
+    if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+    try { if (wakeLock) wakeLock.release(); } catch (e) {}
+    wakeLock = null;
+    setState("PAUSED");
+    if (!silent) say("Live updates paused. Your last location stays only in your DWN.");
+  }
+  function forget() {
+    var b = $("mtravelForget");
+    if (Date.now() - forgetArmed > 4000) { forgetArmed = Date.now(); b.textContent = "Tap again to delete"; return; }
+    forgetArmed = 0; b.textContent = "Delete my location";
+    stop(true);
+    api("DELETE").then(function () {
+      render(null); setState("OFF");
+      say("Your location and steps were deleted from your DWN.");
+    }).catch(function (e) { say(e.message || "Could not delete. Try again."); });
+  }
+  function load() {
+    if (!token()) { render(null); return; }
+    api("GET").then(function (j) {
+      render(j.current);
+      if (watchId === null) setState(j.current ? "PAUSED" : "OFF");
+      if (!j.placesInstalled) say("Place names are not installed on the server yet; showing coordinates.");
+    }).catch(function () {});
+  }
+  function open() { if (panel) panel.classList.add("open"); }
+  function close() { if (panel) panel.classList.remove("open"); }
+
+  function build() {
+    if (!document.body || !document.body.classList.contains("map")) return; /* app.html only */
+    if ($("milanTravelPanel")) return;
+    var nav = document.querySelector(".leftRail .nav");
+    if (nav && !$("milanTravelBtn")) {
+      var btn = document.createElement("button");
+      btn.id = "milanTravelBtn"; btn.type = "button"; btn.className = "mtravel-btn";
+      btn.textContent = "\u2708\ufe0f Travel Agent";
+      nav.appendChild(btn);
+    }
+    panel = document.createElement("div");
+    panel.id = "milanTravelPanel";
+    panel.className = "mtravel-panel";
+    panel.setAttribute("data-state", "off");
+    panel.innerHTML =
+      '<div class="mtravel-card" role="dialog" aria-modal="true" aria-labelledby="mtravelTitle">' +
+        '<div class="mtravel-head">' +
+          '<div class="mtravel-icon" aria-hidden="true">\u2708\ufe0f</div>' +
+          '<div><div id="mtravelTitle" class="mtravel-title">Travel Agent</div>' +
+          '<div class="mtravel-sub">Your live location, saved only in your own DWN</div></div>' +
+          '<button type="button" class="mtravel-close" id="mtravelClose" aria-label="Close">\u2715</button>' +
+        "</div>" +
+        '<div class="mtravel-now">' +
+          '<div class="mtravel-live"><span class="mtravel-pulse" aria-hidden="true"></span><b id="mtravelState">OFF</b></div>' +
+          '<div id="mtravelPlace" class="mtravel-place">Location not shared yet</div>' +
+          '<div id="mtravelMeta" class="mtravel-meta">Tap Start to connect your phone&#39;s GPS</div>' +
+        "</div>" +
+        '<div class="mtravel-stats">' +
+          '<div><b id="mtravelDistance">\u2014</b><span>Travelled</span></div>' +
+          '<div><b id="mtravelAccuracy">\u2014</b><span>GPS accuracy</span></div>' +
+          '<div><b id="mtravelUpdated">\u2014</b><span>Last saved</span></div>' +
+        "</div>" +
+        '<div class="mtravel-actions">' +
+          '<button type="button" id="mtravelStart" class="mtravel-primary">\ud83d\udccd Start live location</button>' +
+          '<button type="button" id="mtravelStop" class="mtravel-secondary">\u23f8 Pause</button>' +
+        "</div>" +
+        '<div id="mtravelMessage" class="mtravel-msg" role="status" aria-live="polite">Nothing is tracked until you tap Start.</div>' +
+        '<div class="mtravel-steps-head">Your steps</div>' +
+        '<ol id="mtravelSteps" class="mtravel-steps"><li class="empty">No steps yet</li></ol>' +
+        '<div class="mtravel-privacy">\ud83d\udd12 MILAN sends your location only to your own DWN, never to Google or any third party. Place names are looked up on MILAN&#39;s own server. Other apps on your phone follow your phone&#39;s location settings. Updates run while MILAN is open on screen.</div>' +
+        '<div class="mtravel-foot"><button type="button" id="mtravelForget" class="mtravel-danger">Delete my location</button>' +
+        "<span>Place names \u00a9 GeoNames (CC BY 4.0)</span></div>" +
+      "</div>";
+    document.body.appendChild(panel);
+    $("mtravelClose").addEventListener("click", close);
+    $("mtravelStart").addEventListener("click", start);
+    $("mtravelStop").addEventListener("click", function () { stop(false); });
+    $("mtravelForget").addEventListener("click", forget);
+    panel.addEventListener("click", function (e) { if (e.target === panel) close(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && panel.classList.contains("open")) close(); });
+    var tb = $("milanTravelBtn");
+    if (tb && !tb.dataset.mtravel) { tb.dataset.mtravel = "1"; tb.addEventListener("click", open); }
+    /* app.html's nav wiring may also open the panel by adding .open directly */
+    new MutationObserver(function () { if (panel.classList.contains("open")) load(); })
+      .observe(panel, { attributes: true, attributeFilter: ["class"] });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && watchId !== null) keepAwake(); });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build, { once: true });
+  else build();
+})();
+
 var API_BASE = "/api";
 ((window.__milanMobileNavV81 = !0),
   (() => {
@@ -7934,509 +8171,6 @@ Post: ` + I,
           };
         },
       }));
-  })(),
-  (function () {
-    "use strict";
-    if (window.__milanTravelLocation) return;
-    window.__milanTravelLocation = !0;
-    var e = null,
-      t = null,
-      a = null,
-      n = "milan_travel_location_access",
-      i = `
-    .mtravel-btn{
-      display:flex!important;align-items:center!important;gap:8px!important;
-      width:100%!important;text-align:left!important;margin-top:4px!important;
-    }
-    .mtravel-panel{
-      position:fixed;inset:0;z-index:100000;display:none;
-      align-items:center;justify-content:center;padding:18px;
-      background:rgba(1,6,18,.72);backdrop-filter:blur(12px);
-    }
-    .mtravel-panel.open{display:flex;animation:mtravelFade .18s ease}
-    @keyframes mtravelFade{from{opacity:0}to{opacity:1}}
-    .mtravel-card{
-      width:min(560px,100%);max-height:min(760px,calc(100vh - 36px));
-      overflow:auto;border-radius:26px;padding:22px;
-      color:#eef2ff;background:linear-gradient(160deg,#0a1a3e,#07132f);
-      border:1px solid rgba(245,158,11,.25);
-      box-shadow:0 30px 90px rgba(0,0,0,.55);
-    }
-    .mtravel-head{display:flex;align-items:center;gap:12px}
-    .mtravel-icon{
-      width:46px;height:46px;border-radius:15px;display:grid;place-items:center;
-      font-size:23px;background:linear-gradient(135deg,#f59e0b,#d946ef);
-    }
-    .mtravel-title{font-size:18px;font-weight:900}
-    .mtravel-sub{font-size:11px;color:#8ba4d4;margin-top:3px}
-    .mtravel-close{
-      margin-left:auto;width:36px!important;height:36px!important;
-      border:0!important;border-radius:50%!important;cursor:pointer!important;
-    }
-    .mtravel-privacy{
-      margin-top:16px;padding:13px 14px;border-radius:15px;
-      background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.2);
-    }
-    .mtravel-privacy strong{display:block;font-size:12px;color:#86efac}
-    .mtravel-privacy span{display:block;font-size:10.5px;line-height:1.55;color:#a9bad8;margin-top:4px}
-    .mtravel-status{
-      margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:9px;
-    }
-    .mtravel-stat{
-      padding:12px;border-radius:14px;background:rgba(255,255,255,.035);
-      border:1px solid rgba(148,163,184,.1)
-    }
-    .mtravel-stat b{display:block;font-size:16px}
-    .mtravel-stat span{display:block;font-size:9px;color:#7183a6;margin-top:4px;text-transform:uppercase;letter-spacing:.06em}
-    .mtravel-route{
-      margin-top:14px;padding:15px;border-radius:16px;
-      background:rgba(91,124,250,.06);border:1px solid rgba(91,124,250,.14);
-    }
-    .mtravel-route-row{display:flex;align-items:center;gap:10px}
-    .mtravel-dot{width:11px;height:11px;border-radius:50%;background:#22c55e;box-shadow:0 0 12px rgba(34,197,94,.45)}
-    .mtravel-dot.b{background:#f59e0b;box-shadow:0 0 12px rgba(245,158,11,.45)}
-    .mtravel-route-label{font-size:11px;color:#8fa2c5}
-    .mtravel-route-value{font-size:13px;font-weight:800;color:#eef2ff}
-    .mtravel-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
-    .mtravel-actions button{
-      min-height:40px!important;padding:0 14px!important;border-radius:12px!important;
-      border:0!important;cursor:pointer!important;font-weight:900!important;
-    }
-    .mtravel-primary{background:linear-gradient(135deg,#f59e0b,#fbbf24)!important;color:#071126!important}
-    .mtravel-secondary{background:rgba(255,255,255,.06)!important;color:#d9e2f3!important;border:1px solid rgba(148,163,184,.14)!important}
-    .mtravel-danger{background:rgba(239,68,68,.12)!important;color:#fca5a5!important;border:1px solid rgba(239,68,68,.18)!important}
-    .mtravel-note{margin-top:13px;font-size:10px;line-height:1.55;color:#7286aa}
-    .mtravel-access{
-      margin-top:14px;padding:15px;border-radius:16px;
-      background:rgba(217,70,239,.045);border:1px solid rgba(217,70,239,.14);
-    }
-    .mtravel-access-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-    .mtravel-access-title{font-size:12px;font-weight:900;color:#eef2ff}
-    .mtravel-access-state{
-      font-size:9px;font-weight:900;padding:5px 8px;border-radius:999px;
-      background:rgba(239,68,68,.12);color:#fca5a5;
-      border:1px solid rgba(239,68,68,.18);
-    }
-    .mtravel-access-state.allowed{
-      background:rgba(34,197,94,.10);color:#86efac;
-      border-color:rgba(34,197,94,.18);
-    }
-    .mtravel-access-copy{margin-top:6px;font-size:10px;line-height:1.5;color:#8295b7}
-    .mtravel-access-grid{
-      display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:11px;
-    }
-    .mtravel-access-grid label{display:block;font-size:9px;color:#7387ab;font-weight:800;margin-bottom:5px}
-    .mtravel-access-grid select{
-      width:100%;min-height:38px;border-radius:11px;padding:0 10px;
-      background:rgba(2,6,23,.55)!important;color:#eaf0ff!important;
-      border:1px solid rgba(148,163,184,.14)!important;
-    }
-    .mtravel-access-save{margin-top:10px;width:100%}
-    @media(max-width:560px){
-      .mtravel-access-grid{grid-template-columns:1fr}
-    }
-    @media(max-width:560px){
-      .mtravel-panel{padding:8px}.mtravel-card{padding:17px;border-radius:21px}
-      .mtravel-status{grid-template-columns:1fr 1fr}
-    }
-  `;
-    function o() {
-      var E = document.createElement("style");
-      ((E.id = "milan-travel-location-style"),
-        (E.textContent = i),
-        document.head.appendChild(E));
-    }
-    function d(E) {
-      return String(E ?? "").replace(/[&<>"']/g, function (I) {
-        return {
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
-        }[I];
-      });
-    }
-    function b(E, I) {
-      var R = 6371e3,
-        C = (E.lat * Math.PI) / 180,
-        N = (I.lat * Math.PI) / 180,
-        P = ((I.lat - E.lat) * Math.PI) / 180,
-        q = ((I.lng - E.lng) * Math.PI) / 180,
-        H =
-          Math.sin(P / 2) * Math.sin(P / 2) +
-          Math.cos(C) * Math.cos(N) * Math.sin(q / 2) * Math.sin(q / 2);
-      return 2 * R * Math.atan2(Math.sqrt(H), Math.sqrt(1 - H));
-    }
-    function L(E, I) {
-      var R = (E.lat * Math.PI) / 180,
-        C = (I.lat * Math.PI) / 180,
-        N = ((I.lng - E.lng) * Math.PI) / 180,
-        P = Math.sin(N) * Math.cos(C),
-        q = Math.cos(R) * Math.sin(C) - Math.sin(R) * Math.cos(C) * Math.cos(N);
-      return ((Math.atan2(P, q) * 180) / Math.PI + 360) % 360;
-    }
-    function c(E) {
-      return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][
-        Math.round(E / 45) % 8
-      ];
-    }
-    function s(E) {
-      return isFinite(E)
-        ? E < 1e3
-          ? Math.round(E) + " m"
-          : (E / 1e3).toFixed(E < 1e4 ? 2 : 1) + " km"
-        : "\u2014";
-    }
-    function p(E, I) {
-      var R = document.getElementById(E);
-      R && (R.textContent = I);
-    }
-    function k() {
-      return { scope: "blocked", duration: "15m", updatedAt: null };
-    }
-    function M() {
-      try {
-        return String(localStorage.getItem("milan_token") || "").trim();
-      } catch {
-        return "";
-      }
-    }
-    function D() {
-      try {
-        var E = JSON.parse(localStorage.getItem(n) || "null");
-        if (E && typeof E == "object") return { ...k(), ...E };
-      } catch {}
-      return k();
-    }
-    var y = D();
-    function l() {
-      return y || k();
-    }
-    async function g() {
-      var E = M();
-      if (!E) {
-        x();
-        return;
-      }
-      try {
-        var I = await fetch("/api/settings", {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer " + E,
-          },
-          credentials: "same-origin",
-        });
-        if (!I.ok) throw new Error("Settings request failed: " + I.status);
-        var R = await I.json();
-        if (R?.settings?.travelLocation) {
-          y = { ...k(), ...R.settings.travelLocation };
-          try {
-            localStorage.setItem(n, JSON.stringify(y));
-          } catch {}
-        }
-        x();
-      } catch {
-        ((y = D()), x());
-      }
-    }
-    async function v() {
-      var E = document.getElementById("mtravelAccessScope")?.value || "blocked",
-        I = document.getElementById("mtravelAccessDuration")?.value || "15m";
-      y = {
-        ...k(),
-        ...l(),
-        scope: E,
-        duration: I,
-        updatedAt: new Date().toISOString(),
-      };
-      try {
-        localStorage.setItem(n, JSON.stringify(y));
-      } catch {}
-      (x(),
-        p(
-          "mtravelMessage",
-          E === "blocked"
-            ? "Third-party location access is blocked."
-            : "Saving your location policy\u2026",
-        ));
-      var R = M();
-      if (!R) {
-        p(
-          "mtravelMessage",
-          E === "blocked"
-            ? "Third-party location access is blocked on this device."
-            : "Access policy saved locally. Login to sync it to your MILAN account.",
-        );
-        return;
-      }
-      try {
-        var C = await fetch("/api/settings/travel-location", {
-            method: "PUT",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: "Bearer " + R,
-            },
-            credentials: "same-origin",
-            body: JSON.stringify({ scope: y.scope, duration: y.duration }),
-          }),
-          N = await C.json().catch(function () {
-            return {};
-          });
-        if (!C.ok)
-          throw new Error(N.error || "Policy save failed: " + C.status);
-        y = { ...k(), ...(N.travelLocation || y) };
-        try {
-          localStorage.setItem(n, JSON.stringify(y));
-        } catch {}
-        (x(),
-          p(
-            "mtravelMessage",
-            E === "blocked"
-              ? "Third-party location access is blocked. Policy synced to your MILAN account."
-              : "Location policy saved to your MILAN account. No GPS coordinates were shared.",
-          ));
-      } catch {
-        (x(),
-          p(
-            "mtravelMessage",
-            E === "blocked"
-              ? "Policy saved on this device; account sync is temporarily unavailable."
-              : "Policy saved locally; account sync is temporarily unavailable.",
-          ));
-      }
-    }
-    function x() {
-      var E = l(),
-        I = document.getElementById("mtravelAccessScope"),
-        R = document.getElementById("mtravelAccessDuration"),
-        C = document.getElementById("mtravelAccessState");
-      if (
-        (I && (I.value = E.scope || "blocked"),
-        R && (R.value = E.duration || "15m"),
-        C)
-      ) {
-        var N = E.scope !== "blocked";
-        ((C.textContent = N ? "USER CONTROLLED" : "BLOCKED"),
-          C.classList.toggle("allowed", N));
-      }
-    }
-    function T() {
-      (p("mtravelState", e != null ? "LIVE" : t ? "PAUSED" : "READY"),
-        p("mtravelDistance", s(t ? t.distance : 0)),
-        p(
-          "mtravelAccuracy",
-          a && isFinite(a.accuracy) ? Math.round(a.accuracy) + " m" : "\u2014",
-        ),
-        p(
-          "mtravelDirection",
-          t && t.current && t.current.bearing != null
-            ? c(t.current.bearing)
-            : "\u2014",
-        ),
-        p(
-          "mtravelA",
-          t && t.start ? "Trip origin captured on this device" : "Not captured",
-        ),
-        p(
-          "mtravelB",
-          t && t.current
-            ? "Current position captured locally"
-            : "Waiting for movement",
-        ));
-    }
-    function r() {
-      (e != null && (navigator.geolocation.clearWatch(e), (e = null)), T());
-    }
-    function u(E) {
-      r();
-      var I =
-        E && E.code === 1
-          ? "Location permission was denied. You can enable it in browser/site settings."
-          : "Location could not be read right now.";
-      p("mtravelMessage", I);
-    }
-    function m(E) {
-      var I = {
-        lat: Number(E.coords.latitude),
-        lng: Number(E.coords.longitude),
-        accuracy: Number(E.coords.accuracy),
-      };
-      if (!(!isFinite(I.lat) || !isFinite(I.lng))) {
-        if (((a = I), !t))
-          ((t = {
-            start: I,
-            current: { lat: I.lat, lng: I.lng, bearing: null },
-            distance: 0,
-          }),
-            p(
-              "mtravelMessage",
-              "Origin A captured. Move to start measuring A \u2192 B.",
-            ));
-        else {
-          var R = t.current || t.start,
-            C = b(R, I);
-          (isFinite(C) && C >= 0 && C < 5e3 && (t.distance += C),
-            (t.current = { lat: I.lat, lng: I.lng, bearing: L(t.start, I) }),
-            p(
-              "mtravelMessage",
-              "Movement is being calculated on this device.",
-            ));
-        }
-        T();
-      }
-    }
-    function w() {
-      if (!navigator.geolocation) {
-        p("mtravelMessage", "This browser/device does not expose geolocation.");
-        return;
-      }
-      (r(),
-        (t = null),
-        (a = null),
-        p("mtravelMessage", "Requesting location permission\u2026"),
-        (e = navigator.geolocation.watchPosition(m, u, {
-          enableHighAccuracy: !0,
-          maximumAge: 5e3,
-          timeout: 15e3,
-        })),
-        T());
-    }
-    function f() {
-      (r(),
-        (t = null),
-        (a = null),
-        p(
-          "mtravelMessage",
-          "Trip cleared. No route history is retained by this feature.",
-        ),
-        T());
-    }
-    function S() {
-      o();
-      var E =
-        document.querySelector(".leftRail .nav") ||
-        document.querySelector("#milan-drawer-v81 .m8-nav");
-      if (E && !document.getElementById("milanTravelBtn")) {
-        var I = document.createElement("button");
-        ((I.id = "milanTravelBtn"),
-          (I.type = "button"),
-          (I.className = "mtravel-btn"),
-          (I.innerHTML = "\u2708\uFE0F Travel Agent"),
-          E.appendChild(I));
-      }
-      var R = document.createElement("div");
-      ((R.id = "milanTravelPanel"),
-        (R.className = "mtravel-panel"),
-        (R.innerHTML = `
-      <div class="mtravel-card" role="dialog" aria-modal="true" aria-labelledby="mtravelTitle">
-        <div class="mtravel-head">
-          <div class="mtravel-icon">\u2708\uFE0F</div>
-          <div>
-            <div id="mtravelTitle" class="mtravel-title">MILAN Travel Agent</div>
-            <div class="mtravel-sub">Privacy-first movement intelligence</div>
-          </div>
-          <button type="button" class="mtravel-close" id="mtravelClose" aria-label="Close">\u2715</button>
-        </div>
-
-        <div class="mtravel-privacy">
-          <strong>\u{1F512} Location stays local in this feature</strong>
-          <span>Precise GPS coordinates are processed in your browser for this trip calculation. This tracker does not send your GPS coordinates to the MILAN server or a third-party location API.</span>
-        </div>
-
-        <div class="mtravel-status">
-          <div class="mtravel-stat"><b id="mtravelState">READY</b><span>Tracking state</span></div>
-          <div class="mtravel-stat"><b id="mtravelDistance">\u2014</b><span>A \u2192 B distance</span></div>
-          <div class="mtravel-stat"><b id="mtravelAccuracy">\u2014</b><span>GPS accuracy</span></div>
-          <div class="mtravel-stat"><b id="mtravelDirection">\u2014</b><span>Direction</span></div>
-        </div>
-
-        <div class="mtravel-access">
-          <div class="mtravel-access-head">
-            <div class="mtravel-access-title">\u{1F6E1} Location Access Rules</div>
-            <div id="mtravelAccessState" class="mtravel-access-state">BLOCKED</div>
-          </div>
-          <div class="mtravel-access-copy">
-            Choose what a future third-party integration may request. The default is blocked.
-            Changing this setting does not share location data by itself.
-          </div>
-          <div class="mtravel-access-grid">
-            <div>
-              <label for="mtravelAccessScope">Allowed precision</label>
-              <select id="mtravelAccessScope">
-                <option value="blocked">Blocked</option>
-                <option value="city">City / coarse</option>
-                <option value="approximate">Approximate</option>
-                <option value="precise">Precise</option>
-              </select>
-            </div>
-            <div>
-              <label for="mtravelAccessDuration">Access window</label>
-              <select id="mtravelAccessDuration">
-                <option value="15m">15 minutes</option>
-                <option value="1h">1 hour</option>
-                <option value="trip">Current trip</option>
-              </select>
-            </div>
-          </div>
-          <button type="button" id="mtravelAccessSave" class="mtravel-primary mtravel-access-save">Save location policy</button>
-        </div>
-
-        <div class="mtravel-route">
-          <div class="mtravel-route-row">
-            <span class="mtravel-dot"></span>
-            <div><div class="mtravel-route-label">Point A</div><div id="mtravelA" class="mtravel-route-value">Not captured</div></div>
-          </div>
-          <div style="height:24px;border-left:1px dashed rgba(148,163,184,.28);margin-left:5px"></div>
-          <div class="mtravel-route-row">
-            <span class="mtravel-dot b"></span>
-            <div><div class="mtravel-route-label">Point B / current</div><div id="mtravelB" class="mtravel-route-value">Waiting for movement</div></div>
-          </div>
-        </div>
-
-        <div class="mtravel-actions">
-          <button type="button" id="mtravelStart" class="mtravel-primary">\u{1F4CD} Start trip</button>
-          <button type="button" id="mtravelStop" class="mtravel-secondary">\u23F8 Stop tracking</button>
-          <button type="button" id="mtravelClear" class="mtravel-danger">Reset trip</button>
-        </div>
-
-        <div id="mtravelMessage" class="mtravel-note">Nothing is tracked until you explicitly start a trip.</div>
-        <div class="mtravel-note">Third-party location sharing is a separate future consent layer. This first implementation only measures movement locally.</div>
-      </div>
-    `),
-        document.body.appendChild(R));
-      function C() {
-        (R.classList.add("open"), T());
-      }
-      function N() {
-        R.classList.remove("open");
-      }
-      (document.getElementById("milanTravelBtn")?.addEventListener("click", C),
-        document.getElementById("mtravelClose")?.addEventListener("click", N),
-        document.getElementById("mtravelStart")?.addEventListener("click", w),
-        document
-          .getElementById("mtravelAccessSave")
-          ?.addEventListener("click", v),
-        x(),
-        g(),
-        document
-          .getElementById("mtravelStop")
-          ?.addEventListener("click", function () {
-            (r(),
-              p(
-                "mtravelMessage",
-                "Tracking stopped. Your current trip remains only in this page session.",
-              ));
-          }),
-        document.getElementById("mtravelClear")?.addEventListener("click", f),
-        R.addEventListener("click", function (P) {
-          P.target === R && N();
-        }));
-    }
-    document.readyState === "loading"
-      ? document.addEventListener("DOMContentLoaded", S, { once: !0 })
-      : S();
   })(),
   (function () {
     "use strict";
@@ -17992,26 +17726,3 @@ function bind() {
 document.readyState === "loading"
   ? document.addEventListener("DOMContentLoaded", bind, { once: !0 })
   : bind();
-
-/* ============================================================
-   MILAN-ONE — reveal app.html once the profile is painted
-   ============================================================ */
-(function () {
-  if (!document.body || !document.body.classList.contains("map")) return;
-  var start = Date.now();
-  function painted() {
-    var e = document.getElementById("myEmail");
-    return !!(e && /@/.test(e.textContent || ""));
-  }
-  function show() {
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        document.body.classList.add("milan-shell-in");
-      });
-    });
-  }
-  (function wait() {
-    if (painted() || Date.now() - start > 1500) return show();
-    setTimeout(wait, 40);
-  })();
-})();

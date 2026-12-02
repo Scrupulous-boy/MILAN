@@ -392,4 +392,6 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     console.log("MILAN post media in Blob store, moved now:", moved);
   }, 12000);
 
+  /* shared DWN helpers (used by milan_travel.js) */
+  return { engineByDid: engineByDid, call: call, userFrom: userFrom };
 };

@@ -74,6 +74,9 @@
       '<div class="steps">' + stepsHTML() + '<button class="btn ok" type="button">Got it</button></div>' +
       '</div></div>';
     document.documentElement.appendChild(host);
+    /* inside the app, sit below the top bar so the hamburger and search stay tappable */
+    var tb = document.body && document.body.classList.contains('map') ? document.querySelector('.topbar') : null;
+    if (tb) host.style.top = Math.max(0, Math.round(tb.getBoundingClientRect().bottom) - 6) + 'px';
     card = root.querySelector('.card');
     var img = root.querySelector('.ico img');
     if (img) { img.onerror = function () { img.parentNode.textContent = 'M'; }; }
