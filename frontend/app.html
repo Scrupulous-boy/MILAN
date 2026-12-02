@@ -1063,7 +1063,7 @@ pre{max-width:100%;overflow-x:auto}
   #peopleConnectList.milan-people-list{max-height:360px}
 }
 </style>
-<script src="/login-fix.js?v=one1"></script>
+<script src="/login-fix.js?v=20261127e"></script>
 <style id="milan-smooth">html{-webkit-text-size-adjust:100%;overscroll-behavior-y:none}body{-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}button,a,[role=button]{touch-action:manipulation}img,video{max-width:100%;height:auto}@media(max-width:768px){*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}</style><script src="/post-composer.js?v=1" defer></script>
 <style id="milan-scroll-fast">@media(max-width:768px){*{box-shadow:none!important;text-shadow:none!important}}</style>
 <script type="speculationrules" id="milan-speculation">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/"}},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/milan-pay*"}},{"not":{"href_matches":"/admin*"}},{"not":{"href_matches":"/chat*"}},{"not":{"href_matches":"/reset-password*"}},{"not":{"href_matches":"/verify-email*"}},{"not":{"selector_matches":"[data-no-prerender],[target=_blank],[download]"}}]},"eagerness":"moderate"}],"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/admin*"}}]},"eagerness":"moderate"}]}</script>
@@ -1636,7 +1636,7 @@ html body #milanMobileDrawer .milan-drawer-nav button:active,html body #milanMob
 })();
 </script>
 
-<script src="/assets/js/milan.js?v=one14" defer></script><script src="/follow.js?v=8" defer></script><style id="milan-hamburger-fix">
+<script src="/assets/js/milan.js?v=one13" defer></script><script src="/follow.js?v=8" defer></script><style id="milan-hamburger-fix">
 .milan-hamburger{display:none;width:44px;height:44px;font-size:22px;background:transparent;border:0;cursor:pointer;color:inherit;flex:0 0 auto}
 .milan-drawer-head{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.15)}
 .milan-drawer-head strong{flex:1;font-size:18px}
@@ -1877,6 +1877,7 @@ html:root:root body:not(.zz).milan-drawer-open,html:root:root body:not(.zz).mila
   function check(sel, place){ var el=document.querySelector(sel); if(!el){ console.warn("MILAN missing:", sel, "->", place); } }
   check(".topbar .brand", "topbar-left");
   check(".topbar .search", "topbar-center");
+  check(".topbar .top-actions", "topbar-right");
   check(".layout .leftRail", "layout-left");
   check(".layout .centerRail", "layout-center");
   check(".layout .rightRail", "layout-right");

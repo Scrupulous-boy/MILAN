@@ -87,10 +87,9 @@
       window.toast.__mi = 1;
     }
   }
-  function safeInstall() { try { install(); } catch (e) { /* alert/confirm may be read-only */ } }
-  safeInstall();
-  document.addEventListener('DOMContentLoaded', safeInstall);
-  window.addEventListener('load', function () { safeInstall(); setTimeout(safeInstall, 1500); });
+  install();
+  document.addEventListener('DOMContentLoaded', install);
+  window.addEventListener('load', function () { install(); setTimeout(install, 1500); });
 
   /* 3) page ke khud ke banaye toast / modal popup */
   function watch() {
