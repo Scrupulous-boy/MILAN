@@ -1058,6 +1058,7 @@ app.post(["/auth/reset-password", "/api/auth/reset-password"], async function (r
 
 var milanDwn = require("./milan_posts.js")(app, pool, dwnSpaceDir, path, fs, checkQuota);
 require("./milan_travel.js")(app, milanDwn);
+require("./milan_music.js")(app);
 require("./milan_billing.js")(app, pool, jwt, JWT_SECRET, fs, path);
 require("./milan_vitals.js")(app, pool, jwt, JWT_SECRET);
 require("./milan_settings.js")(app, pool, jwt, JWT_SECRET, bcrypt);

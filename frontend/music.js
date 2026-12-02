@@ -4,7 +4,7 @@ window.toast=window.toast||function(t){try{console.log("[MILAN]",t)}catch(e){}};
 (function(){
   "use strict";
   var $=function(i){return document.getElementById(i);};
-  var APP="MILAN", AUDIUS_HOSTS=["https://discoveryprovider.audius.co","https://audius-discovery-1.altego.net","https://discoveryprovider2.audius.co"];
+  var APP="MILAN", AUDIUS_HOSTS=["https://api.audius.co"];
   var engine="audius", audiusHost=null, tracks=[], idx=-1, shuffle=false, repeat=false, seeking=false;
   var audio=$("audio"); audio.volume=0.9;
   var yt=null, ytReady=false, ytPending=null, poll=null;
@@ -299,7 +299,7 @@ window.toast=window.toast||function(t){try{console.log("[MILAN]",t)}catch(e){}};
           title:decode(it.title),
           artist:decode(it.channel),
           thumb:it.thumb,
-          youtube:false
+          youtube:true
         };
       });
 
