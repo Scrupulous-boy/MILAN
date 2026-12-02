@@ -158,6 +158,21 @@ app.get(["/social/notifications", "/api/social/notifications"], async function (
     res.json(out.map(function (x) { return { type: x.type, actorDid: x.actorDid, createdAt: x.createdAt }; }));
   } catch (e) { console.error(e); res.status(500).json({ error: "Could not load notifications" }); }
 });
+app.get(["/social/summary", "/api/social/summary"], async function (req, res) {
+  try {
+    var me = await spMe(req);
+    if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var [rows] = await pool.execute("SELECT COUNT(*) AS n FROM users WHERE did <> ?", [me.did]);
+    var friends = 0, requests = 0, sent = 0;
+    (await cnList(me.did)).forEach(function (c) {
+      if (c.status === "accepted") friends++;
+      else if (c.toDid === me.did) requests++;
+      else sent++;
+    });
+    res.set("Cache-Control", "no-store");
+    res.json({ counts: { people: Number(rows[0].n) || 0, friends: friends, requests: requests, sent: sent } });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Could not load summary." }); }
+});
 /* MILAN-CONNECTIONS-ENGINE-END */
 
 /* MILAN-CHAT */

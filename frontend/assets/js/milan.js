@@ -1783,9 +1783,9 @@ async function loadSummary() {
   try {
     const e = await api("/social/summary");
     ((window.__milanLastSummary = e.counts),
-      ($("peopleCount").textContent = e.counts.people),
-      ($("postCount").textContent = e.counts.visiblePosts),
-      ($("requestCount").textContent = e.counts.requests),
+      ($("peopleCount") && ($("peopleCount").textContent = e.counts.people)),
+      ($("postCount") && e.counts.visiblePosts != null && ($("postCount").textContent = e.counts.visiblePosts)),
+      ($("requestCount") && ($("requestCount").textContent = e.counts.requests)),
       ($("notifCount").textContent = e.counts.unreadNotifications),
       updatePrivacyScore());
   } catch {}
@@ -7157,7 +7157,7 @@ async function api(e, t = {}) {
   const a = await fetch(`${API_BASE}${e}`, {
       ...t,
       cache: "no-store",
-      headers: { Accept: "application/json", ...(t.headers || {}) },
+      headers: { Accept: "application/json", ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}), ...(t.headers || {}) },
     }),
     n = await a.json().catch(() => ({}));
   if (!a.ok) {
