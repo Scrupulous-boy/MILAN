@@ -248,7 +248,6 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
     // Milan REST user provisioning compatibility routes.
     const std::vector<std::string> provisionPrefixes = {
         "/api/dwn/users/provision",
-        "/api/cloud-dwn/users/provision",
         "/api/dwn/user/provision"
     };
 
@@ -305,19 +304,12 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
     // These map to the same LevelDB-backed snapshot store.
     const std::vector<std::string> snapshotPrefixes = {
         "/api/dwn/database/",
-        "/api/cloud-dwn/database/",
-        "/api/cloud-dwn/db/",
         "/api/dwn/database/write/",
         "/api/dwn/database/read/",
         "/api/dwn/snapshot/",
-        "/api/cloud-dwn/node/database/",
         "/api/dwn/db/",
         "/api/dwn/databases/",
-        "/api/cloud-dwn/snapshot/",
-        "/api/cloud-dwn/snapshots/",
         "/api/dwn/database/snapshot/",
-        "/api/cloud-dwn/database/write/",
-        "/api/cloud-dwn/database/read/"
     };
 
     for(const auto& prefix : snapshotPrefixes){
