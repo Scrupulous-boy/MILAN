@@ -10,3 +10,4 @@ backups/
 DWN/space-*/
 .milan-frontend-watch/
 *.bak*
+!backend/.env.example
