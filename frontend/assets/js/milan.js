@@ -6086,50 +6086,7 @@ const markReadBtn = $("markReadBtn");
       }),
       window.SpeechRecognition || window.webkitSpeechRecognition)
     ) {
-      var g = document.createElement("button");
-      ((g.id = "milan-mic-btn"),
-        (g.innerHTML = "\u{1F399}\uFE0F"),
-        (g.title = "Voice to Text (hold to dictate)"),
-        document.body.appendChild(g));
-      var v = new (
-        window.SpeechRecognition || window.webkitSpeechRecognition
-      )();
-      ((v.continuous = !1), (v.interimResults = !1));
-      var x = !1;
-      ((v.onresult = function (h) {
-        var A = h.results[0][0].transcript,
-          _ = e(".composer textarea") || e("#postText");
-        (_ &&
-          ((_.value += (_.value ? " " : "") + A),
-          _.dispatchEvent(new Event("input"))),
-          a(
-            '\u{1F399}\uFE0F "' +
-              A.slice(0, 40) +
-              (A.length > 40 ? "..." : "") +
-              '"',
-          ),
-          g.classList.remove("recording"),
-          (x = !1),
-          (g.innerHTML = "\u{1F399}\uFE0F"));
-      }),
-        (v.onerror = function () {
-          (g.classList.remove("recording"),
-            (x = !1),
-            (g.innerHTML = "\u{1F399}\uFE0F"),
-            a("Mic error \u2014 check permissions"));
-        }),
-        (g.onclick = function () {
-          x
-            ? (v.stop(),
-              g.classList.remove("recording"),
-              (g.innerHTML = "\u{1F399}\uFE0F"),
-              (x = !1))
-            : (v.start(),
-              g.classList.add("recording"),
-              (g.innerHTML = "\u23F9\uFE0F"),
-              (x = !0),
-              a("\u{1F399}\uFE0F Listening..."));
-        }));
+      /* MILAN-ONE: floating mic button removed */
     }
     ((window.milanSpeak = function (h, A) {
       if (!window.speechSynthesis)

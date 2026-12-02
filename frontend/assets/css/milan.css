@@ -6041,11 +6041,6 @@ button.ma-fab {
   width: 48px !important;
   height: 48px !important;
 }
-#milan-mic-btn {
-  inset: auto 14px 110px auto !important;
-  width: 48px !important;
-  height: 48px !important;
-}
 button.mcm-fab {
   inset: auto 14px 204px auto !important;
   width: 48px !important;
@@ -17395,13 +17390,6 @@ html body div.app {
     margin-right: 8px !important;
   }
 }
-#milan-mic-btn {
-  position: fixed !important;
-  inset: auto auto 84px 50% !important;
-  transform: translate(-50%) !important;
-  margin: 0 !important;
-  z-index: 4000 !important;
-}
 html body.mlp {
   display: block !important;
   overflow-x: hidden !important;
@@ -17611,12 +17599,6 @@ html body .milan-semhint {
   opacity: 0.9;
 }
 @media (min-width: 781px) {
-  html body #milan-mic-btn {
-    left: auto !important;
-    right: 24px !important;
-    bottom: 92px !important;
-    transform: none !important;
-  }
   html body [id^="milanControlFa"] {
     right: 20px !important;
     bottom: 20px !important;
