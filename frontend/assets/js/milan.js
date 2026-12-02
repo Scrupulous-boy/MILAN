@@ -1431,12 +1431,10 @@ function toggleTheme() {
 }
 async function health() {
   try {
-    const e = await fetchWithTimeout("/api/cloud-dwn/status", {}, 8e3).then(
-        (a) => a.json(),
-      ),
-      t = (e.cloudDwn?.mode || "cloud").replace(/-/g, " ");
-    (($("health").textContent = e.ok ? "Cloud DWN online" : "API issue"),
-      ($("health").title = t + " \u2022 " + (e.cloudDwn?.root || "")));
+    /* no legacy cloud-DWN status endpoint: show the browser's own online state */
+    const on = navigator.onLine !== false;
+    $("health").textContent = on ? "MILAN online" : "Offline";
+    $("health").title = on ? "Connected" : "No internet connection";
   } catch {
     $("health").textContent = "API offline";
   }
@@ -4109,10 +4107,6 @@ const markReadBtn = $("markReadBtn");
               "milan-android-safe",
             ));
       } catch {}
-    else
-      (e("/milan-new-era-ui-settings.js?v=20260530v92"),
-        e("/milan-desktop-video-upload-ui.js?v=20260530v93"),
-        e("/milan-product-grade-ui.js?v=20260530v94"));
     function e(t) {
       var a = document.createElement("script");
       ((a.async = !1), (a.src = t), document.body.appendChild(a));
@@ -7658,7 +7652,7 @@ Post: ` + I,
           (k.dataset.dwnConnection = p),
           (k.title =
             p === "connected"
-              ? "Voroa PostgreSQL core storage is reachable. Signed DWN protocol execution is not integrated."
+              ? "Your MILAN space is connected."
               : "Cloud storage configuration or authenticated profile check needs attention."));
       };
     async function L() {
@@ -7667,28 +7661,6 @@ Post: ` + I,
       if (p) {
         ((i = !0), b("connecting"));
         try {
-          const k = await fetch(t, {
-              method: "GET",
-              cache: "no-store",
-              headers: {
-                Authorization: "Bearer " + p,
-                Accept: "application/json",
-                "Cache-Control": "no-cache",
-              },
-            }),
-            M = await k.json().catch(() => ({}));
-          if (
-            !k.ok ||
-            M?.ok !== !0 ||
-            M?.mode !== "voroa-postgresql" ||
-            M?.storage?.mode !== "voroa-postgresql" ||
-            M?.storage?.voroaDatabaseReachable !== !0
-          )
-            throw new Error(
-              "Voroa PostgreSQL core storage is not reachable (HTTP " +
-                k.status +
-                ").",
-            );
           const D = await fetch(a, {
               method: "GET",
               cache: "no-store",
