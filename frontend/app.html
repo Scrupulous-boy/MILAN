@@ -2524,6 +2524,7 @@ addEventListener("resize",later);
 <style id="app-left-own-scroll">@media (min-width:1001px){html body.map.mtb-on aside.leftRail.leftRail.leftRail{overflow-y:auto!important;overscroll-behavior:contain!important;overscroll-behavior-y:contain!important;-webkit-overflow-scrolling:touch}}</style>
 <style id="app-shell">
 @media (min-width:1001px){
+/*app-shell-rows*/html body.app-shell main.layout.layout.layout{grid-template-rows:minmax(0,1fr)!important;align-content:stretch!important}html body.app-shell main.layout.layout.layout>.centerRail,html body.app-shell main.layout.layout.layout>aside.rightRail{min-height:0!important}
 body.app-shell .centerRail>*{flex-shrink:0!important}
 body.app-shell .centerRail,body.app-shell aside.rightRail{scrollbar-width:thin;scrollbar-color:transparent transparent}
 body.app-shell .centerRail:hover,body.app-shell aside.rightRail:hover{scrollbar-color:rgba(245,158,11,.35) transparent}
@@ -2565,6 +2566,21 @@ html body.map :is(.composer,.milan-home-feed,.heroIntro,.right-card,aside.leftRa
 html body.map #milanFeedList>*{content-visibility:auto;contain-intrinsic-size:auto 360px}
 }
 </style>
+<script id="app-center-scroll">(function(){
+var MQ=matchMedia("(min-width:1001px)"),t=0,ob=null;
+function put(S,k,v){if(S.getPropertyValue(k)!==v||S.getPropertyPriority(k)!=="important")S.setProperty(k,v,"important")}
+function fix(){var C=document.querySelector(".centerRail");if(!C)return;var S=C.style;
+ if(!ob){ob=new MutationObserver(later);ob.observe(C,{attributes:true,attributeFilter:["style"]})}
+ if(!MQ.matches){if(C.hasAttribute("data-acs")){["height","max-height","min-height","overflow-y"].forEach(function(k){S.removeProperty(k)});C.removeAttribute("data-acs")}return}
+ var top=Math.max(0,C.getBoundingClientRect().top),h=Math.max(300,Math.floor(innerHeight-top-12))+"px";
+ put(S,"height",h);put(S,"max-height",h);put(S,"min-height","0px");put(S,"overflow-y","auto");
+ if(!C.hasAttribute("data-acs"))C.setAttribute("data-acs","1")}
+function later(){clearTimeout(t);t=setTimeout(fix,60)}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",fix);else fix();
+addEventListener("load",function(){fix();[300,1800,4300,6200].forEach(function(d){setTimeout(fix,d)})});
+addEventListener("resize",later);
+(MQ.addEventListener?MQ.addEventListener("change",later):MQ.addListener(later));
+})();</script>
 </body>
 </html>
 
