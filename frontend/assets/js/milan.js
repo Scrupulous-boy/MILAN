@@ -6546,7 +6546,7 @@ const markReadBtn = $("markReadBtn");
         "color:#f59e0b;font-weight:900;font-size:13px;background:rgba(245,158,11,0.1);padding:4px 8px;border-radius:6px;",
       ));
   })(),
-  (function () {
+  (() => { try { (function () {
     "use strict";
     var e = {
         model: "claude-sonnet-4-20250514",
@@ -7080,7 +7080,7 @@ Post: ` + I,
         "%c[MILAN AI V5] \u{1F680} Full AI System Active \u2014 Real Claude API Integration",
         "color:#d946ef;font-weight:900;font-size:13px;background:rgba(217,70,239,0.1);padding:6px 12px;border-radius:8px;",
       ));
-  })(),
+  })(); } catch (milanAiError) { /* AI V5 panel is not on this page */ } })(),
   (function () {
     const e = (a, n = !1) => {
       const i = document.getElementById("authMsg");
