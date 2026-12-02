@@ -1033,7 +1033,7 @@ body{
   <meta name="msapplication-TileColor" content="#050e2b">
   <meta name="msapplication-config" content="/browserconfig.xml?v=20261108-brand1">
 
-<link rel="stylesheet" href="/milan.min.css?v=1"><style id="milan-app-login-fix">
+<link rel="stylesheet" href="/assets/css/milan.css?v=one1"><style id="milan-app-login-fix">
 #loginPage,.login-page,.auth-page,#authGate,.login-container,.login-wrap{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;min-height:100vh!important;min-height:100dvh!important;padding:20px!important;background:#f8fafc!important;box-sizing:border-box!important}
 #loginPage .card,.login-page .card,.auth-page .card,.login-card,.auth-card{width:100%!important;max-width:420px!important;padding:24px!important;border-radius:20px!important;background:#fff!important;box-shadow:0 10px 30px rgba(0,0,0,0.1)!important}
 #loginPage input,.login-page input,.auth-page input,.login-card input,.auth-card input{width:100%!important;padding:12px!important;border-radius:10px!important;margin:8px 0!important;border:1px solid #e2e8f0!important;box-sizing:border-box!important;font-size:16px!important}
@@ -1065,7 +1065,7 @@ pre{max-width:100%;overflow-x:auto}
 </style>
 <script src="/login-fix.js?v=20261127e"></script>
 <style id="milan-smooth">html{-webkit-text-size-adjust:100%;overscroll-behavior-y:none}body{-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}button,a,[role=button]{touch-action:manipulation}img,video{max-width:100%;height:auto}@media(max-width:768px){*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}</style><script src="/post-composer.js?v=1" defer></script>
-<style id="milan-scroll-fast">@media(max-width:768px){*{box-shadow:none!important;text-shadow:none!important}}</style><style id="milan-vt">@view-transition{navigation:auto}::view-transition-old(root),::view-transition-new(root){animation-duration:.3s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}</style>
+<style id="milan-scroll-fast">@media(max-width:768px){*{box-shadow:none!important;text-shadow:none!important}}</style>
 <script type="speculationrules" id="milan-speculation">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/"}},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/milan-pay*"}},{"not":{"href_matches":"/admin*"}},{"not":{"href_matches":"/chat*"}},{"not":{"href_matches":"/reset-password*"}},{"not":{"href_matches":"/verify-email*"}},{"not":{"selector_matches":"[data-no-prerender],[target=_blank],[download]"}}]},"eagerness":"moderate"}],"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}},{"not":{"href_matches":"/*logout*"}},{"not":{"href_matches":"/admin*"}}]},"eagerness":"moderate"}]}</script>
 <script src="/milan-scroller.js?v=20261130c" defer id="milan-scroller"></script>
 <script src="/milan-vitals.js?v=1" defer id="milan-vitals"></script>
@@ -1636,7 +1636,7 @@ html body #milanMobileDrawer .milan-drawer-nav button:active,html body #milanMob
 })();
 </script>
 
-<script src="/milan.min.js?v=1" defer></script><script src="/follow.js?v=8" defer></script><style id="milan-hamburger-fix">
+<script src="/assets/js/milan.js?v=one1" defer></script><script src="/follow.js?v=8" defer></script><style id="milan-hamburger-fix">
 .milan-hamburger{display:none;width:44px;height:44px;font-size:22px;background:transparent;border:0;cursor:pointer;color:inherit;flex:0 0 auto}
 .milan-drawer-head{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.15)}
 .milan-drawer-head strong{flex:1;font-size:18px}
@@ -2524,7 +2524,6 @@ addEventListener("resize",later);
 <style id="app-left-own-scroll">@media (min-width:1001px){html body.map.mtb-on aside.leftRail.leftRail.leftRail{overflow-y:auto!important;overscroll-behavior:contain!important;overscroll-behavior-y:contain!important;-webkit-overflow-scrolling:touch}}</style>
 <style id="app-shell">
 @media (min-width:1001px){
-/*app-shell-rows*/html body.app-shell main.layout.layout.layout{grid-template-rows:minmax(0,1fr)!important;align-content:stretch!important}html body.app-shell main.layout.layout.layout>.centerRail,html body.app-shell main.layout.layout.layout>aside.rightRail{min-height:0!important}
 body.app-shell .centerRail>*{flex-shrink:0!important}
 body.app-shell .centerRail,body.app-shell aside.rightRail{scrollbar-width:thin;scrollbar-color:transparent transparent}
 body.app-shell .centerRail:hover,body.app-shell aside.rightRail:hover{scrollbar-color:rgba(245,158,11,.35) transparent}
@@ -2566,21 +2565,6 @@ html body.map :is(.composer,.milan-home-feed,.heroIntro,.right-card,aside.leftRa
 html body.map #milanFeedList>*{content-visibility:auto;contain-intrinsic-size:auto 360px}
 }
 </style>
-<script id="app-center-scroll">(function(){
-var MQ=matchMedia("(min-width:1001px)"),t=0,ob=null;
-function put(S,k,v){if(S.getPropertyValue(k)!==v||S.getPropertyPriority(k)!=="important")S.setProperty(k,v,"important")}
-function fix(){var C=document.querySelector(".centerRail");if(!C)return;var S=C.style;
- if(!ob){ob=new MutationObserver(later);ob.observe(C,{attributes:true,attributeFilter:["style"]})}
- if(!MQ.matches){if(C.hasAttribute("data-acs")){["height","max-height","min-height","overflow-y"].forEach(function(k){S.removeProperty(k)});C.removeAttribute("data-acs")}return}
- var top=Math.max(0,C.getBoundingClientRect().top),h=Math.max(300,Math.floor(innerHeight-top-12))+"px";
- put(S,"height",h);put(S,"max-height",h);put(S,"min-height","0px");put(S,"overflow-y","auto");
- if(!C.hasAttribute("data-acs"))C.setAttribute("data-acs","1")}
-function later(){clearTimeout(t);t=setTimeout(fix,60)}
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",fix);else fix();
-addEventListener("load",function(){fix();[300,1800,4300,6200].forEach(function(d){setTimeout(fix,d)})});
-addEventListener("resize",later);
-(MQ.addEventListener?MQ.addEventListener("change",later):MQ.addListener(later));
-})();</script>
 </body>
 </html>
 

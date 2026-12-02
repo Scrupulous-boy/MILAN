@@ -1,1 +1,0 @@
--- DWN initial schema placeholder

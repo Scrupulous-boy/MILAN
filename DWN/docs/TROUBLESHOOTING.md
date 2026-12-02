@@ -1,4 +1,4 @@
 # Troubleshooting
-- DB fails: check DATABASE_URL
-- 429: increase rate limit
-- 401: sign did:key messages
+- Storage fails to open: check `DWN_LEVELDB_PATH` exists and is writable by the service user.
+- 429: increase `DWN_RATE_LIMIT`.
+- 401: sign did:key messages.

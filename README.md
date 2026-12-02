@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,20,24&height=220&section=header&text=MILAN&fontSize=84&fontColor=ffffff&animation=fadeIn&desc=Your%20identity.%20Your%20data.%20Your%20rules.&descSize=20&descAlignY=72" alt="MILAN" width="100%"/>
+<img src="frontend/assets/milan-logo-circle-216.webp" width="120" alt="MILAN"/>
+
+# MILAN
 
 ### Privacy-first decentralized social platform, built on Web5
 
@@ -15,7 +17,7 @@
 <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="JavaScript"/>
 <img src="https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js"/>
 <img src="https://img.shields.io/badge/C++-00599C?style=flat-square&logo=cplusplus&logoColor=white" alt="C++"/>
-<img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL"/>
+<img src="https://img.shields.io/badge/LevelDB-2E7D32?style=flat-square" alt="LevelDB"/>
 <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker"/>
 <img src="https://img.shields.io/badge/Nginx-009639?style=flat-square&logo=nginx&logoColor=white" alt="Nginx"/>
 <img src="https://img.shields.io/badge/WebAuthn-Passkeys-FF6A00?style=flat-square" alt="WebAuthn"/>
@@ -71,7 +73,7 @@ flowchart LR
     N --> F[Frontend<br/>PWA assets]
     B --> D[DWN<br/>C++ server]
     D --> L[(LevelDB)]
-    D --> P[(PostgreSQL)]
+    D --> P[(LevelDB)]
     U -. DID + Passkey .-> B
 ~~~
 
@@ -81,7 +83,7 @@ flowchart LR
 MILAN/
 ├── frontend/   PWA client (HTML, CSS, JS, service worker, manifest)
 ├── backend/    Node.js API server
-├── DWN/        Decentralized Web Node (C++, LevelDB / PostgreSQL)
+├── DWN/        Decentralized Web Node (C++, LevelDB)
 │   ├── src/        server, auth, DID, records, storage
 │   ├── include/    public headers
 │   ├── docs/       architecture, database, security
@@ -138,6 +140,5 @@ Contributions are welcome.
 
 **MILAN** · Built for a user-owned web
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,20,24&height=100&section=footer" width="100%" alt=""/>
 
 </div>

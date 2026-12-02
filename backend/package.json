@@ -1,45 +1,22 @@
 {
   "name": "milan-decentralized-social-space",
   "version": "70.0.0",
-  "description": "MILAN V7 — Sober premium UI, GEO/AI SEO (founder Nitesh Pandey), welcome email (support@milanlife.in), modern media upload, AI writing assist, premium About/Privacy/Terms/Admin",
-  "main": "server.js",
+  "description": "MILAN backend: Express API on AWS EC2 (MariaDB/MySQL users, per-user C++ DWN engines, Amazon SES mail, Amazon Bedrock AI)",
+  "main": "assets/milan_backend.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js",
-    "mail:test": "node scripts/test-mail.js",
-    "mail:diagnose": "node scripts/smtp-diagnose.js",
-    "build": "node -e \"console.log('MILAN V3 Engagement Engine — 500 Techniques Active ✦')\""
+    "start": "node assets/milan_backend.js",
+    "check": "node --check assets/milan_backend.js && node --check assets/milan_posts.js && node --check assets/milan_rag.js && node --check assets/milan_settings.js && node --check assets/milan_billing.js && node --check assets/milan_vitals.js && node --check assets/ai-routes.js"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1181.0",
     "@simplewebauthn/server": "^14.1.0",
-    "@supabase/supabase-js": "^2.112.3",
-    "@tbd54566975/dwn-sdk-js": "^0.5.2",
-    "@vercel/kv": "^3.0.0",
-    "@web5/crypto": "^1.0.6",
-    "@web5/dids": "^1.2.0",
     "bcryptjs": "^2.4.3",
-    "compression": "^1.7.5",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.7",
     "express": "^4.22.3",
-    "ffmpeg-static": "^5.2.0",
-    "ffprobe-static": "^3.1.0",
-    "ioredis": "^6.0.0",
     "jsonwebtoken": "^9.0.3",
     "mysql2": "^3.24.6",
-    "nodemailer": "^6.9.14",
-    "ws": "^8.21.0"
-  },
-  "overrides": {
-    "uuid": "^11.1.0"
+    "nodemailer": "^6.9.14"
   },
   "engines": {
     "node": ">=18.0.0"
-  },
-  "allowScripts": {
-    "classic-level": true,
-    "ffmpeg-static": true,
-    "ffprobe-static": true
   }
 }
