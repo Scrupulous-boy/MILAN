@@ -5,7 +5,7 @@
   "url": "https://milanlife.in",
   "architecture": {
     "frontend": "Static HTML, CSS, JavaScript and assets in frontend/.",
-    "api": "Express application in backend/assets/milan_backend.js serves the API (nginx proxies /api to Node on port 5000).",
+    "api": "Express application in backend/assets/milan_backend.js serves the API (nginx proxies /api to Node on port 5001).",
     "persistence": "MariaDB/MySQL on AWS EC2 holds user accounts (email, password hash, DID, space ID); each user's posts, chats and media live in their own LevelDB-backed C++ DWN engine.",
     "identity": "DID and per-user space identifiers provide logical application namespacing; they do not by themselves prove protocol-level DWN isolation.",
     "realDwnProtocol": {
