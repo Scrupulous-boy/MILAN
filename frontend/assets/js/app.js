@@ -403,7 +403,7 @@
     d.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;z-index:99999;max-width:90vw";
     document.body.appendChild(d); setTimeout(function(){ d.remove(); }, 2600);
   }
-  function go(key, label){ if (PAGES[key]) { window.location.href = "/" + PAGES[key]; } else { toast(label + " abhi available nahi hai"); } }
+  function go(key, label){ if (PAGES[key]) { window.location.href = "/" + PAGES[key]; } else { toast(label + " is not available yet"); } }
   function norm(s){ return (s || "").toLowerCase().replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim(); }
   function feed(){ var f = document.getElementById("milanHomeFeed"); if (f) f.scrollIntoView({behavior:"smooth", block:"start"}); }
   function setActive(btn){
@@ -436,7 +436,7 @@
         b.addEventListener("click", function(){
           setActive(b);
           var pn = document.getElementById("milanTravelPanel");
-          if (pn) { pn.classList.add("open"); } else { toast("Travel Agent abhi available nahi hai"); }
+          if (pn) { pn.classList.add("open"); } else { toast("Travel Agent is not available yet"); }
         });
         return;
       }
@@ -528,7 +528,7 @@
 ;
 /* ---- from app.html <script id=milan-structure-js> (was L878) ---- */
 (function(){
-  // DOM check - component sahi jagah hai ya nahi
+  // DOM check - is each component in the right place?
   function check(sel, place){ var el=document.querySelector(sel); if(!el){ console.warn("MILAN missing:", sel, "->", place); } }
   check(".topbar .brand", "topbar-left");
   check(".topbar .search", "topbar-center");

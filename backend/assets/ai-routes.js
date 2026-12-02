@@ -1,7 +1,7 @@
 const KEY = () => process.env.GEMINI_API_KEY;
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 async function ask(prompt) {
-  if (!KEY()) throw new Error('GEMINI_API_KEY set nahi hai');
+  if (!KEY()) throw new Error('GEMINI_API_KEY is not set');
   const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': KEY() },
@@ -34,7 +34,7 @@ module.exports = function (app, express) {
     const hourCounts = Array.from({ length: 24 }, (_, h) => ({ 8: 5, 9: 9, 10: 6, 12: 6, 13: 5, 18: 7, 19: 9, 20: 12, 21: 10, 22: 6 }[h] || 1));
     s.json({ success: true, recommendation: {
       primary: { hour: 20, label: '8:00 PM' }, secondary: { hour: 9, label: '9:00 AM' },
-      hourCounts, source: 'global_default', message: 'Shaam aur subah ke time par engagement sabse zyada hota hai.'
+      hourCounts, source: 'global_default', message: 'Engagement is usually highest in the morning and evening.'
     } });
   });
 
