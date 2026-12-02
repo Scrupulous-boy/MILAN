@@ -7496,3 +7496,44 @@ function bind() {
     getToken() && window.location.replace("/app.html");
   } catch {}
 }
+
+/* MILAN-ONE: push notifications (follow requests, accepted requests, new messages). */
+;(function () {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+  var KEY_HIDE = "milan_push_prompt_hidden_until";
+  function tok() { try { return getToken(); } catch (e) { return ""; } }
+  function b64(s) { var p = "=".repeat((4 - s.length % 4) % 4), r = (s + p).replace(/-/g, "+").replace(/_/g, "/"), raw = atob(r), a = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) a[i] = raw.charCodeAt(i); return a; }
+  function post(path, body) { return fetch(path, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok() }, body: JSON.stringify(body || {}) }); }
+  async function subscribe(test) {
+    var k = await (await fetch("/api/push/key", { cache: "no-store" })).json();
+    if (!k.enabled || !k.publicKey) return false;
+    var reg = await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(k.publicKey) });
+    var r = await post("/api/push/subscribe", { subscription: sub.toJSON() });
+    if (r.ok && test) post("/api/push/test");
+    return r.ok;
+  }
+  function banner() {
+    if (document.getElementById("milanPushAsk")) return;
+    var d = document.createElement("div"); d.id = "milanPushAsk"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Turn on notifications");
+    d.style.cssText = "position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;width:min(440px,calc(100vw - 24px));display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:18px;border:1px solid rgba(251,191,36,.35);background:linear-gradient(145deg,#0f172a,#111827);color:#eaf0ff;box-shadow:0 18px 50px rgba(0,0,0,.45);font:500 14px/1.4 Inter,system-ui,sans-serif";
+    d.innerHTML = '<div style="font-size:22px" aria-hidden="true">🔔</div><div style="flex:1;min-width:0"><b style="display:block;color:#fff">Turn on notifications</b><span style="color:#aab5ce;font-size:12.5px">Know when someone follows you or sends you a message.</span></div><button type="button" data-a="no" style="background:none;border:0;color:#8fa1c7;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;padding:8px">Not now</button><button type="button" data-a="yes" style="border:0;border-radius:12px;padding:9px 14px;font:800 13px Inter,system-ui,sans-serif;color:#071020;background:linear-gradient(135deg,#f59e0b,#fbbf24);cursor:pointer">Turn on</button>';
+    d.addEventListener("click", async function (e) {
+      var a = e.target && e.target.getAttribute && e.target.getAttribute("data-a"); if (!a) return;
+      d.remove();
+      if (a === "no") { try { localStorage.setItem(KEY_HIDE, String(Date.now() + 7 * 864e5)); } catch (x) {} return; }
+      try { var p = await Notification.requestPermission(); if (p === "granted") await subscribe(true); } catch (x) { console.warn("push:", x && x.message); }
+    });
+    document.body.appendChild(d);
+  }
+  function start() {
+    if (!tok()) return;
+    if (Notification.permission === "granted") { subscribe(false).catch(function () {}); return; }
+    if (Notification.permission !== "default") return;
+    var until = 0; try { until = Number(localStorage.getItem(KEY_HIDE) || 0); } catch (x) {}
+    if (Date.now() < until) return;
+    setTimeout(banner, 4000);
+  }
+  if (document.readyState === "complete") start(); else window.addEventListener("load", start);
+})();

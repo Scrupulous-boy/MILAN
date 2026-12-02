@@ -19,3 +19,16 @@ self.addEventListener('fetch',function(e){
   e.respondWith(caches.match(req).then(function(hit){return hit||n2.then(function(r){return r||Response.error()})}));
   e.waitUntil(n2)}
 });
+/* MILAN-ONE: Web Push - follow requests, accepted requests, new messages. */
+self.addEventListener('push',function(e){
+  var d={};try{d=e.data?e.data.json():{};}catch(x){d={body:e.data?e.data.text():''};}
+  e.waitUntil(self.registration.showNotification(d.title||'MILAN',{body:d.body||'',icon:'/assets/favicon-192x192.png?v=20261108-brand1',badge:'/assets/favicon-96x96.png?v=20261108-brand1',tag:d.tag||'milan',renotify:true,data:{url:d.url||'/app.html'},timestamp:d.ts||Date.now()}));
+});
+self.addEventListener('notificationclick',function(e){
+  e.notification.close();
+  var url=new URL((e.notification.data&&e.notification.data.url)||'/app.html',self.location.origin).href;
+  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(function(list){
+    for(var i=0;i<list.length;i++){var c=list[i];if(c.url.indexOf(self.location.origin)===0&&'focus' in c){return c.focus().then(function(w){return w&&w.navigate?w.navigate(url):w;}).catch(function(){return clients.openWindow(url);});}}
+    return clients.openWindow(url);
+  }));
+});
