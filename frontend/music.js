@@ -99,7 +99,7 @@ window.toast=window.toast||function(t){try{console.log("[MILAN]",t)}catch(e){}};
 
     $("npTitle").textContent=t.title||"";
     $("npArtist").textContent=t.artist||"";
-    document.title=(t.title||"MILAN Music")+" · MILAN Music";
+    document.title=t.title?t.title+" — MILAN Music":"Music — MILAN";
 
     mark();
     setMedia(t);
