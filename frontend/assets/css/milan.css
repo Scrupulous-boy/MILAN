@@ -17835,3 +17835,25 @@ body.map.milan-shell-in main.layout {
 @media (prefers-reduced-motion: reduce) {
   .mtravel-panel.open, .mtravel-panel[data-state="live"] .mtravel-pulse { animation: none; }
 }
+
+/* ============================================================
+   MILAN-ONE — Music search in the top bar (music.html)
+   ============================================================ */
+html:root:root body.mz-search-in-bar .music-topbar { display: none !important; }
+html:root:root body.mz-search-in-bar #mp-bar .music-search-shell {
+  position: relative;
+  flex: 1 1 auto;
+  max-width: 560px;
+  margin: 0 18px;
+}
+html:root:root body.mz-search-in-bar #mp-bar .music-search-shell input {
+  height: 42px;
+  border-radius: 13px;
+  font-size: 15px;
+}
+html:root:root body.mz-search-in-bar #mp-bar .mz-sug { top: 48px; }
+@media (max-width: 600px) {
+  html:root:root body.mz-search-in-bar #mp-bar .mp-brand span { display: none !important; }
+  html:root:root body.mz-search-in-bar #mp-bar .music-search-shell { margin: 0 10px; }
+  html:root:root body.mz-search-in-bar #mp-bar .music-search-shell input { height: 40px; font-size: 16px; }
+}

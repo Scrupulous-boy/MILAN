@@ -546,3 +546,19 @@ window.toast=window.toast||function(t){try{console.log("[MILAN]",t)}catch(e){}};
   }
 
 })();
+
+/* MILAN-ONE: the music search lives in the site top bar (#mp-bar, built by milan-nav.js),
+   not in a separate strip under it. Styles: assets/css/milan.css "Music search in top bar". */
+(function () {
+  var tries = 0;
+  function move() {
+    var bar = document.getElementById("mp-bar");
+    var shell = document.querySelector(".music-topbar .music-search-shell");
+    if (!bar || !shell) { if (++tries < 100) setTimeout(move, 30); return; }
+    var burger = bar.querySelector(".mp-burger");
+    bar.insertBefore(shell, burger || null);
+    document.body.classList.add("mz-search-in-bar");
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", move);
+  else move();
+})();
