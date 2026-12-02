@@ -22,7 +22,7 @@ self.addEventListener('fetch',function(e){
 /* MILAN-ONE: Web Push - follow requests, accepted requests, new messages. */
 self.addEventListener('push',function(e){
   var d={};try{d=e.data?e.data.json():{};}catch(x){d={body:e.data?e.data.text():''};}
-  e.waitUntil(self.registration.showNotification(d.title||'MILAN',{body:d.body||'',icon:'/assets/favicon-192x192.png?v=20261108-brand1',badge:'/assets/favicon-96x96.png?v=20261108-brand1',tag:d.tag||'milan',renotify:true,data:{url:d.url||'/app.html'},timestamp:d.ts||Date.now()}));
+  e.waitUntil(self.registration.showNotification(d.title||'MILAN',{body:d.body||'',icon:'/assets/favicon-192x192.png?v=20261108-brand1',badge:'/assets/notification-badge.png?v=1',tag:d.tag||'milan',renotify:true,data:{url:d.url||'/app.html'},timestamp:d.ts||Date.now()}));
 });
 self.addEventListener('notificationclick',function(e){
   e.notification.close();
