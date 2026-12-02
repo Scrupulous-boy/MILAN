@@ -1669,7 +1669,7 @@ async function boot() {
               renderMe(),
               e && (window.__milanFeedLimit = 5),
               await loadFeed(),
-              renderSaved(),
+              (function () { try { renderSaved(); } catch (x) {} })(),
               document.body.classList.remove(
                 "milan-app-opening",
                 "milan-app-opening",
@@ -1915,6 +1915,7 @@ function syncFeedPaginationUi() {
           : "Load more posts")));
 }
 async function loadFeed() {
+  return; /* legacy /api/social/feed is gone: the feed is rendered by the posts module (#mcFeed, /api/posts) */
   window.__milanPendingPosts = window.__milanPendingPosts || [];
   const e = feedPageDescriptor(),
     t = (window.__feedSeq = (window.__feedSeq || 0) + 1),
