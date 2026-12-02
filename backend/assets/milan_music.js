@@ -35,7 +35,7 @@ module.exports = function (app) {
     if (hit && Date.now() - hit.at < TTL) { res.set("Cache-Control", "public, max-age=600"); return res.json({ items: hit.items, cached: true }); }
     if (limited(req.ip || "?")) return res.status(429).json({ error: "Too many searches, try again in a few minutes", items: [] });
     try {
-      var u = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=24&safeSearch=moderate&q=" + encodeURIComponent(q) + "&key=" + encodeURIComponent(KEY);
+      var u = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&videoSyndicated=true&maxResults=24&safeSearch=moderate&q=" + encodeURIComponent(q) + "&key=" + encodeURIComponent(KEY);
       var r = await getJson(u), j = r.json;
       if (!r.ok) { console.error("music search", r.status, j && j.error && j.error.message); return res.status(r.status === 403 ? 429 : 502).json({ error: "YouTube search unavailable", items: [] }); }
       var items = (j.items || []).filter(function (it) { return it.id && it.id.videoId; }).map(function (it) {

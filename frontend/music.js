@@ -14,19 +14,21 @@ window.toast=window.toast||function(t){try{console.log("[MILAN]",t)}catch(e){}};
   function decode(s){var t=document.createElement("textarea");t.innerHTML=String(s||"");return t.value;}
   function withTimeout(p,ms){return new Promise(function(res,rej){var tm=setTimeout(function(){rej(new Error("timeout"));},ms);p.then(function(v){clearTimeout(tm);res(v);},function(e){clearTimeout(tm);rej(e);});});}
 
+  var ytErrs=0;
   /* ── YouTube IFrame API ───────────────────────────────── */
   window.onYouTubeIframeAPIReady=function(){
     yt=new YT.Player("ytplayer",{height:"54",width:"96",playerVars:{controls:0,disablekb:1,modestbranding:1,rel:0,playsinline:1},
       events:{onReady:function(){ytReady=true; if(ytPending){var p=ytPending;ytPending=null;ytLoad(p);}},
+        onError:function(){ ytErrs++; var n=$("note"); if(n){n.style.display="block"; n.textContent=ytErrs>4?"These songs can't be played here right now. Try another search.":"This song can't be played here, playing the next one…";} if(ytErrs<=4&&tracks.length>1) setTimeout(next,1200); },
         onStateChange:function(e){
-          if(e.data===YT.PlayerState.PLAYING){$("playBtn").textContent="⏸"; startPoll();}
+          if(e.data===YT.PlayerState.PLAYING){$("playBtn").textContent="⏸"; startPoll(); ytErrs=0; var n=$("note"); if(n)n.style.display="none";}
           else if(e.data===YT.PlayerState.PAUSED){$("playBtn").textContent="▶";}
           else if(e.data===YT.PlayerState.ENDED){ if(repeat){yt.seekTo(0);yt.playVideo();} else next(); }
         }}});
   };
   function loadYTApi(){
     if(window.YT&&window.YT.Player){
-      window.onYouTubeIframeAPIReady();
+      if(typeof yt==="undefined"||!yt) window.onYouTubeIframeAPIReady();
       return;
     }
     if(document.getElementById("milan-youtube-api")) return;
@@ -38,6 +40,7 @@ window.toast=window.toast||function(t){try{console.log("[MILAN]",t)}catch(e){}};
     document.head.appendChild(s);
   }
   function ytLoad(id){ if(!ytReady){ytPending=id;return;} yt.loadVideoById(id); yt.setVolume(parseInt($("vol").value,10)); }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",loadYTApi);else setTimeout(loadYTApi,0);
   function startPoll(){ clearInterval(poll); poll=setInterval(function(){
       if(engine!=="youtube"||!yt||!yt.getDuration)return; var d=yt.getDuration(),c=yt.getCurrentTime();
       if(d){ $("fill").style.width=(c/d*100)+"%"; $("dot").style.left=(c/d*100)+"%"; $("cur").textContent=fmt(c); $("dur").textContent=fmt(d); }
