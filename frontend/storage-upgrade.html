@@ -74,10 +74,10 @@ summary{cursor:pointer;font-weight:800;color:#f7f9ff}details p{margin:10px 0 0}
   <div class="grid" id="plans"></div>
   <div id="orders"></div>
   <h2>Questions</h2>
-  <details><summary>How do I pay?</summary><p>Choose a plan, pay the amount with any UPI app such as Google Pay, PhonePe, Paytm or BHIM, then enter the transaction ID (UTR) shown in your app. We verify the payment and upgrade your storage, usually within 24 hours.</p></details>
-  <details><summary>Is my payment safe?</summary><p>You pay directly from your own UPI app. MILAN never sees your bank details or your UPI PIN.</p></details>
+  <details><summary>How do I pay?</summary><p>Choose a plan and tap the button. A secure Razorpay checkout opens where you can pay with a credit or debit card (Visa, Mastercard, RuPay or Amex, including international cards), UPI, netbanking or a wallet. Your storage is upgraded instantly once the payment succeeds.</p></details>
+  <details><summary>Is my payment safe?</summary><p>Payments are processed by Razorpay, a payment aggregator authorised by the Reserve Bank of India. You enter your card or bank details on Razorpay&#39;s secure checkout. MILAN never sees or stores them.</p></details>
   <details><summary>What happens after one year?</summary><p>You can renew at any time and the new year is added to your current one. If you do not renew, your account returns to the free 1.5 GB. Your existing files stay, but you cannot add more until you are under the free limit.</p></details>
-  <details><summary>Something went wrong with my payment</summary><p>Email <a href="mailto:support@milanlife.in" style="color:#8fb0ff">support@milanlife.in</a> with your UTR and registered email, and we will sort it out.</p></details>
+  <details><summary>Something went wrong with my payment</summary><p>If money was deducted but your plan did not update, it is confirmed automatically within a few minutes. If it still has not updated, email <a href="mailto:support@milanlife.in" style="color:#8fb0ff">support@milanlife.in</a> with your registered email and the Razorpay payment ID (it starts with pay_). See our <a href="/refund-policy" style="color:#8fb0ff">Refund &amp; Cancellation Policy</a> or <a href="/contact" style="color:#8fb0ff">contact us</a>.</p></details>
 </main>
 <script>(function(){var T="";try{T=localStorage.getItem("milan_token")||""}catch(e){}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
@@ -85,7 +85,7 @@ function inr(n){return "\u20b9"+Number(n).toLocaleString("en-IN")}
 function dt(s){try{return new Date(s).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}catch(e){return s}}
 function H(){var h={"Content-Type":"application/json"};if(T)h.Authorization="Bearer "+T;return h}
 function getPlans(){return fetch("/api/billing/plans",{headers:H(),cache:"no-store"}).then(function(r){return r.json()})}
-function ordersHtml(o){if(!o||!o.length)return"";return '<div class="card"><h3>Your payments</h3>'+o.map(function(x){return '<div class="row"><span>'+esc(x.plan==="plus10"?"10 GB":"5 GB")+" \u00b7 "+inr(x.amount)+'<br><span class="muted">UTR '+esc(x.utr)+" \u00b7 "+dt(x.created_at)+'</span></span><span class="badge '+esc(x.status)+'">'+esc(x.status)+"</span></div>"}).join("")+"</div>"}
+function ordersHtml(o){if(!o||!o.length)return"";return '<div class="card"><h3>Your payments</h3>'+o.map(function(x){return '<div class="row"><span>'+esc(x.plan==="plus10"?"10 GB":"5 GB")+" \u00b7 "+inr(x.amount)+'<br><span class="muted">'+dt(x.paid_at||x.created_at)+(x.method?" \u00b7 "+esc(x.method):"")+'</span></span><span class="badge approved">Paid</span></div>'}).join("")+"</div>"}
 
 var DEF={plans:[{id:"free",name:"Free",gb:1.5,price:0,days:0},{id:"plus5",name:"MILAN 5 GB",gb:5,price:999,days:365},{id:"plus10",name:"MILAN 10 GB",gb:10,price:1999,days:365}]};
 var PERKS={free:["Your own encrypted DWN space","Posts, photos and messages","All MILAN features"],plus5:["Everything in Free","5 GB for photos, videos and files","Valid for 1 year"],plus10:["Everything in Free","10 GB for large media libraries","Valid for 1 year"]};
@@ -94,7 +94,7 @@ function render(d){var cur=(d.current&&d.current.plan)||"free";
  document.getElementById("plans").innerHTML=d.plans.map(function(p){var mine=p.id===cur;
   var btn=p.price?'<a class="btn" href="/milan-pay?plan='+esc(p.id)+'">'+(mine?"Renew for 1 year":"Choose "+esc(p.gb)+" GB")+"</a>":'<button class="btn ghost" disabled>'+(mine?"Your plan":"Included")+"</button>";
   return '<div class="card plan'+(mine?" cur":"")+'"><span class="per">'+esc(p.name)+'</span><span class="gb">'+esc(p.gb)+' GB</span><span class="price">'+(p.price?inr(p.price):"Free")+'</span><span class="per">'+(p.price?"per year":"forever")+"</span><ul>"+(PERKS[p.id]||[]).map(function(x){return"<li>"+esc(x)+"</li>"}).join("")+"</ul>"+btn+"</div>"}).join("");
- document.getElementById("orders").innerHTML=ordersHtml(d.orders)}
+ document.getElementById("orders").innerHTML=ordersHtml(d.payments)}
 getPlans().then(function(d){render(d&&d.plans?d:DEF)}).catch(function(){render(DEF)});
 })();</script>
 </body>

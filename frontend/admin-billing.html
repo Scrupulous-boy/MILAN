@@ -63,30 +63,25 @@ summary{cursor:pointer;font-weight:800;color:#f7f9ff}details p{margin:10px 0 0}
 <main class="wrap">
   <div class="eyebrow">MILAN \u00b7 Admin</div>
   <h1>Payments</h1>
-  <p class="lead">Check each UTR in your bank or UPI app before approving. Approving upgrades the user's storage for one year.</p>
-  <div class="tabs"><button data-s="pending" class="on">Pending</button><button data-s="approved">Approved</button><button data-s="rejected">Rejected</button></div>
+  <p class="lead">Every payment is verified automatically with Razorpay and upgrades storage instantly. This list is read-only.</p>
+  <div class="tabs"><button data-s="paid" class="on">Paid</button><button data-s="created">Pending</button><button data-s="failed">Failed</button></div>
   <div id="list"><div class="card"><p class="muted" style="margin:0">Loading\u2026</p></div></div>
 </main>
 <script>(function(){var T="";try{T=localStorage.getItem("milan_token")||""}catch(e){}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function inr(n){return "\u20b9"+Number(n).toLocaleString("en-IN")}
-function dt(s){try{return new Date(s).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}catch(e){return s}}
+function dt(s){try{return new Date(s).toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}catch(e){return s}}
 function H(){var h={"Content-Type":"application/json"};if(T)h.Authorization="Bearer "+T;return h}
-function getPlans(){return fetch("/api/billing/plans",{headers:H(),cache:"no-store"}).then(function(r){return r.json()})}
-function ordersHtml(o){if(!o||!o.length)return"";return '<div class="card"><h3>Your payments</h3>'+o.map(function(x){return '<div class="row"><span>'+esc(x.plan==="plus10"?"10 GB":"5 GB")+" \u00b7 "+inr(x.amount)+'<br><span class="muted">UTR '+esc(x.utr)+" \u00b7 "+dt(x.created_at)+'</span></span><span class="badge '+esc(x.status)+'">'+esc(x.status)+"</span></div>"}).join("")+"</div>"}
-
-var L=document.getElementById("list"),cur="pending";
+var L=document.getElementById("list"),cur="paid";
 function load(){L.innerHTML='<div class="card"><p class="muted" style="margin:0">Loading\u2026</p></div>';
  if(!T){L.innerHTML='<div class="card"><h3>Please log in</h3><a class="btn" href="/">Log in</a></div>';return}
- fetch("/api/billing/admin/orders?status="+cur,{headers:H(),cache:"no-store"}).then(function(r){return r.json().then(function(x){if(!r.ok)throw new Error(x.error||"Error");return x})}).then(function(d){
-  if(!d.orders.length){L.innerHTML='<div class="card"><p class="muted" style="margin:0">No '+cur+' payments.</p></div>';return}
-  L.innerHTML=d.orders.map(function(o){return '<div class="card"><div class="row" style="border:0;padding:0 0 8px"><h3 style="margin:0">'+esc(o.name)+'</h3><span class="badge '+esc(o.status)+'">'+esc(o.status)+'</span></div>'
-   +'<p class="muted" style="margin:0 0 6px">'+esc(o.email)+'</p><p style="margin:0 0 6px"><b style="color:#fbbf24">'+inr(o.amount)+'</b> \u00b7 '+(o.plan==="plus10"?"10 GB":"5 GB")+' \u00b7 '+dt(o.created_at)+'</p><p style="margin:0 0 10px">UTR: <b style="color:#f7f9ff;font-family:ui-monospace,monospace">'+esc(o.utr)+'</b></p>'
-   +(o.status==="pending"?'<div style="display:flex;gap:8px"><button class="btn ok" data-a="approve" data-id="'+o.id+'">Approve</button><button class="btn danger" data-a="reject" data-id="'+o.id+'">Reject</button></div>':"")+"</div>"}).join("")
+ fetch("/api/billing/admin/payments?status="+cur,{headers:H(),cache:"no-store"}).then(function(r){return r.json().then(function(x){if(!r.ok)throw new Error(x.error||"Error");return x})}).then(function(d){
+  if(!d.payments.length){L.innerHTML='<div class="card"><p class="muted" style="margin:0">No '+(cur==="created"?"pending":cur)+' payments.</p></div>';return}
+  L.innerHTML=d.payments.map(function(o){return '<div class="card"><div class="row" style="border:0;padding:0 0 8px"><h3 style="margin:0">'+esc(o.name)+'</h3><span class="badge '+(o.status==="paid"?"approved":o.status==="failed"?"rejected":"pending")+'">'+esc(o.status==="created"?"pending":o.status)+'</span></div>'
+   +'<p class="muted" style="margin:0 0 6px">'+esc(o.email)+'</p><p style="margin:0 0 6px"><b style="color:#fbbf24">'+inr(o.amount)+'</b> \u00b7 '+(o.plan==="plus10"?"10 GB":"5 GB")+' \u00b7 '+dt(o.paid_at||o.created_at)+(o.method?' \u00b7 '+esc(o.method):'')+'</p>'
+   +'<p class="muted" style="margin:0;font-family:ui-monospace,monospace;font-size:12px">'+esc(o.order_id)+(o.payment_id?' \u00b7 '+esc(o.payment_id):'')+'</p></div>'}).join("")
  }).catch(function(e){L.innerHTML='<div class="card"><h3>'+esc(e.message)+'</h3></div>'})}
-document.addEventListener("click",function(e){var t=e.target.closest("[data-s]");if(t){document.querySelectorAll(".tabs button").forEach(function(b){b.classList.toggle("on",b===t)});cur=t.dataset.s;load();return}
- var b=e.target.closest("[data-a]");if(!b)return;if(!confirm((b.dataset.a==="approve"?"Approve":"Reject")+" this payment?"))return;b.disabled=true;
- fetch("/api/billing/admin/orders/"+b.dataset.id+"/"+b.dataset.a,{method:"POST",headers:H(),body:"{}"}).then(function(r){return r.json()}).then(function(x){alert(x.message||x.error);load()}).catch(function(){alert("Failed");b.disabled=false})});
+document.addEventListener("click",function(e){var t=e.target.closest("[data-s]");if(!t)return;document.querySelectorAll(".tabs button").forEach(function(b){b.classList.toggle("on",b===t)});cur=t.dataset.s;load()});
 load();
 })();</script>
 </body>

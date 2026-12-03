@@ -32,7 +32,7 @@ app.use(function (req, res, next) {
 });
 
 require("./ai-routes")(app, express);
-app.use(express.json({ limit: "10mb" }));
+app.use(express.json(Object.assign({verify:function(q,s,b){q.rawBody=b}},{ limit: "10mb" })));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, "../../frontend")));
 var JWT_SECRET = (function () { var s = process.env.JWT_SECRET || ""; if (s.length < 16) { console.error("FATAL: JWT_SECRET missing or too short - refusing to start"); process.exit(1); } return s; })();
