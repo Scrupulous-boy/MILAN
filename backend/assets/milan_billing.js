@@ -1,16 +1,17 @@
-/* MILAN billing: Razorpay Checkout (cards incl. international, UPI, netbanking, wallets).
-   Server-side orders, HMAC signature + Razorpay API verification, webhook, idempotent plan activation. */
+/* MILAN billing: PayU Hosted Checkout (UPI, Indian and international cards, netbanking, wallets).
+   Server-side txn + SHA-512 hash, reverse-hash check on return, server-to-server verify_payment,
+   idempotent plan activation and background reconciliation of pending payments. */
 module.exports = function (app, pool, jwt, JWT_SECRET) {
-  var https = require("https"), crypto = require("crypto");
-  var GB = 1024 * 1024 * 1024;
+  var https = require("https"), crypto = require("crypto"), qs = require("querystring"), express = require("express");
+  var GB = 1024 * 1024 * 1024, SITE = "https://milanlife.in";
   var PLANS = {
     free:   { id: "free",   name: "Free",        bytes: 1.5 * GB, price: 0,    days: 0 },
     plus5:  { id: "plus5",  name: "MILAN 5 GB",  bytes: 5 * GB,   price: 999,  days: 365 },
     plus10: { id: "plus10", name: "MILAN 10 GB", bytes: 10 * GB,  price: 1999, days: 365 }
   };
   function env(k) { return String(process.env[k] || "").trim(); }
-  function keys() { return { id: env("RAZORPAY_KEY_ID"), secret: env("RAZORPAY_KEY_SECRET"), hook: env("RAZORPAY_WEBHOOK_SECRET") }; }
-  function enabled() { var k = keys(); return !!(k.id && k.secret); }
+  function keys() { return { key: env("PAYU_KEY"), salt: env("PAYU_SALT") }; }
+  function enabled() { var k = keys(); return !!(k.key && k.salt); }
   function isAdmin(u) { return env("MILAN_ADMIN_EMAILS").toLowerCase().split(/[\s,]+/).filter(Boolean).indexOf(String(u.email || "").toLowerCase()) >= 0; }
   global.MILAN_PLAN_QUOTA = global.MILAN_PLAN_QUOTA || {};
   pool.query("CREATE TABLE IF NOT EXISTS payments (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, plan VARCHAR(20) NOT NULL, amount INT NOT NULL, currency CHAR(3) NOT NULL DEFAULT 'INR', order_id VARCHAR(40) NOT NULL UNIQUE, payment_id VARCHAR(40) NULL UNIQUE, method VARCHAR(20) NULL, status VARCHAR(12) NOT NULL DEFAULT 'created', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, paid_at DATETIME NULL, INDEX (user_id), INDEX (status))").catch(function (e) { console.error("payments table:", e.message); });
@@ -34,40 +35,53 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     var [r] = await pool.execute("SELECT plan, quota_bytes, expires_at FROM user_plans WHERE user_id = ? AND expires_at > NOW()", [u.id]);
     return r.length ? { plan: r[0].plan, gb: Number(r[0].quota_bytes) / GB, expires_at: r[0].expires_at } : { plan: "free", gb: 1.5, expires_at: null };
   }
-  function rzp(method, p, body) {
+  function sha512(s) { return crypto.createHash("sha512").update(String(s), "utf8").digest("hex"); }
+  function same(a, b) { a = Buffer.from(String(a)); b = Buffer.from(String(b)); return a.length === b.length && crypto.timingSafeEqual(a, b); }
+  function clean(s, n) { return String(s || "").replace(/[|<>"'\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, n); }
+  function payuVerify(txnid) {
     return new Promise(function (resolve, reject) {
-      var k = keys(), data = body ? JSON.stringify(body) : null;
-      var h = { Authorization: "Basic " + Buffer.from(k.id + ":" + k.secret).toString("base64"), Accept: "application/json" };
-      if (data) { h["Content-Type"] = "application/json"; h["Content-Length"] = Buffer.byteLength(data); }
-      var rq = https.request({ host: "api.razorpay.com", path: "/v1" + p, method: method, headers: h, timeout: 15000 }, function (r) {
+      var k = keys(), body = qs.stringify({ key: k.key, command: "verify_payment", var1: txnid, hash: sha512(k.key + "|verify_payment|" + txnid + "|" + k.salt) });
+      var rq = https.request({ host: "info.payu.in", path: "/merchant/postservice.php?form=2", method: "POST", timeout: 15000, headers: { "Content-Type": "application/x-www-form-urlencoded", "Content-Length": Buffer.byteLength(body), Accept: "application/json" } }, function (r) {
         var c = []; r.on("data", function (d) { c.push(d); });
-        r.on("end", function () { var j = {}; try { j = JSON.parse(Buffer.concat(c).toString()); } catch (e) {}
-          if (r.statusCode >= 200 && r.statusCode < 300) resolve(j); else reject(new Error((j.error && j.error.description) || ("Razorpay HTTP " + r.statusCode))); });
+        r.on("end", function () { try { var j = JSON.parse(Buffer.concat(c).toString()); var t = j && j.transaction_details && j.transaction_details[txnid]; if (!t) return reject(new Error("PayU verify: no details")); resolve(t); } catch (e) { reject(new Error("PayU verify: bad response")); } });
       });
-      rq.on("timeout", function () { rq.destroy(new Error("Razorpay timeout")); });
-      rq.on("error", reject);
-      if (data) rq.write(data); rq.end();
+      rq.on("timeout", function () { rq.destroy(new Error("PayU timeout")); });
+      rq.on("error", reject); rq.write(body); rq.end();
     });
   }
-  function hmac(secret, s) { return crypto.createHmac("sha256", secret).update(s).digest("hex"); }
-  function same(a, b) { a = Buffer.from(String(a)); b = Buffer.from(String(b)); return a.length === b.length && crypto.timingSafeEqual(a, b); }
-  async function activate(orderId, pay) {
-    var [r] = await pool.execute("SELECT * FROM payments WHERE order_id = ?", [orderId]);
+  async function activate(txnid, t) {
+    var [r] = await pool.execute("SELECT * FROM payments WHERE order_id = ?", [txnid]);
     if (!r.length) return { ok: false, error: "Order not found." };
     var o = r[0];
-    if (o.status === "paid") return { ok: true, already: true, user_id: o.user_id };
-    if (String(pay.order_id) !== orderId || Number(pay.amount) !== Number(o.amount) || String(pay.currency || "INR") !== o.currency) return { ok: false, error: "This payment does not match the order." };
+    if (o.status === "paid") return { ok: true, already: true };
+    if (String(t.status || "").toLowerCase() !== "success") return { ok: false, error: "Payment not successful." };
+    if (Math.round(parseFloat(t.amt || t.transaction_amount || t.amount || "0") * 100) !== Number(o.amount)) return { ok: false, error: "This payment does not match the order." };
     var p = PLANS[o.plan]; if (!p) return { ok: false, error: "Unknown plan." };
     var c = await pool.getConnection();
     try {
       await c.beginTransaction();
-      var [u] = await c.execute("UPDATE payments SET status = 'paid', payment_id = ?, method = ?, paid_at = NOW() WHERE order_id = ? AND status <> 'paid'", [String(pay.id), String(pay.method || "").slice(0, 20) || null, orderId]);
+      var [u] = await c.execute("UPDATE payments SET status = 'paid', payment_id = ?, method = ?, paid_at = NOW() WHERE order_id = ? AND status <> 'paid'", [String(t.mihpayid || "").slice(0, 40) || null, String(t.mode || "").slice(0, 20) || null, txnid]);
       if (u.affectedRows === 1) await c.execute("INSERT INTO user_plans (user_id, plan, quota_bytes, expires_at) VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL ? DAY)) ON DUPLICATE KEY UPDATE plan = VALUES(plan), quota_bytes = GREATEST(IF(expires_at > NOW(), quota_bytes, 0), VALUES(quota_bytes)), expires_at = DATE_ADD(GREATEST(expires_at, NOW()), INTERVAL ? DAY)", [o.user_id, p.id, p.bytes, p.days, p.days]);
       await c.commit();
     } catch (e) { try { await c.rollback(); } catch (x) {} throw e; } finally { c.release(); }
     await refreshQuota();
-    return { ok: true, user_id: o.user_id };
+    return { ok: true };
   }
+  async function reconcile() {
+    if (!enabled()) return;
+    try {
+      var [r] = await pool.query("SELECT order_id FROM payments WHERE status = 'created' AND created_at < NOW() - INTERVAL 3 MINUTE AND created_at > NOW() - INTERVAL 3 DAY ORDER BY id DESC LIMIT 25");
+      for (var i = 0; i < r.length; i++) {
+        try {
+          var t = await payuVerify(r[i].order_id), st = String(t.status || "").toLowerCase();
+          if (st === "success") { var a = await activate(r[i].order_id, t); if (!a.ok) console.error("payu reconcile:", r[i].order_id, a.error); }
+          else if (st === "failure" || st === "failed") await pool.execute("UPDATE payments SET status = 'failed' WHERE order_id = ? AND status = 'created'", [r[i].order_id]);
+        } catch (e) {}
+      }
+      await pool.query("UPDATE payments SET status = 'failed' WHERE status = 'created' AND created_at < NOW() - INTERVAL 3 DAY");
+    } catch (e) { console.error("payu reconcile:", e.message); }
+  }
+  setTimeout(reconcile, 60000); setInterval(reconcile, 10 * 60 * 1000).unref();
 
   app.get("/api/billing/plans", wrap(async function (req, res) {
     res.set("Cache-Control", "no-store");
@@ -83,44 +97,32 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
   app.post("/api/billing/checkout", wrap(async function (req, res) {
     var u = await me(req, res); if (!u) return;
     if (!enabled()) return res.status(503).json({ error: "Payments are not open yet. Please try again soon." });
-    var p = PLANS[String((req.body || {}).plan || "")];
+    var b = req.body || {}, p = PLANS[String(b.plan || "")];
     if (!p || !p.price) return res.status(400).json({ error: "Please choose a paid plan." });
+    var phone = String(b.phone || "").replace(/\D/g, ""); if (phone.length === 12 && phone.indexOf("91") === 0) phone = phone.slice(2);
+    if (!/^\d{7,15}$/.test(phone)) return res.status(400).json({ error: "Please enter a valid mobile number." });
     var [n] = await pool.execute("SELECT COUNT(*) AS n FROM payments WHERE user_id = ? AND created_at > NOW() - INTERVAL 1 HOUR", [u.id]);
     if (n[0].n >= 10) return res.status(429).json({ error: "Too many payment attempts. Please wait a little and try again." });
-    var amount = p.price * 100, o;
-    try { o = await rzp("POST", "/orders", { amount: amount, currency: "INR", receipt: ("milan_" + u.id + "_" + Date.now()).slice(0, 40), notes: { user_id: String(u.id), plan: p.id } }); }
-    catch (e) { console.error("razorpay order:", e.message); return res.status(502).json({ error: "Could not start the payment. Please try again." }); }
-    await pool.execute("INSERT INTO payments (user_id, plan, amount, currency, order_id) VALUES (?, ?, ?, 'INR', ?)", [u.id, p.id, amount, String(o.id)]);
-    res.json({ key: keys().id, order_id: o.id, amount: amount, currency: "INR", plan: pub(p), prefill: { name: u.name || "", email: u.email || "" } });
+    var k = keys(), txnid = ("MIL" + u.id + "T" + Date.now().toString(36) + crypto.randomBytes(3).toString("hex")).toUpperCase().slice(0, 25);
+    var amount = p.price.toFixed(2), productinfo = clean(p.name + " 1 year", 100), firstname = clean(u.name, 60) || "MILAN user", email = String(u.email || "").trim(), udf1 = p.id, udf2 = String(u.id);
+    var hash = sha512([k.key, txnid, amount, productinfo, firstname, email, udf1, udf2, "", "", ""].join("|") + "||||||" + k.salt);
+    await pool.execute("INSERT INTO payments (user_id, plan, amount, currency, order_id) VALUES (?, ?, ?, 'INR', ?)", [u.id, p.id, p.price * 100, txnid]);
+    var ret = SITE + "/api/billing/payu/return";
+    res.json({ action: "https://secure.payu.in/_payment", fields: { key: k.key, txnid: txnid, amount: amount, productinfo: productinfo, firstname: firstname, email: email, phone: phone, surl: ret, furl: ret, udf1: udf1, udf2: udf2, hash: hash } });
   }));
 
-  app.post("/api/billing/verify", wrap(async function (req, res) {
-    var u = await me(req, res); if (!u) return;
-    var b = req.body || {}, oid = String(b.razorpay_order_id || ""), pid = String(b.razorpay_payment_id || ""), sig = String(b.razorpay_signature || "");
-    if (!/^order_\w+$/.test(oid) || !/^pay_\w+$/.test(pid) || !/^[a-f0-9]{64}$/.test(sig)) return res.status(400).json({ error: "Invalid payment response." });
-    var [r] = await pool.execute("SELECT user_id FROM payments WHERE order_id = ?", [oid]);
-    if (!r.length || Number(r[0].user_id) !== Number(u.id)) return res.status(404).json({ error: "Order not found." });
-    if (!same(hmac(keys().secret, oid + "|" + pid), sig)) return res.status(400).json({ error: "Payment could not be verified." });
-    var pay;
-    try { pay = await rzp("GET", "/payments/" + encodeURIComponent(pid));
-      if (pay.status === "authorized") { try { pay = await rzp("POST", "/payments/" + encodeURIComponent(pid) + "/capture", { amount: pay.amount, currency: pay.currency }); } catch (e) { pay = await rzp("GET", "/payments/" + encodeURIComponent(pid)); } } }
-    catch (e) { console.error("razorpay verify:", e.message); return res.status(502).json({ error: "We could not confirm the payment right now. If money was deducted, it will be confirmed automatically within a few minutes." }); }
-    if (pay.status !== "captured") return res.status(402).json({ error: "The payment is not complete. If money was deducted, it will be confirmed automatically within a few minutes." });
-    var a = await activate(oid, pay);
-    if (!a.ok) return res.status(409).json({ error: a.error });
-    res.json({ ok: true, plan: await myPlan(u), message: "Payment successful. Your storage has been upgraded." });
-  }));
-
-  app.post("/api/billing/webhook", wrap(async function (req, res) {
-    var k = keys(), sig = String(req.headers["x-razorpay-signature"] || ""), raw = req.rawBody;
-    if (!k.hook || !raw || !sig || !same(hmac(k.hook, raw), sig)) return res.status(400).json({ error: "Invalid signature." });
-    var ev = req.body || {}, pay = ev.payload && ev.payload.payment && ev.payload.payment.entity;
-    if ((ev.event === "payment.captured" || ev.event === "order.paid") && pay && pay.order_id && pay.status === "captured") {
-      var a = await activate(String(pay.order_id), pay); if (!a.ok) console.error("webhook activate:", pay.order_id, a.error);
-    } else if (ev.event === "payment.failed" && pay && pay.order_id) {
-      await pool.execute("UPDATE payments SET status = 'failed' WHERE order_id = ? AND status = 'created'", [String(pay.order_id)]);
-    }
-    res.json({ ok: true });
+  app.post("/api/billing/payu/return", express.urlencoded({ extended: false, limit: "64kb" }), wrap(async function (req, res) {
+    var b = req.body || {}, k = keys(), txnid = String(b.txnid || ""), plan = String(b.udf1 || "");
+    function go(r) { res.redirect(303, "/milan-pay?result=" + r + (PLANS[plan] ? "&plan=" + plan : "")); }
+    if (!enabled() || !/^[A-Z0-9]{6,40}$/i.test(txnid)) return go("error");
+    var s = [k.salt, b.status || "", "", "", "", "", "", b.udf5 || "", b.udf4 || "", b.udf3 || "", b.udf2 || "", b.udf1 || "", b.email || "", b.firstname || "", b.productinfo || "", b.amount || "", txnid, k.key].join("|");
+    if (b.additionalCharges) s = b.additionalCharges + "|" + s;
+    if (!same(sha512(s), String(b.hash || "").toLowerCase())) { console.error("payu return: hash mismatch", txnid); return go("error"); }
+    var t; try { t = await payuVerify(txnid); } catch (e) { console.error("payu verify:", txnid, e.message); return go("pending"); }
+    var st = String(t.status || "").toLowerCase();
+    if (st === "success") { var a = await activate(txnid, t); if (!a.ok) console.error("payu activate:", txnid, a.error); return go(a.ok ? "success" : "error"); }
+    if (st === "failure" || st === "failed") { await pool.execute("UPDATE payments SET status = 'failed' WHERE order_id = ? AND status = 'created'", [txnid]); return go("failed"); }
+    return go("pending");
   }));
 
   app.get("/api/billing/admin/payments", wrap(async function (req, res) {
