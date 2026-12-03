@@ -4379,30 +4379,7 @@ const markReadBtn = $("markReadBtn");
         i.parentNode.insertBefore(o, i));
     }
     var d = e(".composer");
-    if (d) {
-      var b = document.createElement("div");
-      ((b.className = "milan-filter-chips"),
-        [
-          "All",
-          "Photos \u{1F5BC}\uFE0F",
-          "Videos \u{1F3AC}",
-          "Audio \u{1F3A7}",
-          "Text \u{1F4DD}",
-          "Files \u{1F4CE}",
-        ].forEach(function (C) {
-          var N = document.createElement("button");
-          ((N.className = "milan-chip" + (C === "All" ? " active" : "")),
-            (N.textContent = C),
-            (N.onclick = function () {
-              (t(".milan-chip").forEach(function (P) {
-                P.classList.remove("active");
-              }),
-                N.classList.add("active"));
-            }),
-            b.appendChild(N));
-        }),
-        d.parentNode.insertBefore(b, d.nextSibling));
-    }
+    /* filter chips (All/Photos/Videos/Audio/Text/Files) removed */
     ((window.milanToggleFlowState = function () {
       document.body.classList.toggle("milan-flow-state");
       var C = document.body.classList.contains("milan-flow-state");
@@ -5613,7 +5590,7 @@ const markReadBtn = $("markReadBtn");
           }
         })());
       var D = {
-        "\u2756 Smart Caption": function () {
+        "\u2726 Smart Caption": function () {
           window.milanAICaption();
         },
         "\u{1F3A8} Style Filter": function () {
@@ -5628,6 +5605,9 @@ const markReadBtn = $("markReadBtn");
         "\u{1F3AF} Target Audience": function () {
           window.milanAITargetAudience();
         },
+        "\u{1F3B5} Add YouTube": function () {
+          typeof window.milanYouTubePicker == "function" ? window.milanYouTubePicker() : typeof toast == "function" && toast("Page is still loading, please wait");
+        },
       };
       ([
         "\u2726 Smart Caption",
@@ -5635,6 +5615,7 @@ const markReadBtn = $("markReadBtn");
         "\u{1F52E} Best Time to Post",
         "\u{1F310} Auto-Translate",
         "\u{1F3AF} Target Audience",
+        "\u{1F3B5} Add YouTube",
       ].forEach(function (r) {
         var u = document.createElement("button");
         ((u.className = "milan-ai-chip"),

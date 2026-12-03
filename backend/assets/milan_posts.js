@@ -86,7 +86,10 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       avatar: "/api/social/avatar/" + encodeURIComponent(rec.owner),
       text: p.text || "", accessMode: p.accessMode,
       createdAt: new Date(Number(rec.createdMs || p.createdMs)).toISOString(), mine: rec.owner === me.did,
-      media: md ? { kind: md.kind, mime: md.mime, bytes: Number(md.bytes || 0), name: md.name, url: "/api/posts/" + encodeURIComponent(rec.recordId) + "/media" } : null
+      media: md ? { kind: md.kind, mime: md.mime, bytes: Number(md.bytes || 0), name: md.name, url: "/api/posts/" + encodeURIComponent(rec.recordId) + "/media" } : null,
+      youtube: ytClean(p.youtube),
+      likes: Array.isArray(p.likes) ? p.likes.length : 0, liked: Array.isArray(p.likes) && p.likes.indexOf(me.did) > -1,
+      comments: Array.isArray(p.comments) ? p.comments.length : 0
     };
   }
   async function getPost(eng, id) {
@@ -147,7 +150,9 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       var text = String(b.text || "").slice(0, 5000).trim();
       var mode = MODES[b.accessMode] ? b.accessMode : "private";
       var m = b.media && typeof b.media === "object" ? b.media : null;
-      if (!text && !m) return res.status(400).json({ error: "Write something or choose media first." });
+      var yt = ytClean(b.youtube);
+      if (yt) m = null;
+      if (!text && !m && !yt) return res.status(400).json({ error: "Write something or choose media first." });
       var t = null, size = 0, name = null;
       if (m) {
         t = typeOf(m.mime);
@@ -159,7 +164,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       }
       var now = Date.now(), id = newId(d.space_id);
       var data = { text: text, accessMode: mode, createdMs: now, status: m ? "uploading" : "ready",
-        media: m ? { name: name, mime: t.mime, kind: t.kind, bytes: size, file: null } : null };
+        media: m ? { name: name, mime: t.mime, kind: t.kind, bytes: size, file: null } : null, youtube: yt };
       var w = await putPost(eng, { recordId: id, createdMs: now, data: data });
       if (w.status !== 201) return res.status(502).json({ error: "Your DWN could not store the post." });
       res.json({ id: id, status: data.status, upload: m ? "/api/posts/" + encodeURIComponent(id) + "/media" : null });
@@ -391,6 +396,167 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     }
     console.log("MILAN post media in Blob store, moved now:", moved);
   }, 12000);
+
+  /* YouTube in posts: search goes through MILAN server (user IP never reaches Google); a post stores only id/title/channel */
+  var https = require("https");
+  var YT_ID = /^[A-Za-z0-9_-]{11}$/;
+  function ytText(s, n) { return String(s || "").replace(/[\u0000-\u001f<>]/g, "").slice(0, n).trim(); }
+  function ytClean(y) {
+    if (!y || typeof y !== "object" || !YT_ID.test(String(y.id || ""))) return null;
+    return { id: String(y.id), title: ytText(y.title, 200) || "YouTube", channel: ytText(y.channel, 120) };
+  }
+  function ytDecode(s) {
+    return String(s || "").replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(Number(n)); })
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  }
+  function ytGet(url) {
+    return new Promise(function (resolve) {
+      var rq = https.get(url, { timeout: 8000 }, function (rs) {
+        var parts = []; rs.on("data", function (c) { parts.push(c); });
+        rs.on("end", function () { resolve({ status: rs.statusCode, type: String(rs.headers["content-type"] || ""), body: Buffer.concat(parts) }); });
+      });
+      rq.on("timeout", function () { rq.destroy(new Error("timeout")); });
+      rq.on("error", function () { resolve(null); });
+    });
+  }
+  var ytCache = new Map(), ytHits = new Map();
+  app.get("/api/yt/search", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var key = process.env.YOUTUBE_API_KEY || "";
+    if (!key) return res.status(503).json({ error: "YouTube search is not set up yet." });
+    var q = ytText(req.query.q, 100).toLowerCase();
+    if (q.length < 2) return res.json({ items: [] });
+    var now = Date.now(), c = ytCache.get(q);
+    if (c && c.exp > now) return res.json({ items: c.items });
+    var h = (ytHits.get(d.did) || []).filter(function (x) { return x > now - 3600000; });
+    if (h.length >= 20) return res.status(429).json({ error: "Too many searches. Try again later." });
+    h.push(now); ytHits.set(d.did, h);
+    var r = await ytGet("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=10&q=" + encodeURIComponent(q) + "&key=" + encodeURIComponent(key));
+    if (!r || r.status !== 200) { console.error("yt search:", r ? r.status : "network"); return res.status(502).json({ error: "YouTube search failed. Try again." }); }
+    var items = [];
+    try {
+      items = (JSON.parse(r.body.toString("utf8")).items || []).map(function (it) {
+        return ytClean({ id: it.id && it.id.videoId, title: ytDecode(it.snippet && it.snippet.title), channel: ytDecode(it.snippet && it.snippet.channelTitle) });
+      }).filter(Boolean);
+    } catch (e) {}
+    if (ytCache.size > 500) ytCache.clear();
+    ytCache.set(q, { items: items, exp: now + 6 * 3600000 });
+    res.json({ items: items });
+  });
+  app.get("/api/yt/thumb/:id", async function (req, res) {
+    var id = String(req.params.id || "");
+    if (!YT_ID.test(id)) return res.status(400).end();
+    var r = await ytGet("https://i.ytimg.com/vi/" + id + "/mqdefault.jpg");
+    if (!r || r.status !== 200 || !/^image\//.test(r.type)) return res.status(404).end();
+    res.set("Content-Type", "image/jpeg");
+    res.set("Cache-Control", "public, max-age=604800");
+    res.set("X-Content-Type-Options", "nosniff");
+    res.end(r.body);
+  });
+
+  /* likes + comments: stored inside the post record, in the post owner's own DWN */
+  var __locks = {};
+  function withLock(id, fn) {
+    var run = (__locks[id] || Promise.resolve()).then(fn, fn);
+    var tail = run.catch(function () {});
+    __locks[id] = tail;
+    tail.then(function () { if (__locks[id] === tail) delete __locks[id]; });
+    return run;
+  }
+  async function canSee(d, eng, p) {
+    var mode = p.data.accessMode;
+    if (d.did === eng.did || mode === "public") return true;
+    if (mode === "friends") return (await friendDids(d.did)).indexOf(eng.did) > -1;
+    return false;
+  }
+  async function loadFor(req, res) {
+    var d = userFrom(req);
+    if (!d) { res.status(401).json({ error: "Please sign in again." }); return null; }
+    var id = String(req.params.id || ""), pid = parseId(id);
+    var eng = pid ? engineBySpace(pid.space) : null;
+    var p = eng ? await getPost(eng, id) : null;
+    if (!p || p.data.status !== "ready" || !(await canSee(d, eng, p))) { res.status(404).json({ error: "Post not found" }); return null; }
+    return { d: d, id: id, eng: eng, p: p };
+  }
+  async function savePost(eng, id, p) {
+    var w = await putPost(eng, { recordId: id, createdMs: p.createdMs, data: p.data });
+    if (w.status !== 201) throw new Error("engine write " + w.status);
+  }
+  app.post("/api/posts/:id/like", async function (req, res) {
+    try {
+      var x = await loadFor(req, res); if (!x) return;
+      var out = await withLock(x.id, async function () {
+        var p = await getPost(x.eng, x.id); if (!p) throw new Error("post gone");
+        var L = Array.isArray(p.data.likes) ? p.data.likes : [];
+        var i = L.indexOf(x.d.did), liked;
+        if (i > -1) { L.splice(i, 1); liked = false; }
+        else { if (L.length >= 20000) throw new Error("like limit"); L.push(x.d.did); liked = true; }
+        p.data.likes = L;
+        await savePost(x.eng, x.id, p);
+        return { liked: liked, likes: L.length };
+      });
+      res.json(out);
+    } catch (e) { console.error("posts like:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not update like." }); }
+  });
+  function commentOut(c, names, me, ownerDid) {
+    return { id: c.id, did: c.did, name: names[c.did] || "MILAN user", avatar: "/api/social/avatar/" + encodeURIComponent(c.did),
+      text: c.text, createdAt: new Date(Number(c.ms)).toISOString(), mine: c.did === me, canDelete: c.did === me || ownerDid === me };
+  }
+  app.get("/api/posts/:id/comments", async function (req, res) {
+    try {
+      var x = await loadFor(req, res); if (!x) return;
+      var C = Array.isArray(x.p.data.comments) ? x.p.data.comments : [];
+      var names = await nameMap(C.map(function (c) { return c.did; }).filter(function (v, i, a) { return a.indexOf(v) === i; }));
+      res.set("Cache-Control", "no-store");
+      res.json({ items: C.map(function (c) { return commentOut(c, names, x.d.did, x.eng.did); }) });
+    } catch (e) { console.error("posts comments:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not load comments." }); }
+  });
+  var __cHits = new Map();
+  app.post("/api/posts/:id/comments", async function (req, res) {
+    try {
+      var x = await loadFor(req, res); if (!x) return;
+      var text = String((req.body || {}).text || "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").slice(0, 1000).trim();
+      if (!text) return res.status(400).json({ error: "Write a comment first." });
+      var now = Date.now(), h = (__cHits.get(x.d.did) || []).filter(function (t) { return t > now - 600000; });
+      if (h.length >= 30) return res.status(429).json({ error: "Too many comments. Try again in a few minutes." });
+      h.push(now); __cHits.set(x.d.did, h);
+      var out = await withLock(x.id, async function () {
+        var p = await getPost(x.eng, x.id); if (!p) throw new Error("post gone");
+        var C = Array.isArray(p.data.comments) ? p.data.comments : [];
+        if (C.length >= 500) { var er = new Error("full"); er.full = true; throw er; }
+        var c = { id: crypto.randomBytes(6).toString("hex"), did: x.d.did, text: text, ms: now };
+        C.push(c); p.data.comments = C;
+        await savePost(x.eng, x.id, p);
+        return { c: c, count: C.length };
+      });
+      var names = await nameMap([x.d.did]);
+      res.json({ comment: commentOut(out.c, names, x.d.did, x.eng.did), comments: out.count });
+    } catch (e) {
+      if (e && e.full) return res.status(400).json({ error: "This post has reached the comment limit." });
+      console.error("posts comment:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not post comment." });
+    }
+  });
+  app.delete("/api/posts/:id/comments/:cid", async function (req, res) {
+    try {
+      var x = await loadFor(req, res); if (!x) return;
+      var cid = String(req.params.cid || "");
+      if (!/^[0-9a-f]{12}$/.test(cid)) return res.status(404).json({ error: "Comment not found" });
+      var out = await withLock(x.id, async function () {
+        var p = await getPost(x.eng, x.id); if (!p) throw new Error("post gone");
+        var C = Array.isArray(p.data.comments) ? p.data.comments : [];
+        var i = C.findIndex(function (c) { return c.id === cid; });
+        if (i < 0) return { code: 404 };
+        if (C[i].did !== x.d.did && x.eng.did !== x.d.did) return { code: 403 };
+        C.splice(i, 1); p.data.comments = C;
+        await savePost(x.eng, x.id, p);
+        return { code: 200, count: C.length };
+      });
+      if (out.code === 404) return res.status(404).json({ error: "Comment not found" });
+      if (out.code === 403) return res.status(403).json({ error: "You can only delete your own comment." });
+      res.json({ ok: true, comments: out.count });
+    } catch (e) { console.error("posts comment delete:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not delete comment." }); }
+  });
 
   /* shared DWN helpers (used by milan_travel.js) */
   return { engineByDid: engineByDid, call: call, userFrom: userFrom };

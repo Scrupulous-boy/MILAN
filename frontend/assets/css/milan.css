@@ -17510,7 +17510,7 @@ html body .composer .milan-ai-chip:nth-child(-n + 3) {
   grid-column: span 2 !important;
 }
 html body .composer .milan-ai-chip:nth-child(n + 4) {
-  grid-column: span 3 !important;
+  grid-column: span 2 !important;
 }
 html body .composer .publish {
   order: 3 !important;

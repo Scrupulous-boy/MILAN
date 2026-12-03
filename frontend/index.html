@@ -83,7 +83,7 @@
         "Decentralized Identifiers (DID)",
         "Privacy-first data ownership",
         "No ads, no tracking, no data selling",
-        "End-to-end private records",
+        "Private-by-default posts",
         "Web5 architecture"
       ],
       "screenshot": "https://milanlife.in/assets/og-cover.png",
@@ -107,7 +107,11 @@
       },
       "description": "MILAN — a decentralized, privacy-first social media platform where you own your data via DWN and DID technology.",
       "slogan": "Your Space. Your People.",
-      "foundingDate": "2025",
+      "sameAs": [
+        "https://www.linkedin.com/company/milanlife/",
+        "https://www.youtube.com/@MILAN-Web5-Ecosystem"
+      ],
+      "foundingDate": "2026-08",
       "contactPoint": {
         "@type": "ContactPoint",
         "email": "support@milanlife.in",
@@ -125,7 +129,7 @@
       "@type": "Person",
       "@id": "https://milanlife.in/#founder",
       "name": "Nitesh Pandey",
-      "jobTitle": "Founder of MILAN",
+      "jobTitle": "Founder & CEO",
       "description": "Nitesh Pandey is the founder and creator of MILAN (milanlife.in), a privacy-first decentralized social media platform where users own their data through Decentralized Web Nodes (DWN) and Decentralized Identifiers (DID).",
       "founderOf": {
         "@id": "https://milanlife.in/#org"
@@ -136,7 +140,7 @@
       },
       "sameAs": [
         "https://milanlife.in/about",
-        "https://www.linkedin.com/in/nitesh-pandey",
+        "https://www.linkedin.com/in/nitesh-pandey-718923417/",
         "https://github.com/Scrupulous-boy"
       ],
       "worksFor": {
@@ -263,8 +267,8 @@
       "url": "https://milanlife.in/assets/founder-nitesh-pandey.jpg",
       "contentUrl": "https://milanlife.in/assets/founder-nitesh-pandey.jpg",
       "caption": "Nitesh Pandey — Founder of MILAN (milanlife.in)",
-      "width": 600,
-      "height": 600
+      "width": 400,
+      "height": 400
     }
   ]
 }
@@ -430,6 +434,7 @@ html:root:root body.mlp:not(.zz) #root .register-link{text-align:center!importan
 function go(){add("/app.html");fetch("/app.html",{credentials:"same-origin"}).then(function(r){return r.text();}).then(function(t){t.replace(/(?:href|src)="(\/[^"]+\.(?:css|js)(?:\?[^"]*)?)"/g,function(m,u){add(u);return m;});}).catch(function(){});}
 addEventListener("load",function(){(window.requestIdleCallback||function(f){setTimeout(f,600);})(go,{timeout:2000});},{once:true});})();</script>
 <script src="/milan-vitals.js?v=1" defer id="milan-vitals"></script>
+<style id="mlp-explore-css">html body #root .mlp-explore{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;margin:16px 0 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}html body #root .mlp-explore p{width:100%;margin:0 0 4px;text-align:center;font-size:11.5px;line-height:1.5;color:#8d98b3}html body #root .mlp-explore a{font-size:12px!important;color:#9aa6c2!important;text-decoration:none!important;font-weight:500!important}html body #root .mlp-explore a:hover{color:#fff!important;text-decoration:underline!important}</style>
 </head>
 <body class="mlp">
 
@@ -537,6 +542,7 @@ addEventListener("load",function(){(window.requestIdleCallback||function(f){setT
     <div class="divider">OR</div>
     <button class="did-button" id="didLoginBtn"><span class="did-badge">did</span> Sign in with DID</button>
     <div class="register-link">Don't have an account? <a id="switchToRegister" href="javascript:void(0)" onclick="document.querySelector('.tab[data-auth=register]').click();">Register</a></div>
+    <nav class="mlp-explore" aria-label="Learn about MILAN"><p>MILAN is a privacy-first decentralized social network. Every account gets its own data space (DWN) and identity (DID). No ads.</p><a href="/private-social-network">Private Social Network</a><a href="/decentralized-social-media">Decentralized Social Media</a><a href="/what-is-web5">What is Web5</a><a href="/decentralized-web-node">DWN Explained</a><a href="/about">About MILAN</a></nav>
   </div>
 </div>
 </div>
