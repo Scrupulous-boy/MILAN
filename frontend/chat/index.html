@@ -895,7 +895,7 @@ window.milanAvatarBump=bump;window.milanAvatarUrl=function(d){return"/api/avatar
   <meta name="msapplication-TileColor" content="#050e2b">
   <meta name="msapplication-config" content="/browserconfig.xml?v=20261108-brand1">
 <link rel="stylesheet" href="/assets/css/milan.css?v=one7"><style id="chat-lock">@media (max-width:780px){html,body{width:100%;height:100%;margin:0!important;overflow:hidden!important}body{min-height:0!important}}</style>
-<script src="/pwa-install.js?v=one2"></script>
+<script defer src="/pwa-install.js?v=one2"></script>
 <style id="chat-ui-v2">
 html body .chat-avatar{display:grid!important;place-items:center!important;text-align:center!important;line-height:1!important;overflow:hidden!important;color:#fff!important;font-weight:800!important;font-size:15px!important;letter-spacing:.02em;background:linear-gradient(135deg,#3b4a8f,#6d4ab8)!important;border:1px solid rgba(255,255,255,.16)!important}
 html body .chat-avatar img{width:100%!important;height:100%!important;object-fit:cover!important;display:block!important}
@@ -1383,6 +1383,9 @@ html body .chat-shell button[class*="chat-"]:not(.chat-person):not([class*="chat
       conversation.innerHTML = '<div class="chat-system-note">No messages yet. Say hello to ' + esc(selected.name || "this person") + '.</div>';
       return;
     }
+    const __sig = String(selected.did || selected.id || "") + "#" + currentMessages.map(m => String(m.messageId || m.id || "") + ":" + (m.status || "") + ":" + (m.deletedForEveryone ? 1 : 0) + ":" + String(m.text || "").length).join("|");
+    if (__sig === renderMessages.__sig && conversation.childElementCount) return;
+    renderMessages.__sig = __sig;
     let previousDay = "";
     let previousMine = null;
     conversation.innerHTML = currentMessages.map(message => {
@@ -2228,8 +2231,13 @@ html body .chat-shell button[class*="chat-"]:not(.chat-person):not([class*="chat
   });
 
   input.addEventListener("input", () => {
-    input.style.height = "auto";
-    input.style.height = Math.min(input.scrollHeight, 120) + "px";
+    if (!input.__rz) input.__rz = requestAnimationFrame(() => {
+      input.__rz = 0;
+      const len = input.value.length;
+      if (len < (input.__len || 0)) input.style.height = "auto";
+      input.__len = len;
+      input.style.height = Math.min(input.scrollHeight, 120) + "px";
+    });
     setComposerEnabled(!!selected);
     if (selected && input.value.trim()) {
       announceTyping();

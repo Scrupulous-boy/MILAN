@@ -18019,3 +18019,14 @@ html body main.layout > .centerRail > #milanHomeIntro + .composer,
 html body main.layout > .centerRail > .composer {
   margin-top: 10px !important;
 }
+
+/* MILAN-PERF-CV: do not render off-screen feed posts and side cards until they come near the screen */
+html body #mcFeed .mc-post {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 480px;
+}
+html body main.layout > .rightRail > .card,
+html body #milanHomeFeed .milan-feed-header ~ * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 360px;
+}

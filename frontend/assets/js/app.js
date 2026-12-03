@@ -1060,7 +1060,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     }
     var f = document.createElement("form");
     f.id = "milanOmniHome"; f.setAttribute("role", "search"); f.setAttribute("autocomplete", "off");
-    f.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>' +
+    f.innerHTML = '<img class="cham-logo" src="/assets/chameleon/chameleon-logo.svg?v=1" alt="" width="26" height="26">' +
       '<input type="text" inputmode="url" enterkeyhint="go" placeholder="Search or type a web address" aria-label="Chameleon address" autocapitalize="off" autocorrect="off" spellcheck="false">' +
       '<button class="mohLink" type="submit" aria-label="Search">Search</button>';
     var hero = wrap.querySelector(".heroIntro");
@@ -1095,7 +1095,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   };
 
   sync();
-  setInterval(sync,1500);
+  setInterval(function(){ if(!document.hidden) sync(); },5000);
 });
 ;
 /* ---- from app.html <script> (was L1436) ---- */

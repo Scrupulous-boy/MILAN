@@ -5659,12 +5659,7 @@ const markReadBtn = $("markReadBtn");
             try {
               navigator.vibrate && navigator.vibrate(12);
             } catch {}
-            (u.classList.remove("milan-haptic-flash"),
-              u.offsetWidth,
-              u.classList.add("milan-haptic-flash"),
-              setTimeout(function () {
-                u.classList.remove("milan-haptic-flash");
-              }, 200));
+            u.classList.remove("milan-haptic-flash"); requestAnimationFrame(function () { u.classList.add("milan-haptic-flash"); setTimeout(function () { u.classList.remove("milan-haptic-flash"); }, 200); });
           }
         },
         { passive: !0 },
