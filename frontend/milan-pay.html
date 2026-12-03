@@ -85,7 +85,7 @@ getPlans().then(function(d){
  show('<div class="card"><span class="muted">'+esc(p.name)+' \u00b7 1 year</span><h2 style="margin:6px 0 0">'+inr(p.price)+'</h2><p class="muted" style="margin:4px 0 0">'+esc(p.gb)+' GB encrypted storage in your own DWN space</p></div>'
  +'<div class="card"><h3>Step 1 \u00b7 Pay with UPI</h3><p>Pay exactly <b style="color:#fbbf24">'+inr(p.price)+'</b> to MILAN using any UPI app.</p>'
  +'<a class="btn" href="'+esc(link)+'">Pay '+inr(p.price)+' with UPI app</a>'
- +'<div id="qrw"><p class="muted" style="text-align:center;margin:16px 0 0">or scan this QR code</p><img class="qr" src="/assets/upi-qr.png?v=1" alt="MILAN UPI QR code" onerror="document.getElementById(\'qrw\').remove()"></div>'
+ +'<div id="qrw"><p class="muted" style="text-align:center;margin:16px 0 0">or scan this QR code</p><img class="qr" src="/assets/milan-upi-qr.jpeg?v=1" alt="MILAN UPI QR code" onerror="document.getElementById(\'qrw\').remove()"></div>'
  +'<div class="idbox"><code id="upiid">'+esc(id)+'</code><button class="btn ghost" id="cp" style="width:auto">Copy</button></div></div>'
  +'<div class="card"><h3>Step 2 \u00b7 Enter your UTR</h3><p>After paying, copy the 12-digit UTR or transaction ID from your UPI app and paste it here.</p>'
  +'<input class="field" id="utr" inputmode="text" autocomplete="off" maxlength="22" placeholder="e.g. 412345678901"><button class="btn" id="sub" style="margin-top:12px">Submit payment</button><div class="msg" id="m"></div></div>'
