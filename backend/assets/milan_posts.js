@@ -558,6 +558,140 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     } catch (e) { console.error("posts comment delete:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not delete comment." }); }
   });
 
+  /* Chameleon news: publisher RSS feeds (headline, link, thumbnail), fetched by the server, refreshed every 5 minutes */
+  var NEWS_SRC = [
+    ["India", "The Hindu", "thehindu.com", "https://www.thehindu.com/news/national/feeder/default.rss"],
+    ["India", "Hindustan Times", "hindustantimes.com", "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml"],
+    ["India", "Indian Express", "indianexpress.com", "https://indianexpress.com/section/india/feed/"],
+    ["World", "BBC News", "bbc.com", "https://feeds.bbci.co.uk/news/world/rss.xml"],
+    ["World", "The Hindu", "thehindu.com", "https://www.thehindu.com/news/international/feeder/default.rss"],
+    ["Business", "Mint", "livemint.com", "https://www.livemint.com/rss/markets"],
+    ["Business", "The Hindu", "thehindu.com", "https://www.thehindu.com/business/feeder/default.rss"],
+    ["Technology", "BBC News", "bbc.com", "https://feeds.bbci.co.uk/news/technology/rss.xml"],
+    ["Technology", "The Hindu", "thehindu.com", "https://www.thehindu.com/sci-tech/technology/feeder/default.rss"],
+    ["Sports", "The Hindu", "thehindu.com", "https://www.thehindu.com/sport/feeder/default.rss"],
+    ["Sports", "Hindustan Times", "hindustantimes.com", "https://www.hindustantimes.com/feeds/rss/sports/rssfeed.xml"],
+    ["Entertainment", "Hindustan Times", "hindustantimes.com", "https://www.hindustantimes.com/feeds/rss/entertainment/rssfeed.xml"],
+    ["Entertainment", "Indian Express", "indianexpress.com", "https://indianexpress.com/section/entertainment/feed/"],
+    ["Science", "BBC News", "bbc.com", "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"],
+    ["Science", "The Hindu", "thehindu.com", "https://www.thehindu.com/sci-tech/science/feeder/default.rss"],
+    ["Health", "BBC News", "bbc.com", "https://feeds.bbci.co.uk/news/health/rss.xml"],
+    ["Health", "The Hindu", "thehindu.com", "https://www.thehindu.com/sci-tech/health/feeder/default.rss"]
+  ];
+  var newsCache = { at: 0, items: [], byId: {}, loading: null, stats: [] };
+  var httpMod = require("http");
+  function webGet(url, hops) {
+    hops = hops || 0;
+    return new Promise(function (resolve) {
+      var done = false; function fin(v) { if (!done) { done = true; resolve(v); } }
+      var mod = /^https:/i.test(url) ? https : /^http:/i.test(url) ? httpMod : null;
+      if (!mod) return fin(null);
+      var rq = mod.get(url, { timeout: 9000, headers: { "User-Agent": "Mozilla/5.0 (compatible; MILAN-Chameleon/1.0; +https://milanlife.in)", "Accept": "*/*" } }, function (rs) {
+        if (rs.statusCode >= 300 && rs.statusCode < 400 && rs.headers.location && hops < 3) {
+          rs.resume(); var next = null; try { next = new URL(rs.headers.location, url).href; } catch (e) {}
+          return fin(next ? webGet(next, hops + 1) : null);
+        }
+        var parts = [], size = 0;
+        rs.on("data", function (c) { size += c.length; if (size > 3000000) { fin(null); rq.destroy(); return; } parts.push(c); });
+        rs.on("end", function () { fin({ status: rs.statusCode, type: String(rs.headers["content-type"] || ""), body: Buffer.concat(parts) }); });
+        rs.on("error", function () { fin(null); });
+        rs.on("close", function () { fin(null); });
+      });
+      rq.on("timeout", function () { rq.destroy(new Error("timeout")); });
+      rq.on("error", function () { fin(null); });
+    });
+  }
+  function newsText(x) { return ytDecode(String(x || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim(); }
+  function pickImg(it) {
+    var dec = ytDecode(it.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1"));
+    var tries = [/<media:content[^>]*\burl="([^"]+)"/i, /<media:thumbnail[^>]*\burl="([^"]+)"/i, /<enclosure[^>]*\burl="([^"]+)"[^>]*type="image/i, /<enclosure[^>]*type="image[^"]*"[^>]*\burl="([^"]+)"/i, /<img[^>]+src=["']([^"']+)["']/i];
+    for (var k = 0; k < tries.length; k++) {
+      var m = tries[k].exec(k < 4 ? it : dec);
+      if (m) { var u = m[1].replace(/&amp;/g, "&").trim(); if (/^https?:\/\//i.test(u) && !/\.(mp4|mp3|m3u8|webm)(\?|$)/i.test(u)) return u; }
+    }
+    return "";
+  }
+  async function loadNews() {
+    var seen = {}, all = [], stats = [];
+    await Promise.all(NEWS_SRC.map(async function (f) {
+      var r = await webGet(f[3]);
+      if (!r || r.status !== 200) { stats.push(f[0] + " / " + f[1] + ": FAILED " + (r ? r.status : "network")); return; }
+      var n = 0, im = 0;
+      (r.body.toString("utf8").match(/<item[\s>][\s\S]*?<\/item>/g) || []).slice(0, 30).forEach(function (it) {
+        var g = function (tag) { var m = new RegExp("<" + tag + "[^>]*>([\\s\\S]*?)</" + tag + ">").exec(it); return m ? m[1] : ""; };
+        var link = newsText(g("link"));
+        if (!/^https?:\/\//.test(link)) link = newsText(g("guid"));
+        if (!/^https?:\/\//.test(link) || seen[link]) return;
+        var title = newsText(g("title"));
+        if (!title) return;
+        var image = pickImg(it);
+        var item = { id: crypto.createHash("sha1").update(link).digest("hex").slice(0, 12), title: title.slice(0, 300), source: f[1], domain: f[2], topic: f[0], link: link, image: image,
+          ms: Date.parse(newsText(g("pubDate")) || newsText(g("dc:date"))) || 0 };
+        seen[link] = item; all.push(item); n++; if (image) im++;
+      });
+      stats.push(f[0] + " / " + f[1] + ": " + n + " items, " + im + " images");
+    }));
+    all.sort(function (a, b) { return b.ms - a.ms; });
+    newsCache.stats = stats;
+    return all;
+  }
+  app.get("/api/news", async function (req, res) {
+    try {
+      if (Date.now() - newsCache.at > 5 * 60000 || !newsCache.items.length) {
+        if (!newsCache.loading) newsCache.loading = loadNews().then(function (items) {
+          if (!items.length) return;
+          var byId = Object.keys(newsCache.byId).length > 3000 ? {} : newsCache.byId;
+          items.forEach(function (x) { byId[x.id] = x; });
+          newsCache.items = items; newsCache.byId = byId; newsCache.at = Date.now();
+        }).catch(function () {}).then(function () { newsCache.loading = null; });
+        if (!newsCache.items.length) await newsCache.loading;
+      }
+      if (req.query.debug === "1") return res.json({ count: newsCache.items.length, stats: newsCache.stats });
+      var page = Math.max(0, Math.min(50, parseInt(req.query.page, 10) || 0)), size = 12;
+      var topic = String(req.query.topic || "").slice(0, 20);
+      var list = topic ? newsCache.items.filter(function (x) { return x.topic === topic; }) : newsCache.items;
+      res.set("Cache-Control", "no-store");
+      res.json({ items: list.slice(page * size, page * size + size).map(function (x) { return { id: x.id, title: x.title, source: x.source, domain: x.domain, topic: x.topic, link: x.link, img: !!x.image, time: x.ms ? new Date(x.ms).toISOString() : null }; }),
+        more: (page + 1) * size < list.length, updated: newsCache.at ? new Date(newsCache.at).toISOString() : null });
+    } catch (e) { console.error("news:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not load news." }); }
+  });
+  var newsImgCache = new Map();
+  app.get("/api/news/img/:id", async function (req, res) {
+    var id = String(req.params.id || "");
+    var it = /^[0-9a-f]{12}$/.test(id) ? newsCache.byId[id] : null;
+    if (!it || !it.image) return res.status(404).end();
+    var hit = newsImgCache.get(id);
+    if (!hit) {
+      var r = await webGet(it.image);
+      if (!r || r.status !== 200 || !/^image\//i.test(r.type) || !r.body.length) return res.status(404).end();
+      hit = { type: r.type.split(";")[0], body: r.body };
+      if (r.body.length <= 800000) { if (newsImgCache.size >= 150) newsImgCache.delete(newsImgCache.keys().next().value); newsImgCache.set(id, hit); }
+    }
+    res.set("Content-Type", hit.type);
+    res.set("Cache-Control", "public, max-age=86400");
+    res.set("X-Content-Type-Options", "nosniff");
+    res.end(hit.body);
+  });
+
+  /* publisher logos for Chameleon news, fetched once by the server and cached */
+  var iconCache = new Map();
+  app.get("/api/news/icon/:d", async function (req, res) {
+    var dm = String(req.params.d || "").toLowerCase();
+    if (dm.length > 100 || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(dm)) return res.status(400).end();
+    var hit = iconCache.get(dm);
+    if (!hit) {
+      var r = await ytGet("https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://" + dm + "&size=64");
+      if (!r || r.status !== 200 || !/^image\//.test(r.type) || r.body.length > 200000) return res.status(404).end();
+      hit = { type: r.type, body: r.body };
+      if (iconCache.size > 800) iconCache.clear();
+      iconCache.set(dm, hit);
+    }
+    res.set("Content-Type", hit.type);
+    res.set("Cache-Control", "public, max-age=604800");
+    res.set("X-Content-Type-Options", "nosniff");
+    res.end(hit.body);
+  });
+
   /* shared DWN helpers (used by milan_travel.js) */
   return { engineByDid: engineByDid, call: call, userFrom: userFrom };
 };

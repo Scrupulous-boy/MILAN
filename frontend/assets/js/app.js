@@ -1044,6 +1044,44 @@ document.addEventListener("DOMContentLoaded",()=>{
 
   center.prepend(wrap);
 
+  /* Chameleon omnibox under the welcome card */
+  (function () {
+    if (document.getElementById("milanOmniHome")) return;
+    if (!document.getElementById("milan-omni-css")) {
+      var st = document.createElement("style"); st.id = "milan-omni-css";
+      st.textContent = "#milanOmniHome{display:flex;align-items:center;gap:8px;margin:10px 0 0;height:46px;padding:0 6px 0 14px;border-radius:24px;background:rgba(255,255,255,.07);border:1px solid rgba(167,139,250,.25);box-sizing:border-box}" +
+        "#milanOmniHome:focus-within{border-color:#a78bfa}" +
+        "#milanOmniHome svg{flex:none;width:17px;height:17px;color:#9aa6c2}" +
+        "#milanOmniHome input{flex:1;min-width:0;height:100%;border:0!important;outline:0!important;background:transparent!important;color:inherit!important;font-size:16px!important;padding:0!important;margin:0!important;box-shadow:none!important}" +
+        "#milanOmniHome input::placeholder{color:#9aa6c2}" +
+        "html body #milanOmniHome button.mohLink{flex:none!important;height:34px!important;width:auto!important;min-width:0!important;margin:0!important;padding:0 15px!important;border:0!important;border-radius:17px!important;display:flex!important;align-items:center!important;font-size:12.5px!important;font-weight:700!important;color:#fff!important;cursor:pointer;background:linear-gradient(135deg,#7c3aed,#245dff)!important;box-shadow:none!important}" +
+        "@media(max-width:780px){html body #milanHomeIntro #milanOmniHome{margin-left:12px!important;margin-right:12px!important}}";
+      document.head.appendChild(st);
+    }
+    var f = document.createElement("form");
+    f.id = "milanOmniHome"; f.setAttribute("role", "search"); f.setAttribute("autocomplete", "off");
+    f.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>' +
+      '<input type="text" inputmode="url" enterkeyhint="go" placeholder="Search or type a web address" aria-label="Chameleon address" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+      '<button class="mohLink" type="submit" aria-label="Search">Search</button>';
+    var hero = wrap.querySelector(".heroIntro");
+    if (hero) hero.insertAdjacentElement("afterend", f); else wrap.appendChild(f);
+    var inp = f.querySelector("input");
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var v = inp.value.trim(), u = null;
+      if (!v) { inp.focus(); return; }
+      if (v.charAt(0) === "/") u = location.origin + v;
+      else if (/^https?:\/\//i.test(v)) u = v;
+      else if (!/\s/.test(v) && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(v)) u = "https://" + v;
+      if (!u) u = "https://www.google.com/search?q=" + encodeURIComponent(v);
+      var same = false; try { same = new URL(u).origin === location.origin; } catch (x) {}
+      if (same) { location.href = "/chameleon?u=" + encodeURIComponent(u); return; }
+      inp.value = ""; inp.blur();
+      var w = null; try { w = window.open(u, "_blank"); } catch (x) {}
+      if (w) { try { w.opener = null; } catch (x) {} } else { location.href = u; }
+    });
+  })();
+
   const sync=()=>{
     const p=document.getElementById("peopleCount");
     const posts=document.getElementById("postCount");
