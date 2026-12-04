@@ -1,16 +1,14 @@
-const KEY = () => process.env.GEMINI_API_KEY;
-const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+// MILAN AI helpers (captions, translation, audience) run on Fortloom, MILAN's own local model.
 async function ask(prompt) {
-  if (!KEY()) throw new Error('GEMINI_API_KEY is not set');
-  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent', {
+  const r = await fetch('http://127.0.0.1:7312/v1/chat/completions', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': KEY() },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'fortloom', messages: [{ role: 'system', content: 'You are Fortloom, the AI of MILAN. Follow the instructions exactly and reply with only what is asked.' }, { role: 'user', content: prompt }], max_tokens: 400, temperature: 0.4 }),
+    signal: AbortSignal.timeout(120000)
   });
   const d = await r.json();
-  if (!r.ok) throw new Error((d.error && d.error.message) || 'AI error');
-  const p = d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts;
-  return (p || []).map(x => x.text || '').join('');
+  if (!r.ok) throw new Error((d.error && d.error.message) || 'Fortloom error');
+  return (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '';
 }
 const parseJSON = t => JSON.parse(t.replace(/```json|```/g, '').trim());
 const LANGS = { 'en-US': 'English', hi: 'Hindi', es: 'Spanish', fr: 'French', de: 'German', ja: 'Japanese', ko: 'Korean', ar: 'Arabic', pt: 'Portuguese', ru: 'Russian', zh: 'Chinese (Simplified)' };
