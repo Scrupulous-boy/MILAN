@@ -35,13 +35,30 @@ var lite=false;try{lite=matchMedia("(hover:none),(pointer:coarse),(max-width:102
 if(lite)R.classList.add("perf-lite");
 var tm,on=false;addEventListener("scroll",function(){if(!on){on=true;R.classList.add("is-scrolling")}clearTimeout(tm);tm=setTimeout(function(){on=false;R.classList.remove("is-scrolling")},180)},{passive:true});
 if(lite)addEventListener("load",function(){setTimeout(function(){try{R.classList.remove("perf-lite");var a=document.querySelectorAll("body *"),k=[];for(var i=0;i<a.length;i++){var s=getComputedStyle(a[i]),b=s.backdropFilter||s.webkitBackdropFilter||"none";if(b!=="none"&&(s.position==="fixed"||s.position==="sticky"))k.push(a[i])}for(var j=0;j<k.length;j++)k[j].setAttribute("data-pl-blur","")}catch(e){}R.classList.add("perf-lite")},300)});
-})();</script><style id="milan-boot-css">@media (min-width:1025px) and (hover:hover){html.boot body{opacity:0!important}html body{transition:opacity .2s ease}}</style><script id="milan-boot">(function(){var R=document.documentElement;
-try{if(!matchMedia("(min-width:1025px) and (hover:hover)").matches)return}catch(e){return}
-R.classList.add("boot");
-var done=false;function show(){if(done)return;done=true;requestAnimationFrame(function(){requestAnimationFrame(function(){R.classList.remove("boot")})})}
-setTimeout(show,1500);
-function cssReady(cb){var l=document.querySelector('link[href*="/assets/css/milan.css"]');if(!l||!l.media||l.media==="all")return cb();var t=setInterval(function(){if(l.media==="all"){clearInterval(t);cb()}},40);l.addEventListener("load",function(){clearInterval(t);setTimeout(cb,0)})}
-document.addEventListener("DOMContentLoaded",function(){cssReady(show)});
+})();</script><style id="milan-boot-css">@media (min-width:1025px) and (hover:hover){html.boot body{opacity:0!important}html body{transition:opacity .22s ease}html.boot:not([data-milan-theme="light"]){background:#070c1f}html.boot::after{content:"";position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid rgba(139,92,246,.22);border-top-color:#a78bfa;opacity:0;animation:mbspin .8s linear infinite,mbfade .25s .45s forwards;z-index:2147483647}@keyframes mbspin{to{transform:rotate(360deg)}}@keyframes mbfade{to{opacity:1}}}</style><script id="milan-boot">(function(){var R=document.documentElement,W=window,F=W.fetch;
+W.__milanApiInflight=0;
+function track(p){W.__milanApiInflight++;function d(){W.__milanApiInflight--}p.then(d,d);return p}
+if(F){var C={};W.fetch=function(input,init){try{
+ var url=typeof input==="string"?input:(input&&input.url)||"";
+ var api=/\/api\//.test(url)&&(url.charAt(0)==="/"||url.indexOf(location.origin)===0);
+ if(!api)return F.apply(this,arguments);
+ var m=String((init&&init.method)||(input&&typeof input!=="string"&&input.method)||"GET").toUpperCase();
+ if(m!=="GET"){C={};return track(F.apply(this,arguments))}
+ if(/\/media|stream|events|\/yt\//.test(url)||(init&&init.signal))return track(F.apply(this,arguments));
+ var hd=(init&&init.headers)||{},au=(hd.get?hd.get("Authorization"):(hd.Authorization||hd.authorization))||"";
+ var key=url+"|"+au,e=C[key],now=Date.now();
+ if(e&&(e.p||(e.r&&now-e.t<2500))){var w=e.p||Promise.resolve();return w.then(function(){if(!e.r)throw new TypeError("Failed to fetch");return e.r.clone()})}
+ e=C[key]={t:now,r:null,p:null};
+ e.p=track(F.apply(this,arguments)).then(function(res){e.r=res.clone();e.t=Date.now();e.p=null;if(!res.ok)delete C[key];return res},function(err){e.p=null;delete C[key];throw err});
+ return e.p;
+}catch(x){return F.apply(this,arguments)}}}
+var D=false;try{D=matchMedia("(min-width:1025px) and (hover:hover)").matches}catch(x){}
+if(!D)return;
+R.classList.add("boot");var shown=false;
+function show(){if(shown)return;shown=true;requestAnimationFrame(function(){requestAnimationFrame(function(){R.classList.remove("boot")})})}
+setTimeout(show,2500);
+function cssOk(){var l=document.querySelector('link[href*="/assets/css/milan.css"]');return !l||!l.media||l.media==="all"}
+document.addEventListener("DOMContentLoaded",function(){var q=0;(function tick(){if(shown)return;if(cssOk()&&W.__milanApiInflight<=0){q+=50;if(q>=250)return show()}else q=0;setTimeout(tick,50)})()});
 })();</script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Home — MILAN</title>
