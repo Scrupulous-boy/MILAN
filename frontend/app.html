@@ -29,7 +29,13 @@ window.milanAvatarBump=bump;window.milanAvatarUrl=function(d){return"/api/avatar
 
 
 
-<meta charset="UTF-8">
+<meta charset="UTF-8"><script id="milan-perf-js">(function(){var R=document.documentElement;
+try{var add=EventTarget.prototype.addEventListener,P={touchstart:1,touchmove:1,wheel:1,mousewheel:1};EventTarget.prototype.addEventListener=function(t,f,o){if(P[t]&&(o===undefined||typeof o==="boolean"))o={capture:!!o,passive:true};return add.call(this,t,f,o)}}catch(e){}
+var lite=false;try{lite=matchMedia("(hover:none),(pointer:coarse),(max-width:1024px)").matches}catch(e){}
+if(lite)R.classList.add("perf-lite");
+var tm,on=false;addEventListener("scroll",function(){if(!on){on=true;R.classList.add("is-scrolling")}clearTimeout(tm);tm=setTimeout(function(){on=false;R.classList.remove("is-scrolling")},180)},{passive:true});
+if(lite)addEventListener("load",function(){setTimeout(function(){try{R.classList.remove("perf-lite");var a=document.querySelectorAll("body *"),k=[];for(var i=0;i<a.length;i++){var s=getComputedStyle(a[i]),b=s.backdropFilter||s.webkitBackdropFilter||"none";if(b!=="none"&&(s.position==="fixed"||s.position==="sticky"))k.push(a[i])}for(var j=0;j<k.length;j++)k[j].setAttribute("data-pl-blur","")}catch(e){}R.classList.add("perf-lite")},300)});
+})();</script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Home — MILAN</title>
   <meta name="mobile-web-app-capable" content="yes">
@@ -238,7 +244,16 @@ html:root body.map:not(.zz):not(#zz):not(#zy) .mc-csend:active{transform:scale(.
 html:root body.map:not(.zz):not(#zz):not(#zy) *{scrollbar-width:thin;scrollbar-color:rgba(251,191,36,.25) transparent}
 html:root body.map:not(.zz):not(#zz):not(#zy) ::-webkit-scrollbar{width:8px;height:8px}
 html:root body.map:not(.zz):not(#zz):not(#zy) ::-webkit-scrollbar-thumb{background:rgba(251,191,36,.22);border-radius:8px}</style>
-</head>
+<style id="milan-perf">
+html body #map-bg .map-blob{filter:none!important;will-change:auto!important}
+html.perf-lite body #map-bg .map-blob{animation:none!important}
+html.perf-lite.perf-lite.perf-lite body *,html.perf-lite.perf-lite.perf-lite body *::before,html.perf-lite.perf-lite.perf-lite body *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.perf-lite.perf-lite.perf-lite body [data-pl-blur]{-webkit-backdrop-filter:blur(10px) saturate(1.2)!important;backdrop-filter:blur(10px) saturate(1.2)!important}
+html.is-scrolling body *,html.is-scrolling body *::before,html.is-scrolling body *::after{animation-play-state:paused!important}
+html.is-scrolling body #mcFeed{pointer-events:none}
+html body #mcFeed>*{content-visibility:auto;contain-intrinsic-size:auto 520px}
+html body button,html body a,html body [role=button],html body input,html body label{touch-action:manipulation}
+</style></head>
 <body class="map">
 <div class="app">
 <div id="map-bg" aria-hidden="true">
