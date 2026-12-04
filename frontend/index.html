@@ -4,7 +4,16 @@
 <meta name="description" content="MILAN is a privacy-first decentralized social network where you own your data. Explore Web5, DID, DWN, decentralized social media, no ads and no tracking.">
   <!-- Google Search-compatible favicon: square 96x96 PNG at a stable same-origin URL. -->
   
-  <meta charset="UTF-8">
+  <meta charset="UTF-8"><script id="milan-authed-redirect">(function(){try{
+if(/[?&](logout|login|signin)=/.test(location.search))return;
+var t=localStorage.getItem("milan_token");if(!t)return;
+var p=t.split(".");if(p.length!==3)return;
+var j=JSON.parse(atob(p[1].replace(/-/g,"+").replace(/_/g,"/")));
+if(j.exp&&j.exp*1000<Date.now()+30000)return;
+var k="milanAuthBounce",b=+(sessionStorage.getItem(k)||0);if(Date.now()-b<15000)return;
+sessionStorage.setItem(k,String(Date.now()));
+location.replace("/app"+location.hash);
+}catch(e){}})();</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>MILAN — Decentralized Social Network | Own Your Data</title>
 <meta name="author" content="MILAN">
