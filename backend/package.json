@@ -1,7 +1,7 @@
 {
   "name": "milan-decentralized-social-space",
   "version": "70.0.0",
-  "description": "MILAN backend: Express API on AWS EC2 (MariaDB/MySQL users, per-user C++ DWN engines, Amazon SES mail, Amazon Bedrock AI)",
+  "description": "MILAN backend: Express API on AWS EC2 (MariaDB/MySQL users, per-user C++ DWN engines, Amazon SES mail, Fortloom local AI)",
   "main": "assets/milan_backend.js",
   "scripts": {
     "start": "node assets/milan_backend.js",
