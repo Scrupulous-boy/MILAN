@@ -8,7 +8,6 @@
     "check": "node --check assets/milan_backend.js && node --check assets/milan_posts.js && node --check assets/milan_rag.js && node --check assets/milan_settings.js && node --check assets/milan_billing.js && node --check assets/milan_vitals.js && node --check assets/ai-routes.js"
   },
   "dependencies": {
-    "@aws-sdk/client-bedrock-runtime": "^3.1181.0",
     "@simplewebauthn/server": "^14.1.0",
     "bcryptjs": "^2.4.3",
     "express": "^4.22.3",
