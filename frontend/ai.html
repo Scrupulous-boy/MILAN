@@ -163,13 +163,15 @@ html body .ai-head{padding-top:0!important;margin-top:0!important;margin-bottom:
 html body .ai-head::before{width:52px!important;height:52px!important;font-size:22px!important;margin:0 auto 12px!important}
 html body .ai-head h1,html body .ai-head h2{margin:0 0 6px!important}
 </style><style id="ai-noscroll">
-html:root:root:root:root,html:root:root:root:root body:not(.zz):not(.zy):not(.zx){height:100%!important;overflow:hidden!important;overscroll-behavior:none!important}
+html:root:root:root:root{height:var(--ai-vh,100dvh)!important;overflow:hidden!important;overscroll-behavior:none!important}
+html:root:root:root:root body:not(.zz):not(.zy):not(.zx){height:var(--ai-vh,100dvh)!important;min-height:0!important;margin:0!important;overflow:hidden!important;overscroll-behavior:none!important;display:flex!important;flex-direction:column!important}
 html:root:root:root:root body #pg-scroll{display:none!important}
-html:root:root:root:root body .ai-page{height:calc(100dvh - var(--ai-top,64px))!important;min-height:0!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;padding-bottom:0!important}
+html:root:root:root:root body .dwn-bar{flex:none!important}
+html:root:root:root:root body .ai-page{flex:1 1 auto!important;height:auto!important;min-height:0!important;width:100%!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;padding-bottom:0!important}
 html:root:root:root:root body .ai-head,html:root:root:root:root body .ai-note{flex:none!important}
 html:root:root:root:root body #aiLog{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 html:root:root:root:root body #aiLog::-webkit-scrollbar{display:none}
-html:root:root:root:root body .ai-composer{position:relative!important;bottom:auto!important;flex:none!important;margin-bottom:calc(8px + env(safe-area-inset-bottom))!important}
+html:root:root:root:root body .ai-composer{position:relative!important;bottom:auto!important;flex:none!important;margin:0 0 calc(12px + env(safe-area-inset-bottom,0px))!important}
 </style></head>
 <body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
 <div class="dwn-bar" id="dwnBar" role="banner">
@@ -252,11 +254,14 @@ html:root:root:root:root body .ai-composer{position:relative!important;bottom:au
 })();
 </script>
 <script id="ai-noscroll-js">(function(){
-function fit(){var m=document.querySelector(".ai-page");if(!m)return;document.documentElement.style.setProperty("--ai-top",Math.max(0,Math.round(m.getBoundingClientRect().top))+"px")}
+var R=document.documentElement;
+function fit(){var v=window.visualViewport,hh=v?v.height:innerHeight;R.style.setProperty("--ai-vh",Math.round(hh)+"px");if(v&&v.offsetTop)scrollTo(0,0)}
 function bottom(){var L=document.getElementById("aiLog");if(L)L.scrollTop=L.scrollHeight}
-function init(){fit();bottom();var L=document.getElementById("aiLog");if(L&&window.MutationObserver)new MutationObserver(bottom).observe(L,{childList:true,subtree:true,characterData:true})}
+function init(){fit();bottom();var L=document.getElementById("aiLog");if(L&&window.MutationObserver)new MutationObserver(bottom).observe(L,{childList:true,subtree:true,characterData:true});
+var I=document.getElementById("aiInput");if(I)I.addEventListener("focus",function(){setTimeout(function(){fit();bottom()},250)})}
+fit();
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
-addEventListener("load",fit);addEventListener("resize",function(){fit();bottom()});
-if(window.visualViewport)visualViewport.addEventListener("resize",function(){fit();bottom()});
+addEventListener("load",fit);addEventListener("resize",function(){fit();bottom()});addEventListener("orientationchange",function(){setTimeout(fit,300)});
+if(window.visualViewport){visualViewport.addEventListener("resize",function(){fit();bottom()});visualViewport.addEventListener("scroll",fit)}
 })();</script></body>
 </html>
