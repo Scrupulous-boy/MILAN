@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>MILAN AI — Ask Anything About MILAN</title>
-<meta name="description" content="Ask MILAN AI about MILAN, DID, DWN, privacy and storage plans, in Hindi, Hinglish or English.">
+<meta name="description" content="Welcome to MILAN AI. Ask anything, in Hindi, Hinglish or English.">
 <meta name="robots" content="noindex, follow">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/favicon-96x96.png?v=20261108-brand1">
@@ -142,7 +142,23 @@ html body .pillar-icon,html body .layer-visual{margin-left:auto!important;margin
 .ai-composer textarea:focus{border-color:#5b8cff}
 </style>
 <script src="/milan-vitals.js?v=1" defer id="milan-vitals"></script>
-</head>
+<style id="ai-premium">
+html body .ai-head{text-align:center!important;padding-top:clamp(18px,5vh,48px)!important;margin-bottom:22px!important}
+html body .ai-head::before{content:"\2726";display:grid;place-items:center;width:64px;height:64px;margin:0 auto 18px;border-radius:50%;font-size:26px;color:#fff;background:radial-gradient(circle at 30% 25%,#c4b5fd,#8b5cf6 45%,#d946ef 100%);box-shadow:0 0 0 1px rgba(255,255,255,.14) inset,0 12px 40px rgba(139,92,246,.45),0 0 80px rgba(217,70,239,.25)}
+html body .ai-head h1,html body .ai-head h2{font-size:clamp(28px,6.4vw,40px)!important;line-height:1.12!important;font-weight:800!important;letter-spacing:-.02em!important;margin:0 0 10px!important;color:#f5f3ff!important}
+html body .ai-head .ai-grad{background:linear-gradient(90deg,#c4b5fd,#e879f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+html body .ai-head p{font-size:16px!important;color:#a5b4d4!important;margin:0!important}
+html body #aiChips{display:none!important}
+html body #aiLog [class~="bot"]{background:rgba(255,255,255,.045)!important;border:1px solid rgba(148,163,196,.14)!important;border-radius:18px 18px 18px 6px!important;box-shadow:0 8px 24px rgba(0,0,0,.25)!important;color:#eef1ff!important}
+html body #aiLog [class~="user"]{background:linear-gradient(135deg,#7c3aed,#a855f7)!important;border:0!important;border-radius:18px 18px 6px 18px!important;color:#fff!important;box-shadow:0 8px 24px rgba(124,58,237,.35)!important}
+html body .ai-composer{background:rgba(255,255,255,.04)!important;border:1px solid rgba(139,92,246,.30)!important;border-radius:26px!important;padding:6px 6px 6px 16px!important;box-shadow:0 10px 30px rgba(0,0,0,.30)!important;transition:border-color .2s,box-shadow .2s}
+html body .ai-composer:focus-within{border-color:rgba(167,139,250,.75)!important;box-shadow:0 0 0 4px rgba(139,92,246,.16),0 10px 30px rgba(0,0,0,.30)!important}
+html body #aiInput{background:transparent!important;border:0!important;outline:none!important;box-shadow:none!important;color:#f5f3ff!important;font-size:16px!important}
+html body #aiInput::placeholder{color:#8b93b8!important}
+html body #aiSend{background:linear-gradient(135deg,#8b5cf6,#d946ef)!important;border:0!important;box-shadow:0 8px 22px rgba(139,92,246,.45)!important;color:#fff!important;transition:transform .15s}
+html body #aiSend:active{transform:scale(.92)}
+html body .ai-note{font-size:12px!important;color:#6f7899!important;text-align:center!important;opacity:.85}
+</style></head>
 <body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
 <div class="dwn-bar" id="dwnBar" role="banner">
   <div class="dwn-bar-in">
@@ -162,19 +178,14 @@ html body .pillar-icon,html body .layer-visual{margin-left:auto!important;margin
 
 <main class="ai-page">
   <div class="ai-head">
-    <h1>MILAN AI</h1>
-    <p>Ask anything about MILAN, DID, DWN, privacy or storage plans.</p>
+    <h1>Welcome to <span class="ai-grad">MILAN AI</span></h1>
+    <p>You can ask us anything.</p>
   </div>
   <div id="aiLog" class="ai-log" aria-live="polite"></div>
-  <div id="aiChips" class="ai-chips">
-    <button type="button">What is MILAN?</button>
-    <button type="button">How much do storage plans cost?</button>
-    <button type="button">What is a DWN?</button>
-    <button type="button">Is my data private on MILAN?</button>
-  </div>
+  <div id="aiChips" class="ai-chips"></div>
   <p class="ai-note">MILAN AI can make mistakes. Check important details on the linked pages.</p>
   <form id="aiForm" class="ai-composer" autocomplete="off">
-    <textarea id="aiInput" rows="1" maxlength="2000" placeholder="Ask MILAN AI…" aria-label="Message"></textarea>
+    <textarea id="aiInput" rows="1" maxlength="2000" placeholder="Ask anything…" aria-label="Message"></textarea>
     <button id="aiSend" type="submit" aria-label="Send">➤</button>
   </form>
 </main>
@@ -225,7 +236,7 @@ html body .pillar-icon,html body .layer-visual{margin-left:auto!important;margin
   inp.addEventListener("input",grow);
   inp.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&window.matchMedia("(min-width:700px)").matches){e.preventDefault();form.requestSubmit()}});
   chips.addEventListener("click",function(e){var b=e.target.closest("button");if(b)ask(b.textContent)});
-  add("bot",fmt("Hi! I'm MILAN AI. Ask me anything about MILAN, DID, DWN, privacy or storage plans."));
+  add("bot",fmt("Hello! How can I help you today?"));
 })();
 </script>
 </body>
