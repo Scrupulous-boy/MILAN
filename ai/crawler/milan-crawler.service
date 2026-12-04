@@ -1,0 +1,16 @@
+[Unit]
+Description=MILAN AI crawler (Go): public news feeds and Wikipedia pages into the local AI index
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ec2-user
+WorkingDirectory=/home/ec2-user/MILAN/ai/crawler
+ExecStart=/home/ec2-user/MILAN/ai/crawler/milan-crawler -db /home/ec2-user/MILAN/ai/data/milan_ai.db -listen 127.0.0.1:7311
+Restart=always
+RestartSec=5
+Nice=10
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target

@@ -11,3 +11,8 @@ DWN/space-*/
 .milan-frontend-watch/
 *.bak*
 !backend/.env.example
+ai/models/
+ai/data/
+ai/agent/.venv/
+ai/llama.cpp/
+ai/crawler/milan-crawler
