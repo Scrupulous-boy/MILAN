@@ -79,7 +79,17 @@ main{flex:1;min-height:0;position:relative}
 #cHomeView{overscroll-behavior-y:contain}
 </style>
 <style id="cham-logo-css">.omni .cham-logo{flex:none;width:24px;height:24px;filter:drop-shadow(0 2px 6px rgba(34,197,94,.45))}</style>
-</head>
+<style id="cham-desktop-wide">
+@media (min-width:1024px){
+html body .nhd,html body .topics,html body .news,html body .nmore{width:100%!important;max-width:1680px!important;margin-left:auto!important;margin-right:auto!important;padding-left:28px!important;padding-right:28px!important;box-sizing:border-box!important}
+html body .topics{flex-wrap:wrap!important;overflow:visible!important;row-gap:10px!important}
+html body #cNews.news{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(340px,1fr))!important;gap:20px!important;align-items:stretch!important}
+html body #cNews.news>*{margin:0!important;width:auto!important;max-width:none!important;height:100%!important;box-sizing:border-box!important;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+html body #cNews.news>*:hover{transform:translateY(-3px);border-color:rgba(139,92,246,.45)!important;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+html body #cNews.news .nimg{aspect-ratio:16/9!important;height:auto!important;object-fit:cover!important}
+html body .nmore{display:flex!important;justify-content:center!important}
+}
+</style></head>
 <body>
 <div class="bar">
   <button class="ib" id="cBack" type="button" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
