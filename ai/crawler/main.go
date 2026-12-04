@@ -137,7 +137,6 @@ func crawlFeed(f feed) (int, error) {
 	var d feedDoc
 	dec := xml.NewDecoder(strings.NewReader(string(b)))
 	dec.Strict = false
-	dec.AutoClose = xml.HTMLAutoClose
 	dec.Entity = xml.HTMLEntity
 	dec.CharsetReader = func(_ string, in io.Reader) (io.Reader, error) { return in, nil }
 	if err := dec.Decode(&d); err != nil {
@@ -266,7 +265,27 @@ func parseArticle(b []byte) (string, []string) {
 			find(c)
 		}
 	}
-	find(doc)
+	// Protected pages carry a small lock indicator that also uses .mw-parser-output,
+	// so look only inside the article body (#mw-content-text).
+	var root *nethtml.Node
+	var byID func(*nethtml.Node)
+	byID = func(n *nethtml.Node) {
+		if root != nil {
+			return
+		}
+		if n.Type == nethtml.ElementNode && attr(n, "id") == "mw-content-text" {
+			root = n
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			byID(c)
+		}
+	}
+	byID(doc)
+	if root == nil {
+		root = doc
+	}
+	find(root)
 	if content == nil {
 		return "", nil
 	}
