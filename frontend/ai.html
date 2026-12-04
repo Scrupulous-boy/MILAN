@@ -24,7 +24,6 @@
 <meta name="mobile-web-app-capable" content="yes">
 <script src="/pwa-install.js?v=one2"></script>
 <script src="/milan-nav.js?v=20261130h" defer id="milan-nav"></script>
-<script src="/milan-scroller.js?v=20261130c" defer id="milan-scroller"></script>
 <style id="about-nav-fix">
 .dwn-bar{position:sticky;top:0;z-index:1000;background:rgba(5,10,24,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid rgba(155,177,255,.16)}
 .dwn-bar-in{max-width:1100px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;justify-content:space-between;gap:16px;position:relative}
@@ -163,6 +162,14 @@ html body .ai-page{padding-top:6px!important}
 html body .ai-head{padding-top:0!important;margin-top:0!important;margin-bottom:18px!important}
 html body .ai-head::before{width:52px!important;height:52px!important;font-size:22px!important;margin:0 auto 12px!important}
 html body .ai-head h1,html body .ai-head h2{margin:0 0 6px!important}
+</style><style id="ai-noscroll">
+html:root:root:root:root,html:root:root:root:root body:not(.zz):not(.zy):not(.zx){height:100%!important;overflow:hidden!important;overscroll-behavior:none!important}
+html:root:root:root:root body #pg-scroll{display:none!important}
+html:root:root:root:root body .ai-page{height:calc(100dvh - var(--ai-top,64px))!important;min-height:0!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;padding-bottom:0!important}
+html:root:root:root:root body .ai-head,html:root:root:root:root body .ai-note{flex:none!important}
+html:root:root:root:root body #aiLog{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+html:root:root:root:root body #aiLog::-webkit-scrollbar{display:none}
+html:root:root:root:root body .ai-composer{position:relative!important;bottom:auto!important;flex:none!important;margin-bottom:calc(8px + env(safe-area-inset-bottom))!important}
 </style></head>
 <body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
 <div class="dwn-bar" id="dwnBar" role="banner">
@@ -244,5 +251,12 @@ html body .ai-head h1,html body .ai-head h2{margin:0 0 6px!important}
   void 0;
 })();
 </script>
-</body>
+<script id="ai-noscroll-js">(function(){
+function fit(){var m=document.querySelector(".ai-page");if(!m)return;document.documentElement.style.setProperty("--ai-top",Math.max(0,Math.round(m.getBoundingClientRect().top))+"px")}
+function bottom(){var L=document.getElementById("aiLog");if(L)L.scrollTop=L.scrollHeight}
+function init(){fit();bottom();var L=document.getElementById("aiLog");if(L&&window.MutationObserver)new MutationObserver(bottom).observe(L,{childList:true,subtree:true,characterData:true})}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+addEventListener("load",fit);addEventListener("resize",function(){fit();bottom()});
+if(window.visualViewport)visualViewport.addEventListener("resize",function(){fit();bottom()});
+})();</script></body>
 </html>
