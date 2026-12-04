@@ -1,0 +1,23 @@
+[Unit]
+Description=MILAN DWN instance %i
+After=network.target
+
+[Service]
+User=ec2-user
+Environment=DWN_HOST=127.0.0.1
+Environment=DWN_LOG_LEVEL=info
+Environment=DWN_SERVER_NAME=milan-dwn-%i
+Environment=DWN_TLS_ENABLED=false
+Environment=DWN_RATE_LIMIT=100000
+Environment=DWN_QUOTA_BYTES=10737418240
+EnvironmentFile=/etc/milan-dwn/instances/%i.env
+EnvironmentFile=-/etc/milan-dwn/federation.env
+Environment=DWN_REGISTRY=/etc/milan-dwn/registry.tsv
+ExecStart=/usr/local/bin/milan-dwn
+Restart=on-failure
+RestartSec=3
+Nice=10
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

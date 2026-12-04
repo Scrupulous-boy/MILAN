@@ -1,0 +1,16 @@
+[Unit]
+Description=MILAN Application
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ec2-user
+WorkingDirectory=/home/ec2-user/MILAN/backend
+EnvironmentFile=-/home/ec2-user/MILAN/backend/.env
+ExecStart=/usr/bin/node /home/ec2-user/MILAN/backend/assets/milan_backend.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
