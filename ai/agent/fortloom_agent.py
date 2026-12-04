@@ -385,6 +385,7 @@ def answer(body):
     intent = classify(q, q_en)
     day, clock = now_ist()
     ctx, sources = [], []
+    wiki_ok = False
 
     def add_src(title, url):
         if url and not any(s["url"] == url for s in sources):
@@ -400,14 +401,16 @@ def answer(body):
         if intent == "fact":
             w = wiki_lookup(entity(q_en))
             if w:
-                box = [l for l in (w.get("infobox") or []) if len(l) > 3][:14]
-                ctx.append("Wikipedia article '%s' (read %s):\n%s\n%s" % (w.get("title"), fmt_date(w.get("fetched")), "\n".join(box), (w.get("lead") or "")[:900]))
+                wiki_ok = True
+                box = [l for l in (w.get("infobox") or []) if len(l) > 3][:10]
+                ctx.append("Wikipedia article '%s' (read %s):\n%s\n%s" % (w.get("title"), fmt_date(w.get("fetched")), "\n".join(box), (w.get("lead") or "")[:600]))
                 add_src(str(w.get("title")) + " - Wikipedia", w.get("url"))
-        hits, best = NEWS.search(q_en, k=5 if intent == "news" else 3)
-        if intent == "news" or best > 0:
-            for d in hits[: (5 if intent == "news" else 2)]:
-                ctx.append("News from %s, %s: %s. %s" % (d["source"], fmt_date(d["published"]), d["title"], d["body"][:220]))
-                add_src(d["title"] + " (" + d["source"] + ")", d["url"])
+        if intent == "news" or not wiki_ok:
+            hits, best = NEWS.search(q_en, k=4 if intent == "news" else 2)
+            if intent == "news" or best > 2.0:
+                for d in hits[: (4 if intent == "news" else 2)]:
+                    ctx.append("News from %s, %s: %s. %s" % (d["source"], fmt_date(d["published"]), d["title"], d["body"][:160]))
+                    add_src(d["title"] + " (" + d["source"] + ")", d["url"])
     milan = [m for m in (body.get("milan") or []) if isinstance(m, dict) and m.get("text")]
     if intent == "milan":
         for m in milan[:2]:
@@ -431,7 +434,7 @@ def answer(body):
                 "cacheable": False, "usage": {}, "took_ms": int((time.time() - t0) * 1000)}
     try:
         temp = max(0.0, min(0.6, float(body.get("temperature") or 0.3)))
-        r = post_json(LLM_URL, {"model": "fortloom", "messages": chat, "max_tokens": 280, "temperature": temp,
+        r = post_json(LLM_URL, {"model": "fortloom", "messages": chat, "max_tokens": 280 if intent in ("news", "chat", "milan") else 160, "temperature": temp,
                                 "top_p": 0.9, "repeat_penalty": 1.1, "cache_prompt": True}, 150)
     finally:
         LLM_LOCK.release()
