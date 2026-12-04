@@ -35,6 +35,13 @@ var lite=false;try{lite=matchMedia("(hover:none),(pointer:coarse),(max-width:102
 if(lite)R.classList.add("perf-lite");
 var tm,on=false;addEventListener("scroll",function(){if(!on){on=true;R.classList.add("is-scrolling")}clearTimeout(tm);tm=setTimeout(function(){on=false;R.classList.remove("is-scrolling")},180)},{passive:true});
 if(lite)addEventListener("load",function(){setTimeout(function(){try{R.classList.remove("perf-lite");var a=document.querySelectorAll("body *"),k=[];for(var i=0;i<a.length;i++){var s=getComputedStyle(a[i]),b=s.backdropFilter||s.webkitBackdropFilter||"none";if(b!=="none"&&(s.position==="fixed"||s.position==="sticky"))k.push(a[i])}for(var j=0;j<k.length;j++)k[j].setAttribute("data-pl-blur","")}catch(e){}R.classList.add("perf-lite")},300)});
+})();</script><style id="milan-boot-css">@media (min-width:1025px) and (hover:hover){html.boot body{opacity:0!important}html body{transition:opacity .2s ease}}</style><script id="milan-boot">(function(){var R=document.documentElement;
+try{if(!matchMedia("(min-width:1025px) and (hover:hover)").matches)return}catch(e){return}
+R.classList.add("boot");
+var done=false;function show(){if(done)return;done=true;requestAnimationFrame(function(){requestAnimationFrame(function(){R.classList.remove("boot")})})}
+setTimeout(show,1500);
+function cssReady(cb){var l=document.querySelector('link[href*="/assets/css/milan.css"]');if(!l||!l.media||l.media==="all")return cb();var t=setInterval(function(){if(l.media==="all"){clearInterval(t);cb()}},40);l.addEventListener("load",function(){clearInterval(t);setTimeout(cb,0)})}
+document.addEventListener("DOMContentLoaded",function(){cssReady(show)});
 })();</script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Home — MILAN</title>
