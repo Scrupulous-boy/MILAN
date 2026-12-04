@@ -172,6 +172,11 @@ html:root:root:root:root body .ai-head,html:root:root:root:root body .ai-note{fl
 html:root:root:root:root body #aiLog{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 html:root:root:root:root body #aiLog::-webkit-scrollbar{display:none}
 html:root:root:root:root body .ai-composer{position:relative!important;bottom:auto!important;flex:none!important;margin:0 0 max(16px, calc(env(safe-area-inset-bottom,0px) + 12px))!important}
+</style><style id="ai-composer-fixed">
+html:root:root:root:root body:not(.zz):not(.zy):not(.zx){box-sizing:border-box!important}
+html:root:root:root:root body .ai-composer{position:fixed!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(732px,calc(100% - 28px))!important;bottom:max(16px, calc(env(safe-area-inset-bottom,0px) + 12px))!important;top:auto!important;margin:0!important;z-index:60!important;box-sizing:border-box!important}
+html:root:root:root:root body .ai-page{padding-bottom:calc(var(--ai-comp,64px) + max(16px, calc(env(safe-area-inset-bottom,0px) + 12px)) + 6px)!important}
+html:root:root:root:root body .ai-note{margin:4px 0 0!important}
 </style></head>
 <body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
 <div class="dwn-bar" id="dwnBar" role="banner">
@@ -263,5 +268,10 @@ fit();
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 addEventListener("load",fit);addEventListener("resize",function(){fit();bottom()});addEventListener("orientationchange",function(){setTimeout(fit,300)});
 if(window.visualViewport){visualViewport.addEventListener("resize",function(){fit();bottom()});visualViewport.addEventListener("scroll",fit)}
+})();</script><script id="ai-composer-fixed-js">(function(){
+function set(){var c=document.querySelector(".ai-composer");if(c)document.documentElement.style.setProperty("--ai-comp",Math.ceil(c.getBoundingClientRect().height)+"px")}
+function init(){set();var c=document.querySelector(".ai-composer");if(c&&window.ResizeObserver)new ResizeObserver(set).observe(c)}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+addEventListener("load",set);addEventListener("resize",set);
 })();</script></body>
 </html>
