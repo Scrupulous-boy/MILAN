@@ -158,6 +158,11 @@ html body #aiInput::placeholder{color:#8b93b8!important}
 html body #aiSend{background:linear-gradient(135deg,#8b5cf6,#d946ef)!important;border:0!important;box-shadow:0 8px 22px rgba(139,92,246,.45)!important;color:#fff!important;transition:transform .15s}
 html body #aiSend:active{transform:scale(.92)}
 html body .ai-note{font-size:12px!important;color:#6f7899!important;text-align:center!important;opacity:.85}
+/*up*/
+html body .ai-page{padding-top:6px!important}
+html body .ai-head{padding-top:0!important;margin-top:0!important;margin-bottom:18px!important}
+html body .ai-head::before{width:52px!important;height:52px!important;font-size:22px!important;margin:0 auto 12px!important}
+html body .ai-head h1,html body .ai-head h2{margin:0 0 6px!important}
 </style></head>
 <body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
 <div class="dwn-bar" id="dwnBar" role="banner">
@@ -236,7 +241,7 @@ html body .ai-note{font-size:12px!important;color:#6f7899!important;text-align:c
   inp.addEventListener("input",grow);
   inp.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&window.matchMedia("(min-width:700px)").matches){e.preventDefault();form.requestSubmit()}});
   chips.addEventListener("click",function(e){var b=e.target.closest("button");if(b)ask(b.textContent)});
-  add("bot",fmt("Hello! How can I help you today?"));
+  void 0;
 })();
 </script>
 </body>
