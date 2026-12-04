@@ -113,8 +113,8 @@ type feedDoc struct {
 		Pub   string `xml:"pubDate"`
 	} `xml:"channel>item"`
 	Entries []struct {
-		Title   string `xml:"title"`
-		Links   []struct {
+		Title string `xml:"title"`
+		Links []struct {
 			Href string `xml:"href,attr"`
 		} `xml:"link"`
 		Summary string `xml:"summary"`
