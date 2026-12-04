@@ -369,6 +369,18 @@
 })();
 ;
 /* ---- from app.html <script> (was L716) ---- */
+/* MILAN: open the in-app post composer (Home > composer, focus, highlight) */
+window.milanOpenComposer=function(){
+  var c=document.querySelector(".composer"),t=document.getElementById("postText");
+  if(!c||!t){location.href="/app";return;}
+  if(!document.getElementById("mc-flash-css")){var s=document.createElement("style");s.id="mc-flash-css";s.textContent=".composer{transition:box-shadow .35s ease}.composer.mc-flash{box-shadow:0 0 0 2px #22c55e,0 0 0 9px rgba(34,197,94,.16)!important}";document.head.appendChild(s);}
+  if(!c.offsetParent){var bs=document.querySelectorAll(".leftRail .nav button");for(var i=0;i<bs.length;i++){if(/home/i.test(bs[i].textContent)){bs[i].click();break;}}}
+  setTimeout(function(){
+    c.scrollIntoView({behavior:"smooth",block:"center"});
+    try{t.focus({preventScroll:true})}catch(e){t.focus()}
+    c.classList.add("mc-flash");setTimeout(function(){c.classList.remove("mc-flash")},1400);
+  },80);
+};
 (function(){
   var ham=document.getElementById("milanHamburger");
   var closeBtn=document.getElementById("milanDrawerClose");
@@ -382,7 +394,7 @@
     b.addEventListener("click",function(){
       var txt=b.textContent.trim(); closeDrawer();
       if(txt.indexOf("Upgrade")>=0){window.location.href="/storage-upgrade.html";return;}
-      if(txt==="📝 Post"){window.location.href="/post.html";return;}
+      if(txt==="📝 Post"){window.milanOpenComposer();return;}
       if(txt.indexOf("Background")>=0){var r=document.documentElement;var n=r.dataset.milanTheme==="dark"?"light":"dark";r.dataset.milanTheme=n;try{localStorage.setItem("milanTheme",n)}catch(e){} return;}
       if(txt.indexOf("Messages")>=0){var m=document.getElementById("messagesNavBtn"); if(m) m.click(); return;}
       if(txt.indexOf("Edit Profile")>=0){var e2=document.getElementById("editProfileBtn"); if(e2) e2.click(); return;}
