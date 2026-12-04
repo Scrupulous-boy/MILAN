@@ -171,7 +171,7 @@ html:root:root:root:root body .ai-page{flex:1 1 auto!important;height:auto!impor
 html:root:root:root:root body .ai-head,html:root:root:root:root body .ai-note{flex:none!important}
 html:root:root:root:root body #aiLog{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 html:root:root:root:root body #aiLog::-webkit-scrollbar{display:none}
-html:root:root:root:root body .ai-composer{position:relative!important;bottom:auto!important;flex:none!important;margin:0 0 calc(12px + env(safe-area-inset-bottom,0px))!important}
+html:root:root:root:root body .ai-composer{position:relative!important;bottom:auto!important;flex:none!important;margin:0 0 max(16px, calc(env(safe-area-inset-bottom,0px) + 12px))!important}
 </style></head>
 <body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
 <div class="dwn-bar" id="dwnBar" role="banner">
