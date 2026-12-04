@@ -16,3 +16,4 @@ ai/data/
 ai/agent/.venv/
 ai/llama.cpp/
 ai/crawler/milan-crawler
+ai/agent/__pycache__/

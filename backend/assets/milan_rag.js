@@ -159,19 +159,22 @@ module.exports = function (app) {
       if (!ctx.length && INDEX) ctx = INDEX.docs.filter(d => d.url.endsWith("/llms.txt")).slice(0, 2).map(d => ({ d, s: 0 }));
       const context = ctx.length ? ctx.map((x, i) => "[" + (i + 1) + "] " + x.d.title + " (" + x.d.url + ")\n" + x.d.text).join("\n\n") : "(no matching MILAN pages)";
       const temp = Math.min(1, Math.max(0, Number(body.temperature) || 0.3));
-      const out = await bedrock().send(new Converse({
-        modelId: MODEL,
-        system: [{ text: SYSTEM + "\n\nLANGUAGE: Reply only in " + langHint(lastQ) + ".\n\nMILAN CONTEXT:\n" + context }],
-        messages: msgs,
-        inferenceConfig: { maxTokens: 600, temperature: temp }
-      }));
-      let reply = ((out.output && out.output.message && out.output.message.content) || []).map(c => c.text || "").join("").trim();
+      const ag = await fetch("http://127.0.0.1:7314/answer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: msgs.map(m => ({ role: m.role, text: m.content[0].text })), lang: langHint(lastQ), temperature: temp, milan: ctx.map(x => ({ title: x.d.title, url: x.d.url, text: String(x.d.text || "").slice(0, 700) })) }),
+        signal: AbortSignal.timeout(150000)
+      });
+      const out = await ag.json();
+      if (!ag.ok) throw new Error("fortloom agent " + ag.status + ": " + (out.error || ""));
+      let reply = String(out.reply || "").trim();
       const srcs = [];
       (showSrc ? ctx : []).forEach(x => { if (!srcs.some(s => s.url === x.d.url)) srcs.push({ title: x.d.title, url: x.d.url }); });
+      (out.sources || []).slice().reverse().forEach(s => { if (s && s.url && !srcs.some(x => x.url === s.url)) srcs.unshift({ title: s.title, url: s.url }); });
       if (srcs.length && reply) reply += "\n\nSources: " + srcs.slice(0, 2).map(s => s.url).join(" , ");
-      const u = out.usage || {};
+      const u = { inputTokens: (out.usage || {}).prompt_tokens || 0, outputTokens: (out.usage || {}).completion_tokens || 0 };
       const r = { success: true, reply: reply || "Sorry, I couldn't generate an answer. Please try again.", sources: srcs, usage: { input_tokens: u.inputTokens || 0, output_tokens: u.outputTokens || 0 } };
-      if (ckey && reply) cacheSet(ckey, r);
+      if (ckey && reply && out.cacheable !== false) cacheSet(ckey, r);
       res.json(r);
     } catch (e) {
       console.error("[rag] chat error:", e.name, e.message);

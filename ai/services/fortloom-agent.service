@@ -1,0 +1,15 @@
+[Unit]
+Description=Fortloom agent for MILAN AI (Python: ML intent model, BM25 + embedding search, tools; localhost only)
+After=network.target milan-crawler.service fortloom-llm.service fortloom-embed.service
+
+[Service]
+User=ec2-user
+WorkingDirectory=/home/ec2-user/MILAN/ai/agent
+ExecStart=/home/ec2-user/MILAN/ai/agent/.venv/bin/python /home/ec2-user/MILAN/ai/agent/fortloom_agent.py
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=5
+MemoryMax=500M
+
+[Install]
+WantedBy=multi-user.target

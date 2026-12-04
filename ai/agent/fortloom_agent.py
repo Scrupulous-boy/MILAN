@@ -1,0 +1,491 @@
+#!/usr/bin/env python3
+"""Fortloom agent - the reasoning layer of MILAN AI.
+
+1. A small ML model (char n-gram TF-IDF + logistic regression) decides what a
+   question needs: news, a fact, MILAN help, date/time, maths or plain chat.
+2. Tools gather evidence: the news index built by the Go crawler, Wikipedia
+   pages read by the crawler, a safe calculator, the clock and MILAN pages.
+3. Evidence is ranked with BM25 plus bge embeddings (deep learning, by meaning).
+4. The local Fortloom model (llama.cpp) writes the answer from that evidence.
+Everything runs on this server and listens on localhost only. Question text is
+never written to logs.
+"""
+import ast
+import json
+import operator
+import os
+import re
+import sqlite3
+import threading
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import numpy as np
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, CountVectorizer, TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.normpath(os.path.join(HERE, "..", "data"))
+CRAWL_DB = os.path.join(DATA, "milan_ai.db")
+EMB_DB = os.path.join(DATA, "fortloom_emb.db")
+LLM_URL = "http://127.0.0.1:7312/v1/chat/completions"
+EMBED_URL = "http://127.0.0.1:7313/v1/embeddings"
+CRAWLER = "http://127.0.0.1:7311"
+IST = timezone(timedelta(hours=5, minutes=30))
+QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+LLM_LOCK = threading.Lock()
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+def post_json(url, payload, timeout):
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def get_json(url, timeout):
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception:
+        return None
+
+
+# ---------------- 1. intent model (machine learning) ----------------
+TRAIN = {
+    "news": ["latest news", "today's top news", "what is happening in india today", "what happened today",
+             "aaj ki taza khabar", "aaj kya hua", "latest cricket news", "breaking news", "stock market news today",
+             "what is happening in the world", "आज की ख़बरें", "ताज़ा समाचार", "duniya mein kya ho raha hai",
+             "latest election results", "sensex today", "top headlines", "what is going on in bihar",
+             "latest update on the war", "india news today", "tech news today"],
+    "fact": ["who is the prime minister of india", "who is the president of india", "who is the chief minister of uttar pradesh",
+             "pradhan mantri kaun hai", "bharat ke rashtrapati kaun hai", "भारत के प्रधानमंत्री कौन हैं", "capital of france",
+             "who is the ceo of google", "who is narendra modi", "population of india", "who won the world cup",
+             "who is the governor of rbi", "who is elon musk", "tell me about the taj mahal", "what is the capital of japan",
+             "who founded tesla", "up ke cm kaun hai", "who is the us president", "where is mount everest",
+             "who is the chief justice of india"],
+    "milan": ["what is milan", "what is a dwn", "what is a decentralized identifier", "how much do storage plans cost",
+              "is my data private on milan", "how do i upgrade storage", "milan kya hai", "mera data safe hai kya",
+              "how to post on milan", "what is chameleon browser", "how does milan chat work", "who founded milan",
+              "what is the refund policy", "how do i reset my password", "how to follow someone", "what is web5",
+              "decentralized web node", "मिलान क्या है", "how do i delete my account", "what can milan ai do"],
+    "time": ["what time is it", "today's date", "aaj kaun sa din hai", "what day is it today", "current time in india",
+             "आज की तारीख", "time kya hua hai", "what is the date today", "which month is it", "kitne baje hain"],
+    "math": ["what is 25 * 4", "2+2", "calculate 15% of 2000", "100 divided by 7", "square root of 144", "12 times 12",
+             "2 to the power 10", "solve 45 + 87", "1000 minus 375", "5 ka square"],
+    "chat": ["hi", "hello", "how are you", "thank you", "good morning", "tell me a joke", "write a poem about rain",
+             "namaste", "kaise ho", "who are you", "what can you do", "help me write an email", "give me motivation",
+             "shukriya", "bye", "explain machine learning simply", "what is photosynthesis", "how to learn coding",
+             "suggest a movie", "write a short story"],
+}
+
+
+def build_intent_model():
+    X, y = [], []
+    for label, rows in TRAIN.items():
+        X += rows
+        y += [label] * len(rows)
+    m = make_pipeline(TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), sublinear_tf=True),
+                      LogisticRegression(max_iter=3000, C=6))
+    m.fit(X, y)
+    return m
+
+
+INTENT = build_intent_model()
+RE_MATH = re.compile(r"\d+(\.\d+)?\s*([+\-*/x×÷^%]|times|plus|minus|divided by|into|to the power)\s*\d+|square root|\d+\s*ka\s+square", re.I)
+RE_MILAN = re.compile(r"\b(milan|dwn|web5|chameleon|fortloom|milanlife)\b|मिलान", re.I)
+RE_TIME = re.compile(r"\b(what time|time now|kitne baje|today'?s date|date today|aaj ki tar[ie]e?kh|aaj kaun sa din|what day is it)\b|आज की तारीख|कितने बजे", re.I)
+RE_NEWS = re.compile(r"\b(news|latest|breaking|headlines?|khabar|khabren|taza|happening|updates?)\b|ख़बर|खबर|समाचार|ताज़ा|ताजा", re.I)
+
+
+def classify(q, q_en):
+    if RE_TIME.search(q):
+        return "time"
+    if RE_MATH.search(q) and len(q) < 120:
+        return "math"
+    if RE_MILAN.search(q) or re.search(r"\bDID\b", q):
+        return "milan"
+    probs = INTENT.predict_proba([q_en + " " + q.lower()])[0]
+    label = INTENT.classes_[int(np.argmax(probs))]
+    if RE_NEWS.search(q) and label in ("chat", "fact"):
+        label = "news"
+    return label
+
+
+# ---------------- query normalisation (Hindi / Hinglish -> English search terms) ----------------
+DEVA_MAP = [("प्रधानमंत्री", "prime minister"), ("प्रधान मंत्री", "prime minister"), ("राष्ट्रपति", "president"),
+            ("मुख्यमंत्री", "chief minister"), ("मुख्य मंत्री", "chief minister"), ("उत्तर प्रदेश", "uttar pradesh"),
+            ("यूपी", "uttar pradesh"), ("भारत", "india"), ("अमेरिका", "united states"), ("राजधानी", "capital"),
+            ("ख़बरें", "news"), ("खबरें", "news"), ("ख़बर", "news"), ("खबर", "news"), ("समाचार", "news"),
+            ("ताज़ा", "latest"), ("ताजा", "latest"), ("आज", "today"), ("दुनिया", "world"), ("चुनाव", "election"),
+            ("क्रिकेट", "cricket"), ("मौसम", "weather"), ("कौन", "who"), ("क्या", "what")]
+LATIN_MAP = [(r"\bpradhan\s*mantri\b|\bpradhanmantri\b", "prime minister"), (r"\brashtrapati\b", "president"),
+             (r"\bmukhya\s*mantri\b|\bmukhyamantri\b", "chief minister"), (r"\bcm\b", "chief minister"),
+             (r"\bpm\b", "prime minister"), (r"\bbharat\b|\bhindustan\b", "india"), (r"\bamerica\b|\bamerika\b|\busa\b", "united states"),
+             (r"\brajdhani\b", "capital"), (r"\bkhabar\b|\bkhabren\b|\bsamachar\b|\btaza\b", "news"), (r"\baaj\b", "today"),
+             (r"\bduniya\b", "world"), (r"\bchunav\b", "election"), (r"\bkaun\b", "who"), (r"\bkya\b", "what"),
+             (r"\b(ke|ki|ka|hai|hain|ho|raha|rahi|batao|bataiye|mein|me)\b", "")]
+
+
+def normalize(q):
+    s = q.lower()
+    for a, b in DEVA_MAP:
+        s = s.replace(a, " " + b + " ")
+    for a, b in LATIN_MAP:
+        s = re.sub(a, " " + b + " ", s)
+    if "chief minister" in s:
+        s = re.sub(r"\bup\b", "uttar pradesh", s)
+    s = re.sub(r"[\u0900-\u097F]+", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+PLACES = r"(india|uttar pradesh|united states|united kingdom|uk|britain|bihar|maharashtra|delhi|gujarat|punjab|tamil nadu|kerala|karnataka|west bengal|rajasthan|madhya pradesh|china|russia|japan|pakistan|france|germany|canada|australia)"
+OFFICES = r"(prime minister|vice president|president|chief minister|governor|chief justice|finance minister|home minister|foreign minister|defence minister|chancellor)"
+
+
+def entity(q_en):
+    s = q_en.lower().strip(" ?.!")
+    s = re.sub(r"^(please\s+)?(tell me about|tell me|who\s+is|who's|who\s+are|who\s+was|what\s+is|what's|what\s+are|where\s+is|define|explain)\s+", "", s)
+    m = re.match(r"^(the\s+)?capital (city )?of (.+)$", s)
+    if m:
+        return m.group(3).strip()
+    s = re.sub(r"\b(the|current|currently|present|today|now|right now|abhi|who|what|is|are|of)\b", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    m = re.match(r"^%s\s+%s$" % (PLACES, OFFICES), s)
+    if m:
+        return m.group(2) + " of " + m.group(1)
+    m = re.match(r"^%s\s+%s$" % (OFFICES, PLACES), s)
+    if m:
+        return m.group(1) + " of " + m.group(2)
+    return s
+
+
+# ---------------- 2. tools ----------------
+OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+       ast.Pow: operator.pow, ast.Mod: operator.mod, ast.FloorDiv: operator.floordiv, ast.USub: operator.neg, ast.UAdd: operator.pos}
+
+
+def _ev(n):
+    if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
+        return n.value
+    if isinstance(n, ast.BinOp) and type(n.op) in OPS:
+        a, b = _ev(n.left), _ev(n.right)
+        if isinstance(n.op, ast.Pow) and abs(b) > 100:
+            raise ValueError("power too large")
+        return OPS[type(n.op)](a, b)
+    if isinstance(n, ast.UnaryOp) and type(n.op) in OPS:
+        return OPS[type(n.op)](_ev(n.operand))
+    raise ValueError("unsupported")
+
+
+def safe_math(q):
+    s = q.lower().replace("×", "*").replace("÷", "/").replace("^", "**")
+    s = re.sub(r"(\d+(?:\.\d+)?)\s*%\s*of\s*(\d+(?:\.\d+)?)", r"(\1/100*\2)", s)
+    s = re.sub(r"square root of\s*(\d+(?:\.\d+)?)", r"(\1**0.5)", s)
+    s = re.sub(r"(\d+(?:\.\d+)?)\s*(?:ka\s+)?square\b", r"(\1**2)", s)
+    s = re.sub(r"\bto the power( of)?\b", "**", s)
+    s = re.sub(r"\b(times|x|into)\b", "*", s)
+    s = re.sub(r"\bdivided by\b", "/", s)
+    s = re.sub(r"\bplus\b", "+", s)
+    s = re.sub(r"\bminus\b", "-", s)
+    parts = re.findall(r"[\d\.\s\+\-\*/\(\)%]+", s)
+    expr = max(parts, key=len).strip() if parts else ""
+    if not re.search(r"\d", expr) or not re.search(r"[\+\-\*/%]", expr):
+        return None, None
+    try:
+        v = _ev(ast.parse(expr, mode="eval").body)
+    except Exception:
+        return None, None
+    if isinstance(v, float):
+        v = round(v, 6)
+    return expr, v
+
+
+def embed(texts):
+    r = post_json(EMBED_URL, {"input": texts}, 60)
+    data = sorted(r["data"], key=lambda d: d.get("index", 0))
+    M = np.array([d["embedding"] for d in data], dtype=np.float32)
+    M /= (np.linalg.norm(M, axis=1, keepdims=True) + 1e-8)
+    return M
+
+
+def wiki_lookup(name):
+    if not name or len(name) < 3:
+        return None
+    w = get_json(CRAWLER + "/wiki?q=" + urllib.parse.quote(name), 30)
+    if not w or not (w.get("lead") or w.get("infobox")):
+        return None
+    return w
+
+
+# ---------------- 3. news index: BM25 + embeddings ----------------
+TOKEN = re.compile(r"(?u)\b\w\w+\b")
+STOP = set(ENGLISH_STOP_WORDS)
+GENERIC = {"news", "today", "latest", "top", "headlines", "headline", "breaking", "happening", "now", "update", "updates",
+           "world", "india", "tell", "show", "give", "current", "events", "happened", "going"}
+TOPICS = {"india": "india", "world": "world", "sport": "sport", "sports": "sport", "cricket": "sport", "business": "business",
+          "market": "markets", "markets": "markets", "sensex": "markets", "tech": "technology", "technology": "technology",
+          "science": "science", "health": "health", "entertainment": "entertainment", "bollywood": "entertainment"}
+
+
+class NewsIndex:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.docs, self.cv, self.X, self.idf, self.dl, self.avgdl = [], None, None, None, None, 1.0
+        self.V, self.has = None, None
+        con = sqlite3.connect(EMB_DB)
+        con.execute("CREATE TABLE IF NOT EXISTS emb(url TEXT PRIMARY KEY, vec BLOB)")
+        con.commit()
+        con.close()
+
+    def refresh(self):
+        try:
+            con = sqlite3.connect("file:%s?mode=ro" % CRAWL_DB, uri=True, timeout=15)
+            rows = con.execute("SELECT url,source,topic,title,body,published FROM docs WHERE kind='news' ORDER BY published DESC LIMIT 3000").fetchall()
+            con.close()
+        except Exception as ex:
+            log("news refresh failed:", ex)
+            return
+        docs = [{"url": r[0], "source": r[1] or "", "topic": r[2] or "", "title": r[3] or "", "body": r[4] or "",
+                 "published": int(r[5] or 0)} for r in rows]
+        if not docs:
+            return
+        cv = CountVectorizer(token_pattern=r"(?u)\b\w\w+\b", lowercase=True)
+        X = cv.fit_transform([d["title"] + " " + d["title"] + " " + d["body"] for d in docs]).tocsc().astype(np.float32)
+        n = X.shape[0]
+        dl = np.asarray(X.sum(axis=1)).ravel()
+        df = np.diff(X.indptr).astype(np.float32)
+        idf = np.log(1.0 + (n - df + 0.5) / (df + 0.5)).astype(np.float32)
+        V = np.zeros((n, 384), dtype=np.float32)
+        has = np.zeros(n, dtype=bool)
+        pos = {d["url"]: i for i, d in enumerate(docs)}
+        con = sqlite3.connect(EMB_DB)
+        for url, blob in con.execute("SELECT url, vec FROM emb"):
+            i = pos.get(url)
+            if i is not None:
+                v = np.frombuffer(blob, dtype=np.float32)
+                if v.shape[0] == 384:
+                    V[i], has[i] = v, True
+        con.close()
+        with self.lock:
+            self.docs, self.cv, self.X, self.idf, self.dl = docs, cv, X, idf, dl
+            self.avgdl = float(dl.mean()) or 1.0
+            self.V, self.has = V, has
+
+    def embed_missing(self, limit):
+        with self.lock:
+            docs = list(self.docs)
+            has = None if self.has is None else self.has.copy()
+        todo = [d for i, d in enumerate(docs) if has is None or not has[i]][:limit]
+        done = 0
+        con = sqlite3.connect(EMB_DB)
+        for k in range(0, len(todo), 8):
+            batch = todo[k:k + 8]
+            try:
+                vecs = embed([(d["title"] + ". " + d["body"])[:400] for d in batch])
+            except Exception as ex:
+                log("embedding failed:", type(ex).__name__)
+                break
+            for d, v in zip(batch, vecs):
+                con.execute("INSERT OR REPLACE INTO emb(url, vec) VALUES(?, ?)", (d["url"], v.astype(np.float32).tobytes()))
+            con.commit()
+            done += len(batch)
+        con.close()
+        return done
+
+    def search(self, q_en, k=5):
+        with self.lock:
+            docs, cv, X, idf, dl, avgdl, V, has = self.docs, self.cv, self.X, self.idf, self.dl, self.avgdl, self.V, self.has
+        if not docs:
+            return [], 0.0
+        toks = [t for t in TOKEN.findall(q_en.lower()) if t not in STOP]
+        topic = next((TOPICS[t] for t in toks if t in TOPICS), None)
+        specific = [t for t in toks if t not in GENERIC]
+        if not specific:
+            pool = [d for d in docs if topic is None or d["topic"] == topic] or docs
+            out, seen = [], set()
+            for d in sorted(pool, key=lambda d: -d["published"]):
+                key = d["title"][:60].lower()
+                if key not in seen:
+                    seen.add(key)
+                    out.append(d)
+                if len(out) >= k:
+                    break
+            return out, 1.0
+        bm = np.zeros(len(docs), dtype=np.float32)
+        k1, b = 1.4, 0.75
+        for t in set(specific):
+            j = cv.vocabulary_.get(t)
+            if j is None:
+                continue
+            col = X[:, j].toarray().ravel()
+            bm += idf[j] * col * (k1 + 1) / (col + k1 * (1 - b + b * dl / avgdl))
+        best = float(bm.max()) if len(bm) else 0.0
+        score = bm / best if best > 0 else bm.copy()
+        if has is not None and has.any():
+            try:
+                qv = embed([QUERY_PREFIX + q_en])[0]
+                score = 0.55 * score + 0.45 * np.clip(V @ qv, 0, 1) * has
+            except Exception:
+                pass
+        age_h = np.array([(time.time() - d["published"]) / 3600.0 for d in docs], dtype=np.float32)
+        score = score * (1 + 0.25 * np.exp(-np.clip(age_h, 0, None) / 24.0))
+        out, seen = [], set()
+        for i in np.argsort(-score)[:k * 3]:
+            if score[i] <= 0:
+                break
+            d = docs[int(i)]
+            key = d["title"][:60].lower()
+            if key not in seen:
+                seen.add(key)
+                out.append(d)
+            if len(out) >= k:
+                break
+        return out, best
+
+
+NEWS = NewsIndex()
+
+
+def background():
+    while True:
+        NEWS.refresh()
+        n = NEWS.embed_missing(160)
+        if n:
+            NEWS.refresh()
+        time.sleep(120 if n else 300)
+
+
+# ---------------- 4. answer ----------------
+def now_ist():
+    n = datetime.now(IST)
+    return n.strftime("%A, %d %B %Y"), n.strftime("%I:%M %p").lstrip("0")
+
+
+def fmt_date(ts):
+    return datetime.fromtimestamp(ts, IST).strftime("%d %b %Y") if ts else ""
+
+
+def answer(body):
+    t0 = time.time()
+    msgs = [m for m in (body.get("messages") or []) if isinstance(m, dict) and str(m.get("text") or "").strip()]
+    if not msgs:
+        raise ValueError("no message")
+    q = str(msgs[-1]["text"]).strip()[:1000]
+    lang = str(body.get("lang") or "the same language as the user")[:80]
+    q_en = normalize(q)
+    intent = classify(q, q_en)
+    day, clock = now_ist()
+    ctx, sources = [], []
+
+    def add_src(title, url):
+        if url and not any(s["url"] == url for s in sources):
+            sources.append({"title": title, "url": url})
+
+    if intent == "time":
+        ctx.append("Current date and time in India (IST): %s, %s." % (day, clock))
+    if intent == "math":
+        expr, val = safe_math(q)
+        if expr is not None:
+            ctx.append("Calculator (exact result): %s = %s" % (expr, val))
+    if intent in ("fact", "news"):
+        if intent == "fact":
+            w = wiki_lookup(entity(q_en))
+            if w:
+                box = [l for l in (w.get("infobox") or []) if len(l) > 3][:14]
+                ctx.append("Wikipedia article '%s' (read %s):\n%s\n%s" % (w.get("title"), fmt_date(w.get("fetched")), "\n".join(box), (w.get("lead") or "")[:900]))
+                add_src(str(w.get("title")) + " - Wikipedia", w.get("url"))
+        hits, best = NEWS.search(q_en, k=5 if intent == "news" else 3)
+        if intent == "news" or best > 0:
+            for d in hits[: (5 if intent == "news" else 2)]:
+                ctx.append("News from %s, %s: %s. %s" % (d["source"], fmt_date(d["published"]), d["title"], d["body"][:220]))
+                add_src(d["title"] + " (" + d["source"] + ")", d["url"])
+    milan = [m for m in (body.get("milan") or []) if isinstance(m, dict) and m.get("text")]
+    if intent == "milan":
+        for m in milan[:2]:
+            ctx.append("MILAN page '%s':\n%s" % (m.get("title", ""), str(m["text"])[:700]))
+            add_src(m.get("title") or "MILAN", m.get("url"))
+
+    context = "\n\n".join("[%d] %s" % (i + 1, c) for i, c in enumerate(ctx)) if ctx else "(none)"
+    system = ("You are Fortloom, the AI assistant built into MILAN (milanlife.in), a privacy-first decentralized social network from India. "
+              "Today is %s and the time is %s IST.\n"
+              "Rules:\n"
+              "- For news, current events and who holds an office now, use only the facts in CONTEXT. If CONTEXT does not contain the answer, say you do not have fresh information on that yet. Never invent names, numbers or dates.\n"
+              "- Be clear and brief: at most 4 sentences, or up to 5 short bullet points for news.\n"
+              "- Do not add a sources list or links; the app shows sources.\n"
+              "- Reply only in %s.\n\nCONTEXT:\n%s") % (day, clock, lang, context)
+    chat = [{"role": "system", "content": system}]
+    for m in msgs[-5:-1]:
+        chat.append({"role": "assistant" if m.get("role") == "assistant" else "user", "content": str(m["text"])[:500]})
+    chat.append({"role": "user", "content": q})
+    if not LLM_LOCK.acquire(timeout=100):
+        return {"reply": "Fortloom is busy right now. Please try again in a moment.", "sources": [], "intent": intent,
+                "cacheable": False, "usage": {}, "took_ms": int((time.time() - t0) * 1000)}
+    try:
+        temp = max(0.0, min(0.6, float(body.get("temperature") or 0.3)))
+        r = post_json(LLM_URL, {"model": "fortloom", "messages": chat, "max_tokens": 280, "temperature": temp,
+                                "top_p": 0.9, "repeat_penalty": 1.1, "cache_prompt": True}, 150)
+    finally:
+        LLM_LOCK.release()
+    reply = ((r.get("choices") or [{}])[0].get("message") or {}).get("content", "").strip()
+    reply = re.split(r"\n\s*(?:sources?|स्रोत)\s*:", reply, flags=re.I)[0].strip()
+    u = r.get("usage") or {}
+    took = int((time.time() - t0) * 1000)
+    log("answered intent=%s context=%d took=%dms" % (intent, len(ctx), took))
+    return {"reply": reply, "sources": sources[:4], "intent": intent, "cacheable": intent in ("milan", "math", "chat"),
+            "usage": {"prompt_tokens": u.get("prompt_tokens", 0), "completion_tokens": u.get("completion_tokens", 0)},
+            "took_ms": took}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send_json(self, code, obj):
+        b = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        if self.path.split("?")[0] == "/health":
+            with NEWS.lock:
+                n = len(NEWS.docs)
+                e = int(NEWS.has.sum()) if NEWS.has is not None else 0
+            return self.send_json(200, {"ok": True, "news_docs": n, "embedded": e})
+        self.send_json(404, {"error": "not found"})
+
+    def do_POST(self):
+        if self.path.split("?")[0] != "/answer":
+            return self.send_json(404, {"error": "not found"})
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > 300000:
+            return self.send_json(413, {"error": "bad request size"})
+        try:
+            body = json.loads(self.rfile.read(n).decode("utf-8"))
+            self.send_json(200, answer(body))
+        except Exception as ex:
+            log("answer failed:", type(ex).__name__, str(ex)[:160])
+            self.send_json(500, {"error": "Fortloom could not answer right now."})
+
+
+def main():
+    NEWS.refresh()
+    threading.Thread(target=background, daemon=True).start()
+    srv = ThreadingHTTPServer(("127.0.0.1", 7314), Handler)
+    log("fortloom-agent listening on 127.0.0.1:7314 | news docs:", len(NEWS.docs))
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
