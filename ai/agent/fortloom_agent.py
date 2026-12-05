@@ -419,12 +419,13 @@ def _answer_core(body):
 
     context = "\n\n".join("[%d] %s" % (i + 1, c) for i, c in enumerate(ctx)) if ctx else "(none)"
     system = ("You are Fortloom, the AI assistant built into MILAN (milanlife.in), a privacy-first decentralized social network from India. "
-              "Today is %s and the time is %s IST.\n"
+              "\n"
               "Rules:\n"
               "- For news, current events and who holds an office now, use only the facts in CONTEXT. If CONTEXT does not contain the answer, say you do not have fresh information on that yet. Never invent names, numbers or dates.\n"
               "- Be clear and brief: at most 4 sentences, or up to 5 short bullet points for news.\n"
               "- Do not add a sources list or links; the app shows sources.\n"
-              "- Reply only in %s.\n\nCONTEXT:\n%s") % (day, clock, lang, context)
+              "- Reply only in the language named below.\n\n"
+              "Today is %s and the time is %s IST. Reply language: %s.\n\nCONTEXT:\n%s") % (day, clock, lang, context)
     chat = [{"role": "system", "content": system}]
     for m in msgs[-5:-1]:
         chat.append({"role": "assistant" if m.get("role") == "assistant" else "user", "content": str(m["text"])[:500]})
