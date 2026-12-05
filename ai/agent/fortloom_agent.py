@@ -527,7 +527,7 @@ def answer(body):
     q = str(msgs[-1]["text"]).strip()[:1000]
 
     def done(text, intent):
-        return {"answer": text, "sources": [], "intent": intent, "cacheable": False,
+        return {"answer": text, "reply": text, "text": text, "sources": [], "intent": intent, "cacheable": False,
                 "usage": {"prompt_tokens": 0, "completion_tokens": 0},
                 "took_ms": int((_fl_time.time() - t0) * 1000), "fast": True}
 
@@ -557,7 +557,7 @@ def answer(body):
             out["took_ms"] = int((_fl_time.time() - t0) * 1000)
             return out
     out = _answer_core(body)
-    if key and isinstance(out, dict) and out.get("answer"):
+    if key and isinstance(out, dict) and (out.get("answer") or out.get("reply") or out.get("text")):
         ttl = _FL_TTL.get(str(out.get("intent") or ""), 3600)
         if ttl > 0:
             with _FL_LOCK:
