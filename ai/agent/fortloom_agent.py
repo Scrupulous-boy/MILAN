@@ -374,7 +374,7 @@ def fmt_date(ts):
     return datetime.fromtimestamp(ts, IST).strftime("%d %b %Y") if ts else ""
 
 
-def answer(body):
+def _answer_core(body):
     t0 = time.time()
     msgs = [m for m in (body.get("messages") or []) if isinstance(m, dict) and str(m.get("text") or "").strip()]
     if not msgs:
@@ -402,8 +402,8 @@ def answer(body):
             w = wiki_lookup(entity(q_en))
             if w:
                 wiki_ok = True
-                box = [l for l in (w.get("infobox") or []) if len(l) > 3][:10]
-                ctx.append("Wikipedia article '%s' (read %s):\n%s\n%s" % (w.get("title"), fmt_date(w.get("fetched")), "\n".join(box), (w.get("lead") or "")[:600]))
+                box = [l for l in (w.get("infobox") or []) if len(l) > 3][:7]
+                ctx.append("Wikipedia article '%s' (read %s):\n%s\n%s" % (w.get("title"), fmt_date(w.get("fetched")), "\n".join(box), (w.get("lead") or "")[:360]))
                 add_src(str(w.get("title")) + " - Wikipedia", w.get("url"))
         if intent == "news" or not wiki_ok:
             hits, best = NEWS.search(q_en, k=4 if intent == "news" else 2)
@@ -480,6 +480,92 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as ex:
             log("answer failed:", type(ex).__name__, str(ex)[:160])
             self.send_json(500, {"error": "Fortloom could not answer right now."})
+
+
+
+# ---- Fortloom fast path + in-memory answer cache (nothing written to disk) ----
+import re as _fl_re, time as _fl_time, threading as _fl_thr
+_FL_CACHE = {}
+_FL_LOCK = _fl_thr.Lock()
+_FL_TTL = {"news": 600, "fact": 21600, "chat": 86400, "milan": 3600, "time": 0, "math": 0}
+_FL_PCT = _fl_re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|percent)\s*of\s*(\d+(?:\.\d+)?)", _fl_re.I)
+_FL_ARITH = _fl_re.compile(r"^[\d\s.+\-*/x\u00d7\u00f7^()%]+$")
+
+
+def _fl_num(v):
+    try:
+        f = float(v)
+    except Exception:
+        return str(v)
+    if f == int(f) and abs(f) < 1e15:
+        return "{:,}".format(int(f))
+    return ("%.6f" % f).rstrip("0").rstrip(".")
+
+
+def _fl_fast(q):
+    t = q.strip()
+    m = _FL_PCT.search(t)
+    if m:
+        a, b = float(m.group(1)), float(m.group(2))
+        return "math", "%s%% of %s is %s." % (_fl_num(a), _fl_num(b), _fl_num(a * b / 100.0))
+    core = _fl_re.sub(r"^(?:what\s+is|what's|calculate|compute|solve|find)\s+", "", t.lower()).strip(" ?=.")
+    if core and _FL_ARITH.match(core) and _fl_re.search(r"\d", core) and _fl_re.search(r"[+\-*/x\u00d7\u00f7^]", core):
+        try:
+            expr, val = safe_math(core)
+        except Exception:
+            expr, val = None, None
+        if expr is not None and val is not None:
+            return "math", "%s = %s" % (expr, _fl_num(val))
+    return None, None
+
+
+def answer(body):
+    t0 = _fl_time.time()
+    msgs = [m for m in (body.get("messages") or []) if isinstance(m, dict) and str(m.get("text") or "").strip()]
+    if not msgs:
+        raise ValueError("no message")
+    q = str(msgs[-1]["text"]).strip()[:1000]
+
+    def done(text, intent):
+        return {"answer": text, "sources": [], "intent": intent, "cacheable": False,
+                "usage": {"prompt_tokens": 0, "completion_tokens": 0},
+                "took_ms": int((_fl_time.time() - t0) * 1000), "fast": True}
+
+    kind, text = _fl_fast(q) if q.isascii() else (None, None)
+    if kind:
+        return done(text, kind)
+    try:
+        q_en = normalize(q)
+        intent = classify(q, q_en)
+    except Exception:
+        q_en, intent = q, ""
+    if intent == "time" and q.isascii():
+        day, clock = now_ist()
+        return done("It is %s IST on %s." % (clock, day), "time")
+    key = None
+    if len(msgs) == 1:
+        try:
+            temp = round(float(body.get("temperature") or 0.3), 1)
+        except Exception:
+            temp = 0.3
+        key = (str(body.get("lang") or ""), _fl_re.sub(r"[^\w\s]", "", str(q_en).lower()).strip(), temp)
+        with _FL_LOCK:
+            hit = _FL_CACHE.get(key)
+        if hit and hit[0] > _fl_time.time():
+            out = dict(hit[1])
+            out["cached"] = True
+            out["took_ms"] = int((_fl_time.time() - t0) * 1000)
+            return out
+    out = _answer_core(body)
+    if key and isinstance(out, dict) and out.get("answer"):
+        ttl = _FL_TTL.get(str(out.get("intent") or ""), 3600)
+        if ttl > 0:
+            with _FL_LOCK:
+                if len(_FL_CACHE) > 600:
+                    for k in sorted(_FL_CACHE, key=lambda k: _FL_CACHE[k][0])[:200]:
+                        _FL_CACHE.pop(k, None)
+                _FL_CACHE[key] = (_fl_time.time() + ttl, dict(out))
+    return out
 
 
 def main():
