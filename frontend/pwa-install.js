@@ -67,7 +67,7 @@
       ? 'Add it to your Home Screen in 3 taps. It opens full-screen like an app.'
       : 'Faster, full-screen and free.';
     root.innerHTML = '<style>' + CSS + '</style><div class="wrap"><div class="card" role="dialog" aria-label="Install MILAN">' +
-      '<div class="row"><div class="ico"><img alt="" src="/assets/milan-logo-circle.png"></div>' +
+      '<div class="row"><div class="ico"><img alt="" src="/assets/milan-logo-circle-216.webp"></div>' +
       '<div class="txt"><p class="t">' + title + '</p><p class="s">' + sub + '</p></div>' +
       '<button class="btn main" type="button">Install</button>' +
       '<button class="x" type="button" aria-label="Close">&#10005;</button></div>' +
