@@ -822,6 +822,7 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
                         if(!full) continue;
                         auto m = parseData(*full);
                         if(m.value("sentMs", 0LL) < afterMs) continue;
+                        if(m.value("hiddenForMe", false)) continue;
                         arr.push_back(m);
                     } catch(...) {}
                 }
@@ -885,6 +886,86 @@ void DwnServer::handle_http(http::request<http::string_body>& req, http::respons
                     count++;
                 }
                 reply(http::status::ok, nlohmann::json{{"updated", count}});
+                return;
+            }
+
+            if(target == "/internal/chat/delete"){
+                const std::string peer = body.value("peerDid", "");
+                const std::string rawId = body.value("messageId", "");
+                const std::string mid = safeId(rawId);
+                const std::string mode = body.value("mode", "");
+                if(!isDid(peer) || peer == owner || mid.empty() || mid != rawId || (mode != "me" && mode != "everyone")){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "invalid delete request"}});
+                    return;
+                }
+                auto rec = storage_.read_record(owner, mid);
+                if(!rec || rec->deleted){
+                    reply(http::status::not_found, nlohmann::json{{"error", "message not found"}});
+                    return;
+                }
+                auto m = parseData(*rec);
+                const std::string sender = m.value("senderDid", "");
+                const std::string recipient = m.value("recipientDid", "");
+                if(!((sender == owner && recipient == peer) || (sender == peer && recipient == owner))){
+                    reply(http::status::not_found, nlohmann::json{{"error", "message not found"}});
+                    return;
+                }
+                const long long now = nowMs();
+                if(mode == "me"){
+                    m["text"] = "";
+                    m["hiddenForMe"] = true;
+                    m["deletedAt"] = now;
+                    if(!storage_.write_record(makeRec(owner, peer, m))){
+                        reply(http::status::internal_server_error, nlohmann::json{{"error", "storage write failed"}});
+                        return;
+                    }
+                    reply(http::status::ok, nlohmann::json{{"hidden", true}, {"messageId", mid}});
+                    return;
+                }
+                if(sender != owner){
+                    reply(http::status::forbidden, nlohmann::json{{"error", "only the sender can delete for everyone"}});
+                    return;
+                }
+                m["text"] = "";
+                m["deletedForEveryone"] = true;
+                m["deletedAt"] = now;
+                m["deletedByDid"] = owner;
+                if(!storage_.write_record(makeRec(owner, peer, m))){
+                    reply(http::status::internal_server_error, nlohmann::json{{"error", "storage write failed"}});
+                    return;
+                }
+                const bool notified = fedPost(peerPort(peer), "/federation/chat/delete",
+                    nlohmann::json{{"senderDid", owner}, {"messageId", mid}, {"deletedAt", now}}) == 200;
+                reply(http::status::ok, nlohmann::json{{"message", m}, {"notified", notified}});
+                return;
+            }
+
+            if(target == "/federation/chat/delete"){
+                const std::string sender = body.value("senderDid", "");
+                const std::string rawId = body.value("messageId", "");
+                const std::string mid = safeId(rawId);
+                long long deletedAt = 0;
+                if(body.contains("deletedAt") && body["deletedAt"].is_number_integer()) deletedAt = body["deletedAt"].get<long long>();
+                if(!isDid(sender) || sender == owner || mid.empty() || mid != rawId || deletedAt <= 0){
+                    reply(http::status::bad_request, nlohmann::json{{"error", "invalid delete notice"}});
+                    return;
+                }
+                auto rec = storage_.read_record(owner, mid);
+                if(!rec || rec->deleted){
+                    reply(http::status::ok, nlohmann::json{{"updated", 0}});
+                    return;
+                }
+                auto m = parseData(*rec);
+                if(m.value("senderDid", "") != sender || m.value("recipientDid", "") != owner){
+                    reply(http::status::ok, nlohmann::json{{"updated", 0}});
+                    return;
+                }
+                m["text"] = "";
+                m["deletedForEveryone"] = true;
+                m["deletedAt"] = deletedAt;
+                m["deletedByDid"] = sender;
+                storage_.write_record(makeRec(owner, sender, m));
+                reply(http::status::ok, nlohmann::json{{"updated", 1}});
                 return;
             }
 

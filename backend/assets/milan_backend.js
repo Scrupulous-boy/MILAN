@@ -294,8 +294,23 @@ async function chEnsureEngine(did) {
 }
 function chFromEng(m) {
   return { id: String(m.sentMs), messageId: m.messageId, conversationId: chKey(m.senderDid, m.recipientDid), senderDid: m.senderDid, recipientDid: m.recipientDid, text: m.text,
-    sentAt: new Date(Number(m.sentMs)).toISOString(), readAt: m.readMs ? new Date(Number(m.readMs)).toISOString() : null, status: "sent" };
+    sentAt: new Date(Number(m.sentMs)).toISOString(), readAt: m.readMs ? new Date(Number(m.readMs)).toISOString() : null, deletedForEveryone: !!m.deletedForEveryone, deletedAt: m.deletedAt ? new Date(Number(m.deletedAt)).toISOString() : null, deletedByDid: m.deletedByDid || null, status: "sent" };
 }
+app.delete(["/chat/with/:did/messages/:mid", "/api/chat/with/:did/messages/:mid"], async function (req, res) {
+  try {
+    var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var other = String(req.params.did || ""); if (!SP_DID.test(other) || other === me.did) return res.status(400).json({ error: "Invalid DID" });
+    var mid = String(req.params.mid || ""); if (!/^[\w.\-]{1,64}$/.test(mid)) return res.status(400).json({ error: "Invalid message." });
+    var mode = String((req.body || {}).mode || ""); if (mode !== "me" && mode !== "everyone") return res.status(400).json({ error: "Choose delete for me or delete for everyone." });
+    var eng = await chEnsureEngine(me.did); if (!eng) return res.status(503).json({ error: "Your DWN is not available." });
+    if (mode === "everyone") await chEnsureEngine(other);
+    var r = await chCall(eng, "delete", { peerDid: other, messageId: mid, mode: mode });
+    if (r.status === 403) return res.status(403).json({ error: "You can delete for everyone only the messages you sent." });
+    if (r.status === 404) return res.status(404).json({ error: "This message was not found." });
+    if (r.status !== 200) return res.status(502).json({ error: "Could not delete this message. Please try again." });
+    res.json(mode === "everyone" ? { success: true, message: chFromEng(r.body.message), notified: !!r.body.notified } : { success: true, hidden: true });
+  } catch (e) { console.error("chat delete:", e.message); res.status(500).json({ error: "Could not delete this message." }); }
+});
 app.get(["/chat/conversations", "/api/chat/conversations"], async function (req, res) {
   try {
     var me = await spMe(req);

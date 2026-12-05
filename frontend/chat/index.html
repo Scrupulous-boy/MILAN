@@ -983,6 +983,17 @@ html body #chatMessageActionLayer .chat-delete-cancel{background:rgba(255,255,25
 html body #chatMessageActionLayer .chat-action-toast{background:rgba(14,18,38,.96)!important;border:1px solid rgba(139,92,246,.3)!important;color:#eef1ff!important;box-shadow:0 12px 30px rgba(0,0,0,.45)!important}
 html body #chatShareToast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);opacity:0;pointer-events:none;z-index:10001;padding:10px 16px;border-radius:12px;background:rgba(14,18,38,.96);border:1px solid rgba(139,92,246,.3);color:#eef1ff;font-size:13px;box-shadow:0 12px 30px rgba(0,0,0,.45);transition:opacity .2s,transform .2s}
 html body #chatShareToast.show{opacity:1;transform:translate(-50%,0)}
+</style><style id="chat-actions-layout">
+html body #chatMessageActionLayer [hidden],html body #chatMessageActionLayer .chat-action-option[hidden]{display:none!important}
+html body #chatMessageActionLayer .chat-action-option .chat-action-arrow{margin-left:auto!important;flex:none!important}
+html body #chatMessageActionLayer .chat-action-option .chat-action-icon{flex:none!important;margin:0!important}
+@keyframes chatSheetUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:900px){
+html body #chatMessageActionLayer .chat-action-menu,html body #chatMessageActionLayer .chat-delete-dialog{position:fixed!important;left:10px!important;right:10px!important;top:auto!important;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;width:auto!important;max-width:560px!important;margin:0 auto!important;transform:none!important;border-radius:22px!important;padding:10px!important;animation:chatSheetUp .22s cubic-bezier(.2,.8,.2,1)}
+html body #chatMessageActionLayer .chat-action-menu::before{content:"";display:block;width:38px;height:4px;border-radius:4px;background:rgba(148,163,196,.35);margin:2px auto 8px}
+html body #chatMessageActionLayer .chat-action-option{padding:12px!important;min-height:56px!important}
+html body #chatMessageActionLayer .chat-action-cancel{padding:13px!important;font-size:15px!important}
+}
 </style></head>
 <body>
   <div class="chat-page">
