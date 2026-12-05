@@ -163,6 +163,93 @@ async function fetchMet(c) {
   return { current, daily: { time: keys, temperature_2m_max: keys.map(k => days.get(k).max), temperature_2m_min: keys.map(k => days.get(k).min), weather_code: keys.map(k => symCode(days.get(k).sym)), precipitation_sum: keys.map(k => Math.round(days.get(k).rain * 10) / 10) } };
 }
 const weather = c => cached("wx:" + c.slug, 60 * 60e3, () => fetchMet(c));
+// ---- Air quality via OpenAQ (needs OPENAQ_API_KEY); AQI calculated by MILAN from PM2.5 and PM10 ----
+const oaqCalls = [];
+async function oaq(pathq) {
+  const key = process.env.OPENAQ_API_KEY;
+  if (!key) throw new Error("no key");
+  for (;;) {
+    const now = Date.now();
+    while (oaqCalls.length && now - oaqCalls[0] > 60e3) oaqCalls.shift();
+    if (oaqCalls.length < 45) break;
+    await sleep(60e3 - (now - oaqCalls[0]) + 50);
+  }
+  oaqCalls.push(Date.now());
+  const r = await fetch("https://api.openaq.org/v3" + pathq, { headers: Object.assign({ "X-API-Key": key, Accept: "application/json" }, UA), signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error("OpenAQ " + r.status);
+  return r.json();
+}
+const stations = c => cached("aqs:" + c.slug, 24 * 3600e3, async () => {
+  if (!process.env.OPENAQ_API_KEY) return [];
+  const j = await oaq("/locations?coordinates=" + c.lat + "," + c.lon + "&radius=25000&limit=50");
+  const fresh = Date.now() - 6 * 3600e3;
+  return (j.results || []).map(l => ({ id: l.id, name: l.name || "", provider: (l.provider || {}).name || "", last: Date.parse((l.datetimeLast || {}).utc || 0) || 0, sensors: Object.fromEntries((l.sensors || []).map(s => [s.id, (s.parameter || {}).name])) }))
+    .filter(l => l.last >= fresh && Object.values(l.sensors).includes("pm25"))
+    .sort((a, b) => b.last - a.last).slice(0, 3);
+});
+const median = arr => { const s = arr.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+function lin(v, bp) { for (const [cl, ch, il, ih] of bp) if (v <= ch) return Math.round((ih - il) / (ch - cl) * (Math.max(v, cl) - cl) + il); return 500; }
+const US25 = [[0, 9.0, 0, 50], [9.1, 35.4, 51, 100], [35.5, 55.4, 101, 150], [55.5, 125.4, 151, 200], [125.5, 225.4, 201, 300], [225.5, 325.4, 301, 500]];
+const US10 = [[0, 54, 0, 50], [55, 154, 51, 100], [155, 254, 101, 150], [255, 354, 151, 200], [355, 424, 201, 300], [425, 604, 301, 500]];
+const IN25 = [[0, 30, 0, 50], [31, 60, 51, 100], [61, 90, 101, 200], [91, 120, 201, 300], [121, 250, 301, 400], [251, 500, 401, 500]];
+const IN10 = [[0, 50, 0, 50], [51, 100, 51, 100], [101, 250, 101, 200], [251, 350, 201, 300], [351, 430, 301, 400], [431, 1000, 401, 500]];
+const usaqi = (p25, p10) => Math.max(lin(p25, US25), p10 != null ? lin(Math.round(p10), US10) : 0);
+const naqi = (p25, p10) => Math.max(lin(Math.round(p25), IN25), p10 != null ? lin(Math.round(p10), IN10) : 0);
+function usBand(a) {
+  if (a <= 50) return { label: "Good", tone: "good", tip: "Air quality is good. A fine day to be outdoors." };
+  if (a <= 100) return { label: "Moderate", tone: "ok", tip: "Acceptable for most people. Unusually sensitive people may want to limit long outdoor exertion." };
+  if (a <= 150) return { label: "Unhealthy for sensitive groups", tone: "warn", tip: "Children, older adults and people with heart or lung conditions should reduce long or heavy outdoor exertion." };
+  if (a <= 200) return { label: "Unhealthy", tone: "bad", tip: "Everyone may begin to feel effects. Reduce long or heavy outdoor exertion; sensitive groups should avoid it." };
+  if (a <= 300) return { label: "Very unhealthy", tone: "bad", tip: "Health alert: avoid long or heavy outdoor exertion and consider keeping windows closed." };
+  return { label: "Hazardous", tone: "severe", tip: "Emergency conditions: avoid outdoor activity where possible." };
+}
+function naqiBand(a) {
+  if (a <= 50) return { label: "Good", tone: "good", tip: "Air quality is good, with minimal impact on health." };
+  if (a <= 100) return { label: "Satisfactory", tone: "good", tip: "Air is acceptable; sensitive people may feel minor breathing discomfort." };
+  if (a <= 200) return { label: "Moderate", tone: "ok", tip: "People with lung or heart disease, children and older adults may feel breathing discomfort. Limit long outdoor exertion." };
+  if (a <= 300) return { label: "Poor", tone: "warn", tip: "Most people may feel breathing discomfort on long exposure. Reduce outdoor activity and avoid outdoor exercise." };
+  if (a <= 400) return { label: "Very Poor", tone: "bad", tip: "Long exposure can cause respiratory illness. Stay indoors where possible and keep windows closed." };
+  return { label: "Severe", tone: "severe", tip: "Affects healthy people and seriously affects those with existing illness. Avoid outdoor activity." };
+}
+const air = c => cached("aq:" + c.slug, 60 * 60e3, async () => {
+  if (!process.env.OPENAQ_API_KEY) return null;
+  const st = await stations(c);
+  if (!st || !st.length) return null;
+  const p25 = [], p10 = [], used = [];
+  let newest = 0;
+  for (const s of st.slice(0, 2)) {
+    try {
+      const j = await oaq("/locations/" + s.id + "/latest");
+      let got = false;
+      for (const x of j.results || []) {
+        const p = s.sensors[x.sensorsId], v = x.value, t = Date.parse((x.datetime || {}).utc || 0) || 0;
+        if (t < Date.now() - 3 * 3600e3 || typeof v !== "number" || v < 0 || v > 1000) continue;
+        if (p === "pm25") { p25.push(v); got = true; newest = Math.max(newest, t); }
+        else if (p === "pm10") p10.push(v);
+      }
+      if (got) used.push(s);
+    } catch (e) {}
+  }
+  if (!p25.length) return null;
+  const v25 = Math.round(median(p25) * 10) / 10, v10 = p10.length ? Math.round(median(p10)) : null, india = c.cc === "IN";
+  const aqi = india ? naqi(v25, v10) : usaqi(v25, v10);
+  return { aqi, pm25: v25, pm10: v10, scale: india ? "India AQI (CPCB scale)" : "US AQI", band: india ? naqiBand(aqi) : usBand(aqi), stations: used.map(s => s.name + (s.provider ? " (" + s.provider + ")" : "")), at: newest ? parts(new Date(newest).toISOString(), c.tz).time.slice(11, 16) : "" };
+});
+const airBusy = new Set();
+function airNow(c) {
+  const v = cache.get("aq:" + c.slug);
+  if ((!v || Date.now() - v.t > 60 * 60e3) && !airBusy.has(c.slug)) { airBusy.add(c.slug); air(c).catch(() => {}).then(() => airBusy.delete(c.slug)); }
+  return v ? v.d : null;
+}
+const airFor = c => Promise.race([air(c), sleep(8000).then(() => airNow(c))]).catch(() => null);
+function aqiCard(a) {
+  let s = '<section class="card"><h2>Air quality</h2><div class="big">' + a.aqi + '</div><p style="margin:8px 0 10px"><span class="badge ' + a.band.tone + '" style="margin-left:0">' + esc(a.band.label) + '</span> <span class="muted">' + esc(a.scale) + "</span></p>";
+  s += '<div class="row"><span>PM2.5</span><b>' + a.pm25 + " µg/m³</b></div>";
+  if (a.pm10 != null) s += '<div class="row"><span>PM10</span><b>' + a.pm10 + " µg/m³</b></div>";
+  s += '<p class="muted" style="margin:10px 0 0">' + esc(a.band.tip) + '</p><p class="muted" style="margin:8px 0 0;font-size:12px">Estimated from the latest hourly readings' + (a.at ? " (" + esc(a.at) + " local time)" : "") + " at " + esc(a.stations.join(", ")) + ", via OpenAQ.</p></section>";
+  return s;
+}
+
 
 const trendStore = new Map(), inflight = new Set();
 async function fetchTrending(cc) {
@@ -198,7 +285,7 @@ function trendingNow(cc) {
   return v ? v.d : null;
 }
 
-function tips(w) {
+function tips(w, a) {
   const t = [];
   if (!w || !w.current) return t;
   const c = w.current, d = w.daily || {}, code = c.weather_code, feels = c.apparent_temperature, rain = (d.precipitation_sum || [])[0];
@@ -211,6 +298,7 @@ function tips(w) {
   if (code === 95) t.push("Thunderstorms are possible. Stay indoors during lightning and unplug sensitive electronics.");
   if ((code >= 71 && code <= 75) || code === 85 || code === 86) t.push("Snow is expected. Wear shoes with good grip and travel only if needed.");
   if (c.wind_speed_10m >= 35) t.push("Strong winds. Secure loose items on balconies and rooftops.");
+  if (a && a.band && a.band.tone !== "good") t.push(a.band.tip);
   if (!t.length) t.push("Pleasant conditions. A good day to step out, meet friends and share the moment on MILAN.");
   return t;
 }
@@ -234,11 +322,11 @@ try {
   if (m) OG_IMG = /^https?:/.test(m[1]) ? m[1] : BASE + m[1];
 } catch (e) {}
 
-const CSS = ":root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font:15px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;background:#070b18;background-image:radial-gradient(900px 500px at 10% -10%,rgba(139,92,246,.16),transparent 60%),radial-gradient(700px 400px at 100% 0,rgba(217,70,239,.08),transparent 60%);color:#e7e9f5}a{color:#c4b5fd;text-decoration:none}a:hover{text-decoration:underline}.wrap{max-width:980px;margin:0 auto;padding:20px 18px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.brand{font-weight:800;letter-spacing:.08em;color:#fff;font-size:18px}.pill{display:inline-block;padding:8px 15px;border-radius:999px;background:linear-gradient(135deg,#7c3aed,#c026d3);color:#fff;font-weight:700;font-size:13px}.pill:hover{text-decoration:none;filter:brightness(1.08)}.crumb{font-size:13px;color:#8f97b8;margin:0 0 8px}h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:0 0 4px;letter-spacing:-.02em;color:#fff}.sub{color:#a7aed0;margin:0 0 8px}.sub.last{margin-bottom:20px}.local{font-size:16px;color:#d6d9f2}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.card{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid rgba(148,163,196,.14);border-radius:20px;padding:18px;margin-top:14px}.grid .card{margin-top:0}.card h2{font-size:15px;margin:0 0 12px;color:#c9cdea;letter-spacing:.02em}.big{font-size:46px;font-weight:800;color:#fff;line-height:1}.muted{color:#8f97b8;font-size:13px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(148,163,196,.1)}.row:first-of-type{border-top:0}ul.tips,ol.trend,ul.facts{margin:0;padding-left:20px}ul.tips li,ol.trend li,ul.facts li{margin:6px 0}.chips{display:flex;flex-wrap:wrap;gap:8px}.chips a{padding:7px 12px;border-radius:999px;border:1px solid rgba(139,92,246,.3);background:rgba(139,92,246,.08);font-size:13px}.faq h3{margin:14px 0 4px;font-size:14.5px;color:#fff}.faq p{margin:0;color:#c9cdea}.cta{text-align:center;padding:26px 18px}.cta h2{color:#fff;font-size:20px}.cta p{color:#b9bfe0;max-width:560px;margin:8px auto 16px}.cities{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.city{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:16px;border:1px solid rgba(148,163,196,.14);background:rgba(255,255,255,.03);color:#e7e9f5}.city:hover{border-color:rgba(167,139,250,.5);text-decoration:none}.city span{font-size:12.5px;color:#8f97b8}.card h2 a{color:#e9e7ff}footer{margin-top:28px;color:#7f87ab;font-size:13px;display:flex;flex-wrap:wrap;gap:14px;justify-content:center}";
+const CSS = ":root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font:15px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;background:#070b18;background-image:radial-gradient(900px 500px at 10% -10%,rgba(139,92,246,.16),transparent 60%),radial-gradient(700px 400px at 100% 0,rgba(217,70,239,.08),transparent 60%);color:#e7e9f5}a{color:#c4b5fd;text-decoration:none}a:hover{text-decoration:underline}.wrap{max-width:980px;margin:0 auto;padding:20px 18px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.brand{font-weight:800;letter-spacing:.08em;color:#fff;font-size:18px}.pill{display:inline-block;padding:8px 15px;border-radius:999px;background:linear-gradient(135deg,#7c3aed,#c026d3);color:#fff;font-weight:700;font-size:13px}.pill:hover{text-decoration:none;filter:brightness(1.08)}.crumb{font-size:13px;color:#8f97b8;margin:0 0 8px}h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:0 0 4px;letter-spacing:-.02em;color:#fff}.sub{color:#a7aed0;margin:0 0 8px}.sub.last{margin-bottom:20px}.local{font-size:16px;color:#d6d9f2}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.card{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid rgba(148,163,196,.14);border-radius:20px;padding:18px;margin-top:14px}.grid .card{margin-top:0}.card h2{font-size:15px;margin:0 0 12px;color:#c9cdea;letter-spacing:.02em}.big{font-size:46px;font-weight:800;color:#fff;line-height:1}.muted{color:#8f97b8;font-size:13px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(148,163,196,.1)}.row:first-of-type{border-top:0}ul.tips,ol.trend,ul.facts{margin:0;padding-left:20px}ul.tips li,ol.trend li,ul.facts li{margin:6px 0}.chips{display:flex;flex-wrap:wrap;gap:8px}.chips a{padding:7px 12px;border-radius:999px;border:1px solid rgba(139,92,246,.3);background:rgba(139,92,246,.08);font-size:13px}.faq h3{margin:14px 0 4px;font-size:14.5px;color:#fff}.faq p{margin:0;color:#c9cdea}.cta{text-align:center;padding:26px 18px}.cta h2{color:#fff;font-size:20px}.cta p{color:#b9bfe0;max-width:560px;margin:8px auto 16px}.cities{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.city{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:16px;border:1px solid rgba(148,163,196,.14);background:rgba(255,255,255,.03);color:#e7e9f5}.city:hover{border-color:rgba(167,139,250,.5);text-decoration:none}.city span{font-size:12.5px;color:#8f97b8}.card h2 a{color:#e9e7ff}.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;margin-left:6px}.good{background:rgba(34,197,94,.15);color:#86efac}.ok{background:rgba(167,139,250,.16);color:#c4b5fd}.warn{background:rgba(249,115,22,.15);color:#fdba74}.bad{background:rgba(239,68,68,.16);color:#fca5a5}.severe{background:rgba(190,18,60,.28);color:#fecdd3}footer{margin-top:28px;color:#7f87ab;font-size:13px;display:flex;flex-wrap:wrap;gap:14px;justify-content:center}";
 
 function shell(o) {
   const ld = (o.ld || []).map(x => '<script type="application/ld+json">' + JSON.stringify(x).replace(/</g, "\\u003c") + "</script>").join("");
-  return '<!DOCTYPE html><html lang="' + (o.lang || "en") + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + esc(o.title) + '</title><meta name="description" content="' + esc(o.desc) + '"><link rel="canonical" href="' + o.url + '"><meta name="robots" content="index,follow,max-image-preview:large"><meta property="og:type" content="website"><meta property="og:site_name" content="MILAN"><meta property="og:title" content="' + esc(o.title) + '"><meta property="og:description" content="' + esc(o.desc) + '"><meta property="og:url" content="' + o.url + '"><meta property="og:image" content="' + esc(OG_IMG) + '"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#070b18"><link rel="icon" href="/favicon.ico"><style>' + CSS + "</style>" + ld + '</head><body><div class="wrap"><header class="top"><a class="brand" href="/">MILAN</a><a class="pill" href="/">Join MILAN</a></header>' + o.body + '<footer><a href="/">Home</a><a href="/cities">All cities</a><a href="/about">About MILAN</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><span>Weather data from <a href="https://www.met.no/en" rel="noopener">MET Norway</a> (<a href="https://api.met.no/doc/License" rel="noopener">CC BY 4.0</a>), adapted by MILAN · Reading trends from <a href="https://wikimedia.org/" rel="noopener">Wikimedia</a></span></footer></div></body></html>';
+  return '<!DOCTYPE html><html lang="' + (o.lang || "en") + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + esc(o.title) + '</title><meta name="description" content="' + esc(o.desc) + '"><link rel="canonical" href="' + o.url + '"><meta name="robots" content="index,follow,max-image-preview:large"><meta property="og:type" content="website"><meta property="og:site_name" content="MILAN"><meta property="og:title" content="' + esc(o.title) + '"><meta property="og:description" content="' + esc(o.desc) + '"><meta property="og:url" content="' + o.url + '"><meta property="og:image" content="' + esc(OG_IMG) + '"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#070b18"><link rel="icon" href="/favicon.ico"><style>' + CSS + "</style>" + ld + '</head><body><div class="wrap"><header class="top"><a class="brand" href="/">MILAN</a><a class="pill" href="/">Join MILAN</a></header>' + o.body + '<footer><a href="/">Home</a><a href="/cities">All cities</a><a href="/about">About MILAN</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><span>Weather data from <a href="https://www.met.no/en" rel="noopener">MET Norway</a> (<a href="https://api.met.no/doc/License" rel="noopener">CC BY 4.0</a>), adapted by MILAN · Air quality via <a href="https://openaq.org/" rel="noopener">OpenAQ</a> · Reading trends from <a href="https://wikimedia.org/" rel="noopener">Wikimedia</a></span></footer></div></body></html>';
 }
 function trendBlock(co, tr) {
   let s = '<section class="card"><h2>What people in ' + esc(co.name) + " are reading</h2>";
@@ -251,23 +339,24 @@ const faqLd = faq => ({ "@context": "https://schema.org", "@type": "FAQPage", ma
 
 async function cityPage(c) {
   const co = c.co;
-  const w = await weather(c);
+  const [w, a] = await Promise.all([weather(c), airFor(c)]);
   const tr = trendingNow(c.cc);
   const cur = w && w.current, d = (w && w.daily) || {};
   const temp = cur ? Math.round(cur.temperature_2m) : null;
   const cond = cur ? (WX[cur.weather_code] || "Mixed conditions") : "";
   const url = BASE + "/city/" + c.slug;
   const where = [c.region, c.country].filter(Boolean).join(", ");
-  const title = c.name + " Weather Today, Forecast & Trends | MILAN";
-  const desc = (cur ? "Live weather in " + c.name + ": " + temp + "°C, " + cond.toLowerCase() : "Weather in " + c.name + " today") + ". 3-day forecast, practical tips and what people in " + c.country + " are reading.";
+  const title = c.name + (a ? " Weather & AQI Today" : " Weather Today") + ", Forecast & Trends | MILAN";
+  const desc = (cur ? "Live weather in " + c.name + ": " + temp + "°C, " + cond.toLowerCase() : "Weather in " + c.name + " today") + (a ? ". AQI " + a.aqi + " (" + a.band.label + ")" : "") + ". 3-day forecast, practical tips and what people in " + c.country + " are reading.";
   const days = (d.time || []).map((t, i) => ({
     label: i === 0 ? "Today" : i === 1 ? "Tomorrow" : new Date(t + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" }),
     max: Math.round((d.temperature_2m_max || [])[i]), min: Math.round((d.temperature_2m_min || [])[i]),
     cond: WX[(d.weather_code || [])[i]] || "", rain: (d.precipitation_sum || [])[i]
   }));
-  const guide = tips(w);
+  const guide = tips(w, a);
   const faq = [];
   if (cur) faq.push(["What is the weather in " + c.name + " today?", "Right now it is " + temp + "°C in " + c.name + " with " + cond.toLowerCase() + ", and it feels like " + Math.round(cur.apparent_temperature) + "°C. Humidity is " + Math.round(cur.relative_humidity_2m) + "% and the wind is " + Math.round(cur.wind_speed_10m) + " km/h."]);
+  if (a) faq.push(["What is the AQI in " + c.name + " today?", "The " + a.scale + " in " + c.name + " is " + a.aqi + " (" + a.band.label.toLowerCase() + "), based on PM2.5 of " + a.pm25 + " µg/m³" + (a.pm10 != null ? " and PM10 of " + a.pm10 + " µg/m³" : "") + " from nearby monitoring stations. " + a.band.tip]);
   if (days[1] && !isNaN(days[1].max)) faq.push(["What will the weather be like in " + c.name + " tomorrow?", "Tomorrow " + c.name + " expects " + (days[1].cond || "mixed conditions").toLowerCase() + " with a high of " + days[1].max + "°C and a low of " + days[1].min + "°C" + (days[1].rain != null ? (days[1].rain >= 0.2 ? ", with about " + days[1].rain + " mm of rain." : ", with little or no rain.") : ".")]);
   let body = '<p class="crumb"><a href="/">MILAN</a> › <a href="/cities">Cities</a> › <a href="/country/' + co.slug + '">' + esc(co.name) + "</a> › " + esc(c.name) + "</p>";
   body += "<h1>" + esc(c.name) + " weather today</h1>";
@@ -276,6 +365,7 @@ async function cityPage(c) {
   if (cur) {
     body += '<div class="grid"><section class="card"><h2>Right now</h2><div class="big">' + temp + '°C</div><p class="muted" style="margin:6px 0 10px">' + esc(cond) + " · feels like " + Math.round(cur.apparent_temperature) + "°C</p>";
     body += '<div class="row"><span>Humidity</span><b>' + Math.round(cur.relative_humidity_2m) + '%</b></div><div class="row"><span>Wind</span><b>' + Math.round(cur.wind_speed_10m) + " km/h</b></div></section>";
+    if (a) body += aqiCard(a);
     if (days.length) body += '<section class="card"><h2>3-day forecast</h2>' + days.map(x => '<div class="row"><span><b>' + esc(x.label) + "</b> · " + esc(x.cond) + "</span><span>" + (isNaN(x.max) ? "" : x.max + "° / " + x.min + "°") + '<span class="muted">' + esc(rainText(x.rain)) + "</span></span></div>").join("") + "</section>";
     body += "</div>";
   } else {
@@ -296,7 +386,7 @@ async function cityPage(c) {
 
 async function countryPage(co) {
   const list = CITIES.filter(c => c.cc === co.cc);
-  const data = await Promise.all(list.map(async c => { const w = await weather(c); return { c, cur: w && w.current, day: w && w.daily }; }));
+  const data = await Promise.all(list.map(async c => { const w = await weather(c); return { c, cur: w && w.current, day: w && w.daily, a: airNow(c) }; }));
   const tr = trendingNow(co.cc);
   const url = BASE + "/country/" + co.slug;
   const warm = data.filter(x => x.cur).sort((a, b) => b.cur.temperature_2m - a.cur.temperature_2m);
@@ -316,6 +406,13 @@ async function countryPage(co) {
     else if (warm.length) facts.push("No significant rain expected today in any of the " + list.length + " cities we track.");
     faq.push(["Will it rain in " + co.name + " today?", wet.length ? "Rain is expected today in " + wet.map(x => x.c.name).slice(0, 5).join(", ") + (wet.length > 5 ? " and other cities" : "") + ". The wettest is " + wet[0].c.name + " with about " + wet[0].day.precipitation_sum[0] + " mm." : "No significant rain is expected today in the " + co.name + " cities we track."]);
   }
+  const withA = data.filter(x => x.a).sort((p, q) => p.a.aqi - q.a.aqi);
+  if (withA.length > 1) {
+    const lo = withA[0], hi = withA[withA.length - 1];
+    facts.push("Cleanest air: " + lo.c.name + " (AQI " + lo.a.aqi + ", " + lo.a.band.label.toLowerCase() + ").");
+    facts.push("Most polluted air: " + hi.c.name + " (AQI " + hi.a.aqi + ", " + hi.a.band.label.toLowerCase() + ").");
+    faq.push(["Which city in " + co.name + " has the cleanest air right now?", lo.c.name + " has the cleanest air right now with an AQI of " + lo.a.aqi + " (" + lo.a.scale + "). The most polluted is " + hi.c.name + " with an AQI of " + hi.a.aqi + "."]);
+  } else if (withA.length === 1) facts.push("Air quality in " + withA[0].c.name + ": AQI " + withA[0].a.aqi + " (" + withA[0].a.band.label.toLowerCase() + ").");
   if (tr && tr.items.length) faq.push(["What are people in " + co.name + " reading about today?", "The most-read Wikipedia topics in " + co.name + " on " + tr.day + " include " + tr.items.slice(0, 3).map(x => x.title).join(", ") + "."]);
   const title = co.name + " Weather Today: Cities, Forecast & Trends | MILAN";
   const desc = "Live weather in " + list.length + " " + co.name + (list.length === 1 ? " city" : " cities") + (warm.length > 1 ? ". Warmest now: " + warm[0].c.name + " " + T(warm[0]) + ", coolest: " + warm[warm.length - 1].c.name + " " + T(warm[warm.length - 1]) : "") + ", plus what people in " + co.name + " are reading today.";
@@ -324,7 +421,7 @@ async function countryPage(co) {
   body += localLine(co, co.local || co.name);
   body += '<p class="sub last">Live conditions across ' + list.length + " " + (list.length === 1 ? "city" : "cities") + " in " + esc(co.name) + ", updated through the day.</p>";
   if (facts.length) body += '<section class="card"><h2>At a glance</h2><ul class="facts">' + facts.map(f => "<li>" + esc(f) + "</li>").join("") + "</ul></section>";
-  body += '<section class="card"><h2>Cities in ' + esc(co.name) + "</h2>" + data.map(x => '<div class="row"><span><a href="/city/' + x.c.slug + '"><b>' + esc(x.c.name) + "</b></a>" + (x.cur ? ' <span class="muted">· ' + esc(WX[x.cur.weather_code] || "") + "</span>" : "") + "</span><span>" + (x.cur ? "<b>" + Math.round(x.cur.temperature_2m) + "°C</b>" : '<span class="muted">updating</span>') + (x.day ? '<span class="muted">' + esc(rainText((x.day.precipitation_sum || [])[0])) + "</span>" : "") + "</span></div>").join("") + "</section>";
+  body += '<section class="card"><h2>Cities in ' + esc(co.name) + "</h2>" + data.map(x => '<div class="row"><span><a href="/city/' + x.c.slug + '"><b>' + esc(x.c.name) + "</b></a>" + (x.cur ? ' <span class="muted">· ' + esc(WX[x.cur.weather_code] || "") + "</span>" : "") + "</span><span>" + (x.cur ? "<b>" + Math.round(x.cur.temperature_2m) + "°C</b>" : '<span class="muted">updating</span>') + (x.day ? '<span class="muted">' + esc(rainText((x.day.precipitation_sum || [])[0])) + "</span>" : "") + (x.a ? ' <span class="badge ' + x.a.band.tone + '">AQI ' + x.a.aqi + "</span>" : "") + "</span></div>").join("") + "</section>";
   body += trendBlock(co, tr);
   body += faqBlock(faq);
   body += '<section class="card"><h2>Other countries</h2><div class="chips">' + COUNTRIES.filter(x => x !== co).map(x => '<a href="/country/' + x.slug + '">' + esc(x.name) + "</a>").join("") + "</div></section>";
@@ -379,5 +476,8 @@ module.exports = function (app) {
     for (const c of CITIES) { await weather(c); await sleep(700 + Math.floor(Math.random() * 600)); }
   };
   setTimeout(() => { warmAll().catch(() => {}); }, 8000);
+  const warmAir = async () => { for (const c of CITIES) { await air(c); } };
+  setTimeout(() => { warmAir().catch(() => {}); }, 15000);
+  setInterval(() => { warmAir().catch(() => {}); }, 60 * 60e3).unref();
   setInterval(() => { warmAll().catch(() => {}); }, 6 * 3600e3).unref();
 };
