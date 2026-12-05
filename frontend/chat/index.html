@@ -994,6 +994,8 @@ html body #chatMessageActionLayer .chat-action-menu::before{content:"";display:b
 html body #chatMessageActionLayer .chat-action-option{padding:12px!important;min-height:56px!important}
 html body #chatMessageActionLayer .chat-action-cancel{padding:13px!important;font-size:15px!important}
 }
+</style><style id="chat-deleted-premium">
+html body #chatShell .chat-message-row.is-deleted .chat-bubble,html body #chatShell .chat-bubble.is-deleted,html body #chatShell .chat-message-row[data-deleted="true"] .chat-bubble,html body #chatShell .chat-bubble.chat-deleted{background:rgba(255,255,255,.03)!important;background-image:none!important;border:1px dashed rgba(148,163,196,.28)!important;color:#8e98b8!important;font-style:italic!important;box-shadow:none!important}
 </style></head>
 <body>
   <div class="chat-page">
@@ -1577,7 +1579,7 @@ html body #chatMessageActionLayer .chat-action-cancel{padding:13px!important;fon
     pendingMessageDelete = null;
     messageActionPreview.textContent = String(message.text || '').trim() || 'Message';
     const everyoneOption = messageActionMenu.querySelector('[data-chat-action-choice="everyone"]');
-    everyoneOption.hidden = String(message.senderDid || '') !== String(myDid || '');
+    everyoneOption.hidden = !chatIsMine(message);
 
     const mobile = fromTouch || !!window.matchMedia?.('(max-width: 900px)').matches;
     messageActionMenu.classList.toggle('is-mobile', mobile);
@@ -1604,10 +1606,11 @@ html body #chatMessageActionLayer .chat-action-cancel{padding:13px!important;fon
     firstOption?.focus({preventScroll:true});
   }
 
-  function showMessageDeleteConfirmation(mode) {
+  function chatIsMine(m) { const mine = String(typeof myDid !== 'undefined' && myDid ? myDid : ''); const peer = String((typeof selected !== 'undefined' && selected && selected.did) || ''); const sender = String((m && m.senderDid) || ''), recipient = String((m && m.recipientDid) || ''); if (mine) return sender === mine; return !!peer && recipient === peer && sender !== peer; }
+    function showMessageDeleteConfirmation(mode) {
     if (!messageActionState || (mode !== 'me' && mode !== 'everyone')) return;
     const message = messageActionState.message;
-    if (mode === 'everyone' && String(message.senderDid || '') !== String(myDid || '')) return;
+    if (mode === 'everyone' && !chatIsMine(message)) return;
 
     pendingMessageDelete = {...messageActionState, mode};
     messageActionMenu.hidden = true;
