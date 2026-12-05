@@ -569,6 +569,86 @@ def answer(body):
     return out
 
 
+
+# ---- Fortloom streaming: /answer_stream sends NDJSON events while the model writes ----
+_FL_TLS = _fl_thr.local()
+_fl_post_json_plain = post_json
+
+
+def post_json(url, payload, timeout):
+    sink = getattr(_FL_TLS, "sink", None)
+    if sink is None or url != LLM_URL:
+        return _fl_post_json_plain(url, payload, timeout)
+    p = dict(payload)
+    p["stream"] = True
+    req = urllib.request.Request(url, data=json.dumps(p).encode("utf-8"), headers={"Content-Type": "application/json"})
+    parts, usage = [], {}
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        for raw in r:
+            line = raw.decode("utf-8", "ignore").strip()
+            if not line.startswith("data:"):
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            try:
+                ev = json.loads(data)
+            except Exception:
+                continue
+            if ev.get("usage"):
+                usage = ev["usage"]
+            for ch in ev.get("choices") or []:
+                piece = (ch.get("delta") or {}).get("content")
+                if piece:
+                    parts.append(piece)
+                    try:
+                        sink(piece)
+                    except Exception:
+                        pass
+    return {"choices": [{"message": {"content": "".join(parts)}}], "usage": usage}
+
+
+_fl_do_POST_plain = Handler.do_POST
+
+
+def _fl_do_POST(self):
+    if self.path.split("?")[0] != "/answer_stream":
+        return _fl_do_POST_plain(self)
+    n = int(self.headers.get("Content-Length") or 0)
+    if n <= 0 or n > 300000:
+        return self.send_json(413, {"error": "bad request size"})
+    try:
+        body = json.loads(self.rfile.read(n).decode("utf-8"))
+    except Exception:
+        return self.send_json(400, {"error": "bad request"})
+    self.send_response(200)
+    self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+    self.send_header("Cache-Control", "no-cache")
+    self.end_headers()
+
+    def emit(obj):
+        try:
+            self.wfile.write((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
+            self.wfile.flush()
+        except Exception:
+            pass
+
+    _FL_TLS.sink = lambda piece: emit({"t": "delta", "text": piece})
+    try:
+        out = answer(body)
+        ev = {"t": "done"}
+        ev.update(out if isinstance(out, dict) else {"reply": str(out)})
+        emit(ev)
+    except Exception as ex:
+        log("answer_stream failed:", type(ex).__name__, str(ex)[:160])
+        emit({"t": "error", "error": "Fortloom could not answer right now."})
+    finally:
+        _FL_TLS.sink = None
+
+
+Handler.do_POST = _fl_do_POST
+
+
 def main():
     NEWS.refresh()
     threading.Thread(target=background, daemon=True).start()

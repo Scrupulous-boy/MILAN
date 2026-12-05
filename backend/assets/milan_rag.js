@@ -125,6 +125,61 @@ function normMsgs(list) {
 }
 
 module.exports = function (app) {
+  app.post("/api/ai/chat-stream", async (req, res) => {
+    const body = req.body || {};
+    const msgs = normMsgs(body.messages);
+    if (!msgs.length) return res.status(400).json({ success: false, error: "Please type a message." });
+    const lastQ = msgs[msgs.length - 1].content[0].text;
+    const ckey = msgs.length === 1 ? crypto.createHash("sha1").update(lastQ.toLowerCase().replace(/\s+/g, " ").trim()).digest("hex") : null;
+    const head = () => { res.status(200); res.setHeader("Content-Type", "text/event-stream; charset=utf-8"); res.setHeader("Cache-Control", "no-cache, no-transform"); res.setHeader("X-Accel-Buffering", "no"); if (res.flushHeaders) res.flushHeaders(); };
+    const emit = (o) => { res.write(JSON.stringify(o) + "\n"); if (typeof res.flush === "function") res.flush(); };
+    if (ckey) { const c = cacheGet(ckey); if (c) { head(); emit(Object.assign({ t: "done" }, c)); return res.end(); } }
+    const block = allow(ipOf(req));
+    if (block) return res.status(429).json({ success: false, error: block });
+    try {
+      const prevQ = msgs.length >= 3 ? msgs[msgs.length - 3].content[0].text : "";
+      const found = search(lastQ + " " + prevQ, 4);
+      const top = found.length ? found[0].s : 0;
+      let ctx = top >= 1.5 ? found.filter(x => x.s >= top * 0.35) : [];
+      const showSrc = ctx.length > 0 || /milan|मिलान/i.test(lastQ);
+      if (!ctx.length && INDEX) ctx = INDEX.docs.filter(d => d.url.endsWith("/llms.txt")).slice(0, 2).map(d => ({ d, s: 0 }));
+      const temp = Math.min(1, Math.max(0, Number(body.temperature) || 0.3));
+      const ag = await fetch("http://127.0.0.1:7314/answer_stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: msgs.map(m => ({ role: m.role, text: m.content[0].text })), lang: langHint(lastQ), temperature: temp, milan: ctx.map(x => ({ title: x.d.title, url: x.d.url, text: String(x.d.text || "").slice(0, 700) })) }), signal: AbortSignal.timeout(150000) });
+      if (!ag.ok || !ag.body) throw new Error("fortloom agent " + ag.status);
+      head();
+      const dec = new TextDecoder();
+      let buf = "", fin = null;
+      for await (const chunk of ag.body) {
+        buf += dec.decode(chunk, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i).trim();
+          buf = buf.slice(i + 1);
+          if (!line) continue;
+          let ev;
+          try { ev = JSON.parse(line); } catch (e) { continue; }
+          if (ev.t === "delta") emit({ t: "delta", text: String(ev.text || "") });
+          else if (ev.t === "done") fin = ev;
+          else if (ev.t === "error") { emit({ t: "error", error: ev.error || "Fortloom could not answer right now." }); return res.end(); }
+        }
+      }
+      if (!fin) { emit({ t: "error", error: "Fortloom could not answer right now." }); return res.end(); }
+      const seen = new Set(), sources = [];
+      for (const s of (fin.sources || []).concat(showSrc ? ctx.map(x => ({ title: x.d.title, url: x.d.url })) : [])) {
+        if (s && s.url && !seen.has(s.url)) { seen.add(s.url); sources.push({ title: s.title, url: s.url }); }
+      }
+      const reply = String(fin.reply || fin.answer || fin.text || "").replace(/\n*Sources:[^\n]*$/i, "").trim();
+      const final = { success: true, reply, sources: sources.slice(0, 4), model: MODEL };
+      if (ckey && fin.cacheable !== false && reply) cacheSet(ckey, final);
+      emit(Object.assign({ t: "done" }, final));
+      res.end();
+    } catch (e) {
+      if (!res.headersSent) return res.status(500).json({ success: false, error: "MILAN AI can't answer right now." });
+      emit({ t: "error", error: "MILAN AI can't answer right now." });
+      res.end();
+    }
+  });
+
   app.get("/api/ai/rag-status", (req, res) => {
     if (!INDEX) build();
     res.json({ success: true, chunks: INDEX.n, model: MODEL, builtAt: new Date(INDEX.at).toISOString(), today: dayCount, dailyLimit: DAILY_LIMIT });

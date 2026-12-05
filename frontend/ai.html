@@ -241,9 +241,8 @@ html:root:root:root:root body .ai-note{margin:4px 0 0!important}
     add("user",esc(q).replace(/\n/g,"<br>")); history.push({role:"user",content:q});
     var t=add("bot",'<span class="ai-dots"><span></span><span></span><span></span></span>');
     try{
-      var r=await fetch("/api/ai/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-8)})});
-      var d=await r.json().catch(function(){return{}});
-      if(!r.ok||!d.success) throw new Error(d.error||"MILAN AI can't answer right now.");
+      var d=await window.milanAIStream(history.slice(-8),t);
+      if(!d||!d.success) throw new Error(d.error||"MILAN AI can't answer right now.");
       var text=String(d.reply||"").replace(/\n*Sources:[^\n]*$/,"").trim();
       history.push({role:"assistant",content:text});
       var src=(d.sources||[]).slice(0,2).map(function(s){var p=s.url.replace("https://milanlife.in","")||"/";return '<a href="'+esc(p)+'">'+esc(s.title||p)+'</a>'}).join("");
@@ -273,5 +272,48 @@ function set(){var c=document.querySelector(".ai-composer");if(c)document.docume
 function init(){set();var c=document.querySelector(".ai-composer");if(c&&window.ResizeObserver)new ResizeObserver(set).observe(c)}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 addEventListener("load",set);addEventListener("resize",set);
-})();</script></body>
+})();</script><style id="ai-stream-css">.ai-caret{display:inline-block;width:2px;height:1.05em;background:#a78bfa;margin-left:2px;vertical-align:-3px;border-radius:1px;animation:aiBlink .8s steps(1) infinite}@keyframes aiBlink{50%{opacity:0}}.ai-msg.bot.is-streaming{white-space:pre-wrap}@media (prefers-reduced-motion:reduce){.ai-caret{animation:none}}</style>
+<script id="ai-stream-js">
+(function(){
+  function scrollLog(){ var L=document.getElementById("aiLog"); if(L) L.scrollTop=L.scrollHeight; }
+  async function viaJson(messages){
+    var r=await fetch("/api/ai/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages})});
+    var d=await r.json().catch(function(){return{}});
+    if(!r.ok&&d) d.success=false;
+    return d;
+  }
+  window.milanAIStream=async function(messages,bubble){
+    var r;
+    try{ r=await fetch("/api/ai/chat-stream",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages})}); }
+    catch(e){ return viaJson(messages); }
+    if(!r.ok){
+      if(r.status===404||r.status>=500) return viaJson(messages);
+      var j=await r.json().catch(function(){return{}});
+      return {success:false,error:j.error||"MILAN AI can't answer right now."};
+    }
+    var acc="",fin=null,err=null,pending=false,finished=false;
+    function paint(){ pending=false; if(finished||!bubble) return; bubble.classList.add("is-streaming"); bubble.textContent=acc; var c=document.createElement("span"); c.className="ai-caret"; bubble.appendChild(c); scrollLog(); }
+    function onLine(ln){
+      ln=String(ln||"").trim(); if(!ln) return;
+      var ev; try{ ev=JSON.parse(ln); }catch(e){ return; }
+      if(ev.t==="delta"){ acc+=String(ev.text||""); if(!pending){ pending=true; requestAnimationFrame(paint); } }
+      else if(ev.t==="done"){ fin=ev; }
+      else if(ev.t==="error"){ err=ev.error||"MILAN AI can't answer right now."; }
+    }
+    try{
+      if(r.body&&r.body.getReader&&window.TextDecoder){
+        var rd=r.body.getReader(),dec=new TextDecoder(),buf="";
+        for(;;){ var x=await rd.read(); if(x.done) break; buf+=dec.decode(x.value,{stream:true}); var parts=buf.split("\n"); buf=parts.pop(); parts.forEach(onLine); }
+        if(buf) onLine(buf);
+      } else { (await r.text()).split("\n").forEach(onLine); }
+    }catch(e){ if(!acc&&!fin){ finished=true; return viaJson(messages); } }
+    finished=true;
+    if(bubble) bubble.classList.remove("is-streaming");
+    if(err) return {success:false,error:err};
+    if(fin) return fin;
+    if(acc) return {success:true,reply:acc,sources:[]};
+    return viaJson(messages);
+  };
+})();
+</script></body>
 </html>
