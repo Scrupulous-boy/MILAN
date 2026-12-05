@@ -109,6 +109,12 @@
     '@keyframes mrShake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}',
     '@media (max-width:640px){.mr-overlay{align-items:flex-end;padding:0}.mr-sheet{width:100%;max-height:92vh;border-radius:24px 24px 0 0;transform:translateY(100%);padding-bottom:env(safe-area-inset-bottom,0px)}.mr-in .mr-sheet{transform:none}.mr-grab{display:block;width:40px;height:4px;border-radius:999px;background:rgba(255,255,255,.2);margin:10px auto 0}.mr-head{padding-top:10px}}',
     '@media (prefers-reduced-motion:reduce){.mr-sheet,.mr-overlay,.mr-toast,.mr-cap,.mr-pop,.mr-skel,.mr-shake{transition:none!important;animation:none!important}.mr-cap{opacity:1;transform:none}}'
+    ,'html body #mcFeed .mc-ph{display:flex!important;align-items:center!important;gap:10px!important;overflow:visible!important}',
+    'html body #mcFeed .mc-ph .mc-del{display:inline-flex!important;visibility:visible!important;opacity:1!important;position:relative!important;inset:auto!important;transform:none!important;clip-path:none!important;flex:none!important;margin-left:auto!important;align-items:center!important;justify-content:center!important;gap:6px!important;width:auto!important;min-width:36px!important;height:36px!important;min-height:36px!important;max-width:none!important;padding:0 10px!important;border-radius:12px!important;border:1px solid rgba(148,163,196,.2)!important;background:rgba(255,255,255,.04)!important;color:#c9cdea!important;font-size:12.5px!important;font-weight:600!important;line-height:1!important;white-space:nowrap!important;cursor:pointer!important;z-index:2!important;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .12s ease!important}',
+    'html body #mcFeed .mc-ph .mc-del:hover{background:rgba(239,68,68,.12)!important;border-color:rgba(239,68,68,.45)!important;color:#fca5a5!important}',
+    'html body #mcFeed .mc-ph .mc-del:active{transform:scale(.95)!important}',
+    'html body #mcFeed .mc-ph .mc-del.is-armed{background:linear-gradient(135deg,#ef4444,#be123c)!important;border-color:transparent!important;color:#fff!important;box-shadow:0 8px 20px -10px rgba(239,68,68,.9)!important;animation:mrPop .35s cubic-bezier(.2,.8,.2,1)}',
+    'html body #mcFeed .mc-ph .mc-del svg{flex:none}'
   ].join('\n');
   var st = document.createElement('style'); st.id = 'milan-composer-rich-css'; st.textContent = CSS;
   (document.head || document.documentElement).appendChild(st);
@@ -473,9 +479,22 @@
       b.setAttribute('data-mr', '1');
     });
   }
+  var TRASH = '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/>';
+  function enhanceDel() {
+    $$('#mcFeed .mc-del').forEach(function (b) {
+      var raw = (b.textContent || '').trim();
+      var state = /tap again/i.test(raw) ? 'armed' : (raw === '' && b.querySelector('svg') ? null : 'idle');
+      if (state === null || (b.getAttribute('data-mrd') === state && b.querySelector('svg'))) return;
+      b.setAttribute('data-mrd', state);
+      b.setAttribute('aria-label', state === 'armed' ? 'Tap again to delete this post' : 'Delete post');
+      b.classList.toggle('is-armed', state === 'armed');
+      b.innerHTML = ic(TRASH, 16) + (state === 'armed' ? '<span>Tap again to delete</span>' : '');
+      if (state === 'armed') buzz(12);
+    });
+  }
   var queued = false;
-  function soon() { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; enhanceChips(); }); } }
-  new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true });
+  function soon() { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; enhanceChips(); enhanceDel(); }); } }
+  new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   soon();
 
   function install() { window.milanAICaption = smartCaption; window.milanAIStyleFilter = styleFilter; }
