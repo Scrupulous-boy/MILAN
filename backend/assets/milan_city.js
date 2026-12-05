@@ -1,67 +1,103 @@
 "use strict";
-// MILAN city pages: live weather, air quality and what people are reading, rendered on the server for search engines.
+// MILAN city and country pages: live weather, air quality and what people are reading, rendered on the server for search engines.
 const fs = require("fs");
 const path = require("path");
 
 const BASE = "https://milanlife.in";
 const UA = { "User-Agent": "MILAN/1.0 (https://milanlife.in)" };
+const AR = "{c}: الطقس اليوم وجودة الهواء والمواضيع الرائجة";
+const ES = "{c}: el tiempo hoy, calidad del aire y tendencias";
+const C = {
+  IN: ["india", "India", "भारत", "hi", "{c} का आज का मौसम, हवा की गुणवत्ता और ट्रेंड्स"],
+  US: ["united-states", "United States", "", "en", ""],
+  GB: ["united-kingdom", "United Kingdom", "", "en", ""],
+  CA: ["canada", "Canada", "", "en", ""],
+  AU: ["australia", "Australia", "", "en", ""],
+  NZ: ["new-zealand", "New Zealand", "", "en", ""],
+  IE: ["ireland", "Ireland", "", "en", ""],
+  AE: ["uae", "United Arab Emirates", "الإمارات", "ar", AR],
+  SA: ["saudi-arabia", "Saudi Arabia", "السعودية", "ar", AR],
+  QA: ["qatar", "Qatar", "قطر", "ar", AR],
+  EG: ["egypt", "Egypt", "مصر", "ar", AR],
+  SG: ["singapore", "Singapore", "", "en", ""],
+  MY: ["malaysia", "Malaysia", "", "ms", "{c}: cuaca hari ini, kualiti udara dan trend"],
+  ID: ["indonesia", "Indonesia", "", "id", "{c}: cuaca hari ini, kualitas udara dan tren"],
+  PH: ["philippines", "Philippines", "", "en", ""],
+  TH: ["thailand", "Thailand", "ประเทศไทย", "th", "{c}: สภาพอากาศวันนี้ คุณภาพอากาศ และเทรนด์"],
+  VN: ["vietnam", "Vietnam", "Việt Nam", "vi", "{c}: thời tiết hôm nay, chất lượng không khí và xu hướng"],
+  JP: ["japan", "Japan", "日本", "ja", "{c}の今日の天気・空気質・トレンド"],
+  KR: ["south-korea", "South Korea", "대한민국", "ko", "{c} 오늘 날씨, 대기질, 트렌드"],
+  CN: ["china", "China", "中国", "zh", "{c}今日天气、空气质量与热门话题"],
+  RU: ["russia", "Russia", "Россия", "ru", "{c}: погода сегодня, качество воздуха и тренды"],
+  FR: ["france", "France", "", "fr", "{c} : météo du jour, qualité de l'air et tendances"],
+  DE: ["germany", "Germany", "Deutschland", "de", "{c}: Wetter heute, Luftqualität und Trends"],
+  IT: ["italy", "Italy", "Italia", "it", "{c}: meteo di oggi, qualità dell'aria e tendenze"],
+  ES: ["spain", "Spain", "España", "es", ES],
+  NL: ["netherlands", "Netherlands", "Nederland", "nl", "{c}: weer vandaag, luchtkwaliteit en trends"],
+  TR: ["turkiye", "Türkiye", "Türkiye", "tr", "{c}: bugün hava durumu, hava kalitesi ve gündem"],
+  BR: ["brazil", "Brazil", "Brasil", "pt", "{c}: previsão do tempo hoje, qualidade do ar e tendências"],
+  MX: ["mexico", "Mexico", "México", "es", ES],
+  AR: ["argentina", "Argentina", "", "es", ES],
+  ZA: ["south-africa", "South Africa", "", "en", ""],
+  NG: ["nigeria", "Nigeria", "", "en", ""],
+  KE: ["kenya", "Kenya", "", "en", ""],
+  NP: ["nepal", "Nepal", "नेपाल", "ne", "{c}: आजको मौसम, हावाको गुणस्तर र ट्रेन्ड"],
+  BD: ["bangladesh", "Bangladesh", "বাংলাদেশ", "bn", "{c}: আজকের আবহাওয়া, বায়ুর মান ও ট্রেন্ড"],
+  LK: ["sri-lanka", "Sri Lanka", "", "en", ""],
+  PK: ["pakistan", "Pakistan", "پاکستان", "ur", "{c}: آج کا موسم، ہوا کا معیار اور رجحانات"]
+};
+const COUNTRIES = Object.entries(C).map(([cc, v]) => ({ cc, slug: v[0], name: v[1], local: v[2], lang: v[3], tpl: v[4] }));
+const CBY = Object.fromEntries(COUNTRIES.map(x => [x.cc, x]));
+const CSLUG = Object.fromEntries(COUNTRIES.map(x => [x.slug, x]));
 const RAW = [
-  ["mumbai","Mumbai","मुंबई","Maharashtra","India","IN",19.076,72.8777],
-  ["delhi","Delhi","दिल्ली","Delhi","India","IN",28.6139,77.209],
-  ["bengaluru","Bengaluru","बेंगलुरु","Karnataka","India","IN",12.9716,77.5946],
-  ["hyderabad","Hyderabad","हैदराबाद","Telangana","India","IN",17.385,78.4867],
-  ["ahmedabad","Ahmedabad","अहमदाबाद","Gujarat","India","IN",23.0225,72.5714],
-  ["chennai","Chennai","चेन्नई","Tamil Nadu","India","IN",13.0827,80.2707],
-  ["kolkata","Kolkata","कोलकाता","West Bengal","India","IN",22.5726,88.3639],
-  ["pune","Pune","पुणे","Maharashtra","India","IN",18.5204,73.8567],
-  ["jaipur","Jaipur","जयपुर","Rajasthan","India","IN",26.9124,75.7873],
-  ["lucknow","Lucknow","लखनऊ","Uttar Pradesh","India","IN",26.8467,80.9462],
-  ["kanpur","Kanpur","कानपुर","Uttar Pradesh","India","IN",26.4499,80.3319],
-  ["nagpur","Nagpur","नागपुर","Maharashtra","India","IN",21.1458,79.0882],
-  ["indore","Indore","इंदौर","Madhya Pradesh","India","IN",22.7196,75.8577],
-  ["bhopal","Bhopal","भोपाल","Madhya Pradesh","India","IN",23.2599,77.4126],
-  ["patna","Patna","पटना","Bihar","India","IN",25.5941,85.1376],
-  ["vadodara","Vadodara","वडोदरा","Gujarat","India","IN",22.3072,73.1812],
-  ["ludhiana","Ludhiana","लुधियाना","Punjab","India","IN",30.901,75.8573],
-  ["agra","Agra","आगरा","Uttar Pradesh","India","IN",27.1767,78.0081],
-  ["varanasi","Varanasi","वाराणसी","Uttar Pradesh","India","IN",25.3176,82.9739],
-  ["prayagraj","Prayagraj","प्रयागराज","Uttar Pradesh","India","IN",25.4358,81.8463],
-  ["noida","Noida","नोएडा","Uttar Pradesh","India","IN",28.5355,77.391],
-  ["gurugram","Gurugram","गुरुग्राम","Haryana","India","IN",28.4595,77.0266],
-  ["chandigarh","Chandigarh","चंडीगढ़","Chandigarh","India","IN",30.7333,76.7794],
-  ["surat","Surat","सूरत","Gujarat","India","IN",21.1702,72.8311],
-  ["visakhapatnam","Visakhapatnam","विशाखापत्तनम","Andhra Pradesh","India","IN",17.6868,83.2185],
-  ["kochi","Kochi","कोच्चि","Kerala","India","IN",9.9312,76.2673],
-  ["coimbatore","Coimbatore","कोयंबटूर","Tamil Nadu","India","IN",11.0168,76.9558],
-  ["guwahati","Guwahati","गुवाहाटी","Assam","India","IN",26.1445,91.7362],
-  ["bhubaneswar","Bhubaneswar","भुवनेश्वर","Odisha","India","IN",20.2961,85.8245],
-  ["dehradun","Dehradun","देहरादून","Uttarakhand","India","IN",30.3165,78.0322],
-  ["london","London","","England","United Kingdom","GB",51.5072,-0.1276],
-  ["new-york","New York","","New York","United States","US",40.7128,-74.006],
-  ["san-francisco","San Francisco","","California","United States","US",37.7749,-122.4194],
-  ["los-angeles","Los Angeles","","California","United States","US",34.0522,-118.2437],
-  ["chicago","Chicago","","Illinois","United States","US",41.8781,-87.6298],
-  ["toronto","Toronto","","Ontario","Canada","CA",43.6532,-79.3832],
-  ["dubai","Dubai","","Dubai","United Arab Emirates","AE",25.2048,55.2708],
-  ["doha","Doha","","","Qatar","QA",25.2854,51.531],
-  ["riyadh","Riyadh","","","Saudi Arabia","SA",24.7136,46.6753],
-  ["singapore","Singapore","","","Singapore","SG",1.3521,103.8198],
-  ["kuala-lumpur","Kuala Lumpur","","","Malaysia","MY",3.139,101.6869],
-  ["sydney","Sydney","","New South Wales","Australia","AU",-33.8688,151.2093],
-  ["melbourne","Melbourne","","Victoria","Australia","AU",-37.8136,144.9631],
-  ["paris","Paris","","Ile-de-France","France","FR",48.8566,2.3522],
-  ["berlin","Berlin","","","Germany","DE",52.52,13.405],
-  ["tokyo","Tokyo","","","Japan","JP",35.6762,139.6503],
-  ["kathmandu","Kathmandu","","","Nepal","NP",27.7172,85.324],
-  ["dhaka","Dhaka","","","Bangladesh","BD",23.8103,90.4125],
-  ["colombo","Colombo","","","Sri Lanka","LK",6.9271,79.8612]
+  ["mumbai","Mumbai","मुंबई","Maharashtra","IN",19.076,72.8777],["delhi","Delhi","दिल्ली","Delhi","IN",28.6139,77.209],
+  ["bengaluru","Bengaluru","बेंगलुरु","Karnataka","IN",12.9716,77.5946],["hyderabad","Hyderabad","हैदराबाद","Telangana","IN",17.385,78.4867],
+  ["ahmedabad","Ahmedabad","अहमदाबाद","Gujarat","IN",23.0225,72.5714],["chennai","Chennai","चेन्नई","Tamil Nadu","IN",13.0827,80.2707],
+  ["kolkata","Kolkata","कोलकाता","West Bengal","IN",22.5726,88.3639],["pune","Pune","पुणे","Maharashtra","IN",18.5204,73.8567],
+  ["jaipur","Jaipur","जयपुर","Rajasthan","IN",26.9124,75.7873],["lucknow","Lucknow","लखनऊ","Uttar Pradesh","IN",26.8467,80.9462],
+  ["kanpur","Kanpur","कानपुर","Uttar Pradesh","IN",26.4499,80.3319],["nagpur","Nagpur","नागपुर","Maharashtra","IN",21.1458,79.0882],
+  ["indore","Indore","इंदौर","Madhya Pradesh","IN",22.7196,75.8577],["bhopal","Bhopal","भोपाल","Madhya Pradesh","IN",23.2599,77.4126],
+  ["patna","Patna","पटना","Bihar","IN",25.5941,85.1376],["vadodara","Vadodara","वडोदरा","Gujarat","IN",22.3072,73.1812],
+  ["ludhiana","Ludhiana","लुधियाना","Punjab","IN",30.901,75.8573],["agra","Agra","आगरा","Uttar Pradesh","IN",27.1767,78.0081],
+  ["varanasi","Varanasi","वाराणसी","Uttar Pradesh","IN",25.3176,82.9739],["prayagraj","Prayagraj","प्रयागराज","Uttar Pradesh","IN",25.4358,81.8463],
+  ["noida","Noida","नोएडा","Uttar Pradesh","IN",28.5355,77.391],["gurugram","Gurugram","गुरुग्राम","Haryana","IN",28.4595,77.0266],
+  ["chandigarh","Chandigarh","चंडीगढ़","Chandigarh","IN",30.7333,76.7794],["surat","Surat","सूरत","Gujarat","IN",21.1702,72.8311],
+  ["visakhapatnam","Visakhapatnam","विशाखापत्तनम","Andhra Pradesh","IN",17.6868,83.2185],["kochi","Kochi","कोच्चि","Kerala","IN",9.9312,76.2673],
+  ["coimbatore","Coimbatore","कोयंबटूर","Tamil Nadu","IN",11.0168,76.9558],["guwahati","Guwahati","गुवाहाटी","Assam","IN",26.1445,91.7362],
+  ["bhubaneswar","Bhubaneswar","भुवनेश्वर","Odisha","IN",20.2961,85.8245],["dehradun","Dehradun","देहरादून","Uttarakhand","IN",30.3165,78.0322],
+  ["new-york","New York","","New York","US",40.7128,-74.006],["los-angeles","Los Angeles","","California","US",34.0522,-118.2437],
+  ["chicago","Chicago","","Illinois","US",41.8781,-87.6298],["san-francisco","San Francisco","","California","US",37.7749,-122.4194],
+  ["houston","Houston","","Texas","US",29.7604,-95.3698],["seattle","Seattle","","Washington","US",47.6062,-122.3321],
+  ["washington-dc","Washington, D.C.","","District of Columbia","US",38.9072,-77.0369],["boston","Boston","","Massachusetts","US",42.3601,-71.0589],
+  ["london","London","","England","GB",51.5072,-0.1276],["manchester","Manchester","","England","GB",53.4808,-2.2426],
+  ["toronto","Toronto","","Ontario","CA",43.6532,-79.3832],["vancouver","Vancouver","","British Columbia","CA",49.2827,-123.1207],
+  ["sydney","Sydney","","New South Wales","AU",-33.8688,151.2093],["melbourne","Melbourne","","Victoria","AU",-37.8136,144.9631],
+  ["auckland","Auckland","","","NZ",-36.8485,174.7633],["dublin","Dublin","","","IE",53.3498,-6.2603],
+  ["dubai","Dubai","دبي","Dubai","AE",25.2048,55.2708],["abu-dhabi","Abu Dhabi","أبوظبي","Abu Dhabi","AE",24.4539,54.3773],
+  ["riyadh","Riyadh","الرياض","","SA",24.7136,46.6753],["jeddah","Jeddah","جدة","","SA",21.4858,39.1925],
+  ["doha","Doha","الدوحة","","QA",25.2854,51.531],["cairo","Cairo","القاهرة","","EG",30.0444,31.2357],
+  ["singapore","Singapore","","","SG",1.3521,103.8198],["kuala-lumpur","Kuala Lumpur","","","MY",3.139,101.6869],
+  ["jakarta","Jakarta","","","ID",-6.2088,106.8456],["manila","Manila","","","PH",14.5995,120.9842],
+  ["bangkok","Bangkok","กรุงเทพมหานคร","","TH",13.7563,100.5018],["hanoi","Hanoi","Hà Nội","","VN",21.0278,105.8342],
+  ["ho-chi-minh-city","Ho Chi Minh City","Thành phố Hồ Chí Minh","","VN",10.8231,106.6297],
+  ["tokyo","Tokyo","東京","","JP",35.6762,139.6503],["osaka","Osaka","大阪","","JP",34.6937,135.5023],
+  ["seoul","Seoul","서울","","KR",37.5665,126.978],["beijing","Beijing","北京","","CN",39.9042,116.4074],["shanghai","Shanghai","上海","","CN",31.2304,121.4737],
+  ["moscow","Moscow","Москва","","RU",55.7558,37.6173],["saint-petersburg","Saint Petersburg","Санкт-Петербург","","RU",59.9311,30.3609],
+  ["paris","Paris","Paris","Ile-de-France","FR",48.8566,2.3522],["berlin","Berlin","Berlin","","DE",52.52,13.405],["munich","Munich","München","Bavaria","DE",48.1351,11.582],
+  ["rome","Rome","Roma","Lazio","IT",41.9028,12.4964],["madrid","Madrid","Madrid","","ES",40.4168,-3.7038],["barcelona","Barcelona","Barcelona","Catalonia","ES",41.3874,2.1686],
+  ["amsterdam","Amsterdam","Amsterdam","","NL",52.3676,4.9041],["istanbul","Istanbul","İstanbul","","TR",41.0082,28.9784],
+  ["sao-paulo","São Paulo","São Paulo","","BR",-23.5505,-46.6333],["rio-de-janeiro","Rio de Janeiro","Rio de Janeiro","","BR",-22.9068,-43.1729],
+  ["mexico-city","Mexico City","Ciudad de México","","MX",19.4326,-99.1332],["buenos-aires","Buenos Aires","Buenos Aires","","AR",-34.6037,-58.3816],
+  ["johannesburg","Johannesburg","","Gauteng","ZA",-26.2041,28.0473],["cape-town","Cape Town","","Western Cape","ZA",-33.9249,18.4241],
+  ["lagos","Lagos","","","NG",6.5244,3.3792],["nairobi","Nairobi","","","KE",-1.2921,36.8219],
+  ["kathmandu","Kathmandu","काठमाडौं","","NP",27.7172,85.324],["dhaka","Dhaka","ঢাকা","","BD",23.8103,90.4125],["colombo","Colombo","","","LK",6.9271,79.8612],
+  ["karachi","Karachi","کراچی","Sindh","PK",24.8607,67.0011],["lahore","Lahore","لاہور","Punjab","PK",31.5204,74.3587]
 ];
-const CITIES = RAW.map(c => ({ slug: c[0], name: c[1], hi: c[2], region: c[3], country: c[4], cc: c[5], lat: c[6], lon: c[7] }));
+const CITIES = RAW.map(r => { const co = CBY[r[4]]; if (!co) throw new Error("unknown country " + r[4]); return { slug: r[0], name: r[1], local: r[2], region: r[3], cc: r[4], lat: r[5], lon: r[6], country: co.name, co }; });
 const BY = Object.fromEntries(CITIES.map(c => [c.slug, c]));
-const LOCAL = { IN: "hi", JP: "ja", FR: "fr", DE: "de", NP: "ne", BD: "bn", LK: "si", MY: "ms", QA: "ar", SA: "ar", AE: "ar" };
 const WX = { 0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Freezing fog", 51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain", 71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains", 80: "Rain showers", 81: "Rain showers", 82: "Heavy rain showers", 85: "Snow showers", 86: "Heavy snow showers", 95: "Thunderstorm", 96: "Thunderstorm with hail", 99: "Thunderstorm with hail" };
 const BLOCK = /(xxx|porn|sex|nude|naked|onlyfans|xnxx|xvideos|hentai|erotic|blue_film|ब्लू_मूवी|सेक्स|नग्न)/i;
-const MAINPAGES = /^(Main_Page|मुखपृष्ठ|メインページ|Wikipedia)$/;
+const MAINPAGES = /^(Main_Page|मुखपृष्ठ|メインページ|Wikipedia|Заглавная_страница|Página_principal|Wikipedia:Portada)$/;
 
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -77,11 +113,17 @@ async function cached(key, ttl, fn) {
   try { const d = await fn(); cache.set(key, { t: Date.now(), d }); return d; }
   catch (e) { return v ? v.d : null; }
 }
-const weather = c => cached("wx:" + c.slug, 20 * 60e3, () => getJSON("https://api.open-meteo.com/v1/forecast?latitude=" + c.lat + "&longitude=" + c.lon + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&timezone=auto&forecast_days=3"));
-const air = c => cached("aq:" + c.slug, 30 * 60e3, () => getJSON("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + c.lat + "&longitude=" + c.lon + "&current=us_aqi,pm2_5,pm10&timezone=auto"));
+function meteo(kind) {
+  const key = process.env.OPEN_METEO_API_KEY;
+  if (kind === "air") return key ? "https://customer-air-quality-api.open-meteo.com/v1/air-quality?apikey=" + encodeURIComponent(key) + "&" : "https://air-quality-api.open-meteo.com/v1/air-quality?";
+  return key ? "https://customer-api.open-meteo.com/v1/forecast?apikey=" + encodeURIComponent(key) + "&" : "https://api.open-meteo.com/v1/forecast?";
+}
+const weather = c => cached("wx:" + c.slug, 60 * 60e3, () => getJSON(meteo("wx") + "latitude=" + c.lat + "&longitude=" + c.lon + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&timezone=auto&forecast_days=3"));
+const air = c => cached("aq:" + c.slug, 60 * 60e3, () => getJSON(meteo("air") + "latitude=" + c.lat + "&longitude=" + c.lon + "&current=us_aqi,pm2_5,pm10&timezone=auto"));
 
 const trendStore = new Map(), inflight = new Set();
 async function fetchTrending(cc) {
+  const want = (CBY[cc] || {}).lang || "en";
   for (const back of [1, 2, 3]) {
     const d = new Date(Date.now() - back * 864e5);
     const ymd = d.getUTCFullYear() + "/" + String(d.getUTCMonth() + 1).padStart(2, "0") + "/" + String(d.getUTCDate()).padStart(2, "0");
@@ -92,7 +134,7 @@ async function fetchTrending(cc) {
       for (const a of arts) {
         const t = String(a.article || ""), proj = String(a.project || "en.wikipedia"), lang = proj.split(".")[0];
         if (!/wikipedia$/.test(proj) || t.includes(":") || MAINPAGES.test(t) || BLOCK.test(t) || t.length < 3) continue;
-        if (lang !== "en" && lang !== LOCAL[cc]) continue;
+        if (lang !== "en" && lang !== want) continue;
         out.push({ title: t.replace(/_/g, " "), url: "https://" + proj + ".org/wiki/" + encodeURIComponent(t) });
         if (out.length >= 8) break;
       }
@@ -146,6 +188,11 @@ function dist(a, b) {
   return 2 * 6371 * Math.asin(Math.sqrt(s));
 }
 const nearby = (c, n) => CITIES.filter(x => x !== c).map(x => ({ x, d: dist(c, x) + (x.cc === c.cc ? 0 : 20000) })).sort((a, b) => a.d - b.d).slice(0, n).map(o => o.x);
+function localLine(co, label) {
+  if (!co || !co.tpl) return "";
+  const dir = (co.lang === "ar" || co.lang === "ur") ? ' dir="rtl"' : "";
+  return '<p class="sub local" lang="' + co.lang + '"' + dir + ">" + esc(co.tpl.replace("{c}", label)) + "</p>";
+}
 
 let OG_IMG = BASE + "/favicon.ico";
 try {
@@ -154,14 +201,23 @@ try {
   if (m) OG_IMG = /^https?:/.test(m[1]) ? m[1] : BASE + m[1];
 } catch (e) {}
 
-const CSS = ":root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font:15px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;background:#070b18;background-image:radial-gradient(900px 500px at 10% -10%,rgba(139,92,246,.16),transparent 60%),radial-gradient(700px 400px at 100% 0,rgba(217,70,239,.08),transparent 60%);color:#e7e9f5}a{color:#c4b5fd;text-decoration:none}a:hover{text-decoration:underline}.wrap{max-width:980px;margin:0 auto;padding:20px 18px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.brand{font-weight:800;letter-spacing:.08em;color:#fff;font-size:18px}.pill{display:inline-block;padding:8px 15px;border-radius:999px;background:linear-gradient(135deg,#7c3aed,#c026d3);color:#fff;font-weight:700;font-size:13px}.pill:hover{text-decoration:none;filter:brightness(1.08)}.crumb{font-size:13px;color:#8f97b8;margin:0 0 8px}h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:0 0 4px;letter-spacing:-.02em;color:#fff}.sub{color:#a7aed0;margin:0 0 20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.card{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid rgba(148,163,196,.14);border-radius:20px;padding:18px;margin-top:14px}.grid .card{margin-top:0}.card h2{font-size:15px;margin:0 0 12px;color:#c9cdea;letter-spacing:.02em}.big{font-size:46px;font-weight:800;color:#fff;line-height:1}.muted{color:#8f97b8;font-size:13px}.row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid rgba(148,163,196,.1)}.row:first-of-type{border-top:0}.badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}.good{background:rgba(34,197,94,.15);color:#86efac}.ok{background:rgba(167,139,250,.16);color:#c4b5fd}.warn{background:rgba(249,115,22,.15);color:#fdba74}.bad{background:rgba(239,68,68,.16);color:#fca5a5}ul.tips,ol.trend{margin:0;padding-left:20px}ul.tips li,ol.trend li{margin:6px 0}.chips{display:flex;flex-wrap:wrap;gap:8px}.chips a{padding:7px 12px;border-radius:999px;border:1px solid rgba(139,92,246,.3);background:rgba(139,92,246,.08);font-size:13px}.faq h3{margin:14px 0 4px;font-size:14.5px;color:#fff}.faq p{margin:0;color:#c9cdea}.cta{text-align:center;padding:26px 18px}.cta h2{color:#fff;font-size:20px}.cta p{color:#b9bfe0;max-width:560px;margin:8px auto 16px}.cities{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.city{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:16px;border:1px solid rgba(148,163,196,.14);background:rgba(255,255,255,.03);color:#e7e9f5}.city:hover{border-color:rgba(167,139,250,.5);text-decoration:none}.city span{font-size:12.5px;color:#8f97b8}footer{margin-top:28px;color:#7f87ab;font-size:13px;display:flex;flex-wrap:wrap;gap:14px;justify-content:center}";
+const CSS = ":root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font:15px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;background:#070b18;background-image:radial-gradient(900px 500px at 10% -10%,rgba(139,92,246,.16),transparent 60%),radial-gradient(700px 400px at 100% 0,rgba(217,70,239,.08),transparent 60%);color:#e7e9f5}a{color:#c4b5fd;text-decoration:none}a:hover{text-decoration:underline}.wrap{max-width:980px;margin:0 auto;padding:20px 18px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.brand{font-weight:800;letter-spacing:.08em;color:#fff;font-size:18px}.pill{display:inline-block;padding:8px 15px;border-radius:999px;background:linear-gradient(135deg,#7c3aed,#c026d3);color:#fff;font-weight:700;font-size:13px}.pill:hover{text-decoration:none;filter:brightness(1.08)}.crumb{font-size:13px;color:#8f97b8;margin:0 0 8px}h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:0 0 4px;letter-spacing:-.02em;color:#fff}.sub{color:#a7aed0;margin:0 0 8px}.sub.last{margin-bottom:20px}.local{font-size:16px;color:#d6d9f2}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.card{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid rgba(148,163,196,.14);border-radius:20px;padding:18px;margin-top:14px}.grid .card{margin-top:0}.card h2{font-size:15px;margin:0 0 12px;color:#c9cdea;letter-spacing:.02em}.big{font-size:46px;font-weight:800;color:#fff;line-height:1}.muted{color:#8f97b8;font-size:13px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(148,163,196,.1)}.row:first-of-type{border-top:0}.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700}.good{background:rgba(34,197,94,.15);color:#86efac}.ok{background:rgba(167,139,250,.16);color:#c4b5fd}.warn{background:rgba(249,115,22,.15);color:#fdba74}.bad{background:rgba(239,68,68,.16);color:#fca5a5}ul.tips,ol.trend,ul.facts{margin:0;padding-left:20px}ul.tips li,ol.trend li,ul.facts li{margin:6px 0}.chips{display:flex;flex-wrap:wrap;gap:8px}.chips a{padding:7px 12px;border-radius:999px;border:1px solid rgba(139,92,246,.3);background:rgba(139,92,246,.08);font-size:13px}.faq h3{margin:14px 0 4px;font-size:14.5px;color:#fff}.faq p{margin:0;color:#c9cdea}.cta{text-align:center;padding:26px 18px}.cta h2{color:#fff;font-size:20px}.cta p{color:#b9bfe0;max-width:560px;margin:8px auto 16px}.cities{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.city{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:16px;border:1px solid rgba(148,163,196,.14);background:rgba(255,255,255,.03);color:#e7e9f5}.city:hover{border-color:rgba(167,139,250,.5);text-decoration:none}.city span{font-size:12.5px;color:#8f97b8}.card h2 a{color:#e9e7ff}footer{margin-top:28px;color:#7f87ab;font-size:13px;display:flex;flex-wrap:wrap;gap:14px;justify-content:center}";
 
 function shell(o) {
   const ld = (o.ld || []).map(x => '<script type="application/ld+json">' + JSON.stringify(x).replace(/</g, "\\u003c") + "</script>").join("");
   return '<!DOCTYPE html><html lang="' + (o.lang || "en") + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + esc(o.title) + '</title><meta name="description" content="' + esc(o.desc) + '"><link rel="canonical" href="' + o.url + '"><meta name="robots" content="index,follow,max-image-preview:large"><meta property="og:type" content="website"><meta property="og:site_name" content="MILAN"><meta property="og:title" content="' + esc(o.title) + '"><meta property="og:description" content="' + esc(o.desc) + '"><meta property="og:url" content="' + o.url + '"><meta property="og:image" content="' + esc(OG_IMG) + '"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#070b18"><link rel="icon" href="/favicon.ico"><style>' + CSS + "</style>" + ld + '</head><body><div class="wrap"><header class="top"><a class="brand" href="/">MILAN</a><a class="pill" href="/">Join MILAN</a></header>' + o.body + '<footer><a href="/">Home</a><a href="/cities">All cities</a><a href="/about">About MILAN</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><span>Weather data by <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a> · Reading trends from <a href="https://wikimedia.org/" rel="noopener">Wikimedia</a></span></footer></div></body></html>';
 }
+function trendBlock(co, tr) {
+  let s = '<section class="card"><h2>What people in ' + esc(co.name) + " are reading</h2>";
+  if (tr && tr.items.length) s += '<p class="muted" style="margin:-6px 0 10px">Most-read Wikipedia topics in ' + esc(co.name) + " on " + esc(tr.day) + '</p><ol class="trend">' + tr.items.map(x => '<li><a href="' + esc(x.url) + '" rel="noopener">' + esc(x.title) + "</a></li>").join("") + "</ol>";
+  else s += '<p class="muted">Reading trends are being refreshed. Check back shortly.</p>';
+  return s + "</section>";
+}
+const faqBlock = faq => faq.length ? '<section class="card faq"><h2>Quick answers</h2>' + faq.map(f => "<h3>" + esc(f[0]) + "</h3><p>" + esc(f[1]) + "</p>").join("") + "</section>" : "";
+const faqLd = faq => ({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(f => ({ "@type": "Question", name: f[0], acceptedAnswer: { "@type": "Answer", text: f[1] } })) });
 
 async function cityPage(c) {
+  const co = c.co;
   const [w, aq] = await Promise.all([weather(c), air(c)]);
   const tr = trendingNow(c.cc);
   const cur = w && w.current, d = (w && w.daily) || {}, aqc = aq && aq.current;
@@ -185,9 +241,10 @@ async function cityPage(c) {
   if (cur) faq.push(["What is the weather in " + c.name + " today?", "Right now it is " + temp + "°C in " + c.name + " with " + cond.toLowerCase() + ", and it feels like " + Math.round(cur.apparent_temperature) + "°C. Humidity is " + Math.round(cur.relative_humidity_2m) + "% and the wind is " + Math.round(cur.wind_speed_10m) + " km/h."]);
   if (aqi != null) faq.push(["How is the air quality in " + c.name + " today?", "The US AQI in " + c.name + " is " + aqi + ", which is rated " + band.label.toLowerCase() + ". " + band.tip]);
   if (days[1] && !isNaN(days[1].max)) faq.push(["What will the weather be like in " + c.name + " tomorrow?", "Tomorrow " + c.name + " expects " + (days[1].cond || "mixed conditions").toLowerCase() + " with a high of " + days[1].max + "°C and a low of " + days[1].min + "°C" + (days[1].rain != null ? ", with a " + days[1].rain + "% chance of rain." : ".")]);
-  let body = '<p class="crumb"><a href="/">MILAN</a> › <a href="/cities">Cities</a> › ' + esc(c.name) + "</p>";
+  let body = '<p class="crumb"><a href="/">MILAN</a> › <a href="/cities">Cities</a> › <a href="/country/' + co.slug + '">' + esc(co.name) + "</a> › " + esc(c.name) + "</p>";
   body += "<h1>" + esc(c.name) + " weather today</h1>";
-  body += '<p class="sub">' + (c.hi ? esc(c.hi) + " का आज का मौसम, हवा की गुणवत्ता और ट्रेंड्स · " : "") + esc(where) + (cur ? ' · <span class="muted">Updated ' + esc(String(cur.time).slice(11, 16)) + " local time</span>" : "") + "</p>";
+  body += localLine(co, c.local || c.name);
+  body += '<p class="sub last">' + esc(where) + (cur ? ' · <span class="muted">Updated ' + esc(String(cur.time).slice(11, 16)) + " local time</span>" : "") + "</p>";
   body += '<div class="grid">';
   if (cur) {
     body += '<section class="card"><h2>Right now</h2><div class="big">' + temp + '°C</div><p class="muted" style="margin:6px 0 10px">' + esc(cond) + " · feels like " + Math.round(cur.apparent_temperature) + "°C</p>";
@@ -202,60 +259,110 @@ async function cityPage(c) {
     body += '<p class="muted" style="margin:10px 0 0">' + esc(band.tip) + "</p></section>";
   }
   body += "</div>";
-  if (days.length) {
-    body += '<section class="card"><h2>3-day forecast</h2>' + days.map(x => '<div class="row"><span><b>' + esc(x.label) + "</b> · " + esc(x.cond) + "</span><span>" + (isNaN(x.max) ? "" : x.max + "° / " + x.min + "°") + (x.rain != null ? ' <span class="muted">· rain ' + x.rain + "%</span>" : "") + "</span></div>").join("") + "</section>";
-  }
+  if (days.length) body += '<section class="card"><h2>3-day forecast</h2>' + days.map(x => '<div class="row"><span><b>' + esc(x.label) + "</b> · " + esc(x.cond) + "</span><span>" + (isNaN(x.max) ? "" : x.max + "° / " + x.min + "°") + (x.rain != null ? ' <span class="muted">· rain ' + x.rain + "%</span>" : "") + "</span></div>").join("") + "</section>";
   if (guide.length) body += '<section class="card"><h2>Today\'s guide for ' + esc(c.name) + '</h2><ul class="tips">' + guide.map(g => "<li>" + esc(g) + "</li>").join("") + "</ul></section>";
-  body += '<section class="card"><h2>What people in ' + esc(c.country) + " are reading</h2>";
-  if (tr && tr.items.length) body += '<p class="muted" style="margin:-6px 0 10px">Most-read Wikipedia topics in ' + esc(c.country) + " on " + esc(tr.day) + '</p><ol class="trend">' + tr.items.map(x => '<li><a href="' + esc(x.url) + '" rel="noopener">' + esc(x.title) + "</a></li>").join("") + "</ol>";
-  else body += '<p class="muted">Reading trends are being refreshed. Check back shortly.</p>';
-  body += "</section>";
-  if (faq.length) body += '<section class="card faq"><h2>Quick answers</h2>' + faq.map(f => "<h3>" + esc(f[0]) + "</h3><p>" + esc(f[1]) + "</p>").join("") + "</section>";
-  body += '<section class="card"><h2>Nearby cities</h2><div class="chips">' + nearby(c, 8).map(x => '<a href="/city/' + x.slug + '">' + esc(x.name) + "</a>").join("") + "</div></section>";
+  body += trendBlock(co, tr);
+  body += faqBlock(faq);
+  body += '<section class="card"><h2>Nearby cities</h2><div class="chips">' + nearby(c, 8).map(x => '<a href="/city/' + x.slug + '">' + esc(x.name) + "</a>").join("") + '<a href="/country/' + co.slug + '">All of ' + esc(co.name) + " ›</a></div></section>";
   body += '<section class="card cta"><h2>Share your city on MILAN</h2><p>MILAN is a privacy-first social network from India. Post what is happening in ' + esc(c.name) + ', chat with friends and ask Fortloom, our AI assistant, anything.</p><a class="pill" href="/">Open MILAN</a></section>';
   const ld = [
-    { "@context": "https://schema.org", "@type": "WebPage", name: title, description: desc, url, inLanguage: "en", dateModified: new Date().toISOString(), isPartOf: { "@type": "WebSite", name: "MILAN", url: BASE + "/" }, about: { "@type": "Place", name: c.name + (where ? ", " + where : ""), geo: { "@type": "GeoCoordinates", latitude: c.lat, longitude: c.lon } } },
-    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [ { "@type": "ListItem", position: 1, name: "MILAN", item: BASE + "/" }, { "@type": "ListItem", position: 2, name: "Cities", item: BASE + "/cities" }, { "@type": "ListItem", position: 3, name: c.name, item: url } ] }
+    { "@context": "https://schema.org", "@type": "WebPage", name: title, description: desc, url, inLanguage: "en", dateModified: new Date().toISOString(), isPartOf: { "@type": "WebSite", name: "MILAN", url: BASE + "/" }, about: { "@type": "Place", name: c.name + (where ? ", " + where : ""), alternateName: c.local && c.local !== c.name ? c.local : undefined, geo: { "@type": "GeoCoordinates", latitude: c.lat, longitude: c.lon } } },
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [ { "@type": "ListItem", position: 1, name: "MILAN", item: BASE + "/" }, { "@type": "ListItem", position: 2, name: "Cities", item: BASE + "/cities" }, { "@type": "ListItem", position: 3, name: co.name, item: BASE + "/country/" + co.slug }, { "@type": "ListItem", position: 4, name: c.name, item: url } ] }
   ];
-  if (faq.length) ld.push({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(f => ({ "@type": "Question", name: f[0], acceptedAnswer: { "@type": "Answer", text: f[1] } })) });
+  if (faq.length) ld.push(faqLd(faq));
   return shell({ title, desc, url, body, ld, lang: c.cc === "IN" ? "en-IN" : "en" });
+}
+
+async function countryPage(co) {
+  const list = CITIES.filter(c => c.cc === co.cc);
+  const data = await Promise.all(list.map(async c => { const [w, a] = await Promise.all([weather(c), air(c)]); return { c, cur: w && w.current, aq: a && a.current }; }));
+  const tr = trendingNow(co.cc);
+  const url = BASE + "/country/" + co.slug;
+  const withT = data.filter(x => x.cur), withA = data.filter(x => x.aq && x.aq.us_aqi != null);
+  const warm = withT.slice().sort((a, b) => b.cur.temperature_2m - a.cur.temperature_2m);
+  const clean = withA.slice().sort((a, b) => a.aq.us_aqi - b.aq.us_aqi);
+  const T = x => Math.round(x.cur.temperature_2m) + "°C", Q = x => Math.round(x.aq.us_aqi);
+  const facts = [], faq = [];
+  if (warm.length > 1) {
+    facts.push("Warmest right now: " + warm[0].c.name + " at " + T(warm[0]) + ".");
+    facts.push("Coolest right now: " + warm[warm.length - 1].c.name + " at " + T(warm[warm.length - 1]) + ".");
+    faq.push(["Which city in " + co.name + " is warmest right now?", warm[0].c.name + " is the warmest of the " + warm.length + " " + co.name + " cities we track, at " + T(warm[0]) + ". The coolest is " + warm[warm.length - 1].c.name + " at " + T(warm[warm.length - 1]) + "."]);
+  } else if (warm.length === 1) {
+    facts.push(warm[0].c.name + " is " + T(warm[0]) + " with " + (WX[warm[0].cur.weather_code] || "mixed conditions").toLowerCase() + ".");
+    faq.push(["What is the weather in " + warm[0].c.name + " today?", "It is " + T(warm[0]) + " in " + warm[0].c.name + " with " + (WX[warm[0].cur.weather_code] || "mixed conditions").toLowerCase() + "."]);
+  }
+  if (clean.length > 1) {
+    facts.push("Cleanest air: " + clean[0].c.name + " (AQI " + Q(clean[0]) + ", " + aqiBand(Q(clean[0])).label.toLowerCase() + ").");
+    facts.push("Most polluted air: " + clean[clean.length - 1].c.name + " (AQI " + Q(clean[clean.length - 1]) + ", " + aqiBand(Q(clean[clean.length - 1])).label.toLowerCase() + ").");
+    faq.push(["Which city in " + co.name + " has the cleanest air today?", clean[0].c.name + " has the cleanest air right now with a US AQI of " + Q(clean[0]) + ". The most polluted is " + clean[clean.length - 1].c.name + " with an AQI of " + Q(clean[clean.length - 1]) + "."]);
+  } else if (clean.length === 1) {
+    facts.push("Air quality in " + clean[0].c.name + ": AQI " + Q(clean[0]) + " (" + aqiBand(Q(clean[0])).label.toLowerCase() + ").");
+  }
+  if (tr && tr.items.length) faq.push(["What are people in " + co.name + " reading about today?", "The most-read Wikipedia topics in " + co.name + " on " + tr.day + " include " + tr.items.slice(0, 3).map(x => x.title).join(", ") + "."]);
+  const title = co.name + " Weather Today: Cities, Air Quality & Trends | MILAN";
+  const desc = "Live weather and air quality in " + list.length + " " + co.name + (list.length === 1 ? " city" : " cities") + (warm.length > 1 ? ". Warmest now: " + warm[0].c.name + " " + T(warm[0]) : "") + (clean.length > 1 ? ". Cleanest air: " + clean[0].c.name : "") + ", plus what people in " + co.name + " are reading today.";
+  let body = '<p class="crumb"><a href="/">MILAN</a> › <a href="/cities">Cities</a> › ' + esc(co.name) + "</p>";
+  body += "<h1>" + esc(co.name) + " weather today</h1>";
+  body += localLine(co, co.local || co.name);
+  body += '<p class="sub last">Live conditions and air quality across ' + list.length + " " + (list.length === 1 ? "city" : "cities") + " in " + esc(co.name) + ", updated through the day.</p>";
+  if (facts.length) body += '<section class="card"><h2>At a glance</h2><ul class="facts">' + facts.map(f => "<li>" + esc(f) + "</li>").join("") + "</ul></section>";
+  body += '<section class="card"><h2>Cities in ' + esc(co.name) + "</h2>" + data.map(x => {
+    const b = x.aq && x.aq.us_aqi != null ? aqiBand(Math.round(x.aq.us_aqi)) : null;
+    return '<div class="row"><span><a href="/city/' + x.c.slug + '"><b>' + esc(x.c.name) + "</b></a>" + (x.cur ? ' <span class="muted">· ' + esc(WX[x.cur.weather_code] || "") + "</span>" : "") + "</span><span>" + (x.cur ? "<b>" + Math.round(x.cur.temperature_2m) + "°C</b>" : '<span class="muted">updating</span>') + (b ? ' <span class="badge ' + b.tone + '">AQI ' + Math.round(x.aq.us_aqi) + "</span>" : "") + "</span></div>";
+  }).join("") + "</section>";
+  body += trendBlock(co, tr);
+  body += faqBlock(faq);
+  body += '<section class="card"><h2>Other countries</h2><div class="chips">' + COUNTRIES.filter(x => x !== co).map(x => '<a href="/country/' + x.slug + '">' + esc(x.name) + "</a>").join("") + "</div></section>";
+  body += '<section class="card cta"><h2>Join the conversation on MILAN</h2><p>MILAN is a privacy-first social network from India. Share what is happening where you live and ask Fortloom, our AI assistant, anything.</p><a class="pill" href="/">Open MILAN</a></section>';
+  const ld = [
+    { "@context": "https://schema.org", "@type": "WebPage", name: title, description: desc, url, inLanguage: "en", dateModified: new Date().toISOString(), isPartOf: { "@type": "WebSite", name: "MILAN", url: BASE + "/" }, about: { "@type": "Country", name: co.name, alternateName: co.local || undefined } },
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [ { "@type": "ListItem", position: 1, name: "MILAN", item: BASE + "/" }, { "@type": "ListItem", position: 2, name: "Cities", item: BASE + "/cities" }, { "@type": "ListItem", position: 3, name: co.name, item: url } ] },
+    { "@context": "https://schema.org", "@type": "ItemList", itemListElement: list.map((c, i) => ({ "@type": "ListItem", position: i + 1, url: BASE + "/city/" + c.slug, name: c.name })) }
+  ];
+  if (faq.length) ld.push(faqLd(faq));
+  return shell({ title, desc, url, body, ld, lang: co.cc === "IN" ? "en-IN" : "en" });
 }
 
 function hubPage() {
   const card = c => { const v = cache.get("wx:" + c.slug), cur = v && v.d && v.d.current; return '<a class="city" href="/city/' + c.slug + '"><b>' + esc(c.name) + "</b><span>" + (cur ? Math.round(cur.temperature_2m) + "°C · " + esc(WX[cur.weather_code] || "") : esc(c.region || c.country)) + "</span></a>"; };
-  const india = CITIES.filter(c => c.cc === "IN"), world = CITIES.filter(c => c.cc !== "IN");
-  const title = "Weather, Air Quality & Trends in " + CITIES.length + " Cities | MILAN";
-  const desc = "Live weather, air quality (AQI), 3-day forecasts and what people are reading in " + india.length + " Indian cities and " + world.length + " world cities, updated through the day on MILAN.";
+  const order = [CBY.IN].concat(COUNTRIES.filter(x => x.cc !== "IN").sort((a, b) => a.name.localeCompare(b.name)));
+  const title = "Weather, Air Quality & Trends in " + CITIES.length + " Cities and " + COUNTRIES.length + " Countries | MILAN";
+  const desc = "Live weather, air quality (AQI), 3-day forecasts and what people are reading in " + CITIES.length + " cities across " + COUNTRIES.length + " countries, updated through the day on MILAN.";
   let body = '<p class="crumb"><a href="/">MILAN</a> › Cities</p><h1>Weather, air quality and trends in your city</h1>';
-  body += '<p class="sub">Live conditions, air quality and a practical daily guide for ' + CITIES.length + " cities, plus what people in each country are reading today. शहर चुनिए और आज का हाल देखिए।</p>";
-  body += '<section class="card"><h2>India</h2><div class="cities">' + india.map(card).join("") + "</div></section>";
-  body += '<section class="card"><h2>Around the world</h2><div class="cities">' + world.map(card).join("") + "</div></section>";
+  body += '<p class="sub last">Live conditions, air quality and a practical daily guide for ' + CITIES.length + " cities in " + COUNTRIES.length + " countries, plus what people in each country are reading today. शहर चुनिए और आज का हाल देखिए।</p>";
+  body += '<section class="card"><h2>Countries</h2><div class="chips">' + order.map(x => '<a href="/country/' + x.slug + '">' + esc(x.name) + "</a>").join("") + "</div></section>";
+  for (const co of order) body += '<section class="card"><h2><a href="/country/' + co.slug + '">' + esc(co.name) + '</a></h2><div class="cities">' + CITIES.filter(c => c.cc === co.cc).map(card).join("") + "</div></section>";
   body += '<section class="card cta"><h2>Talk about your city on MILAN</h2><p>MILAN is a privacy-first social network from India where your conversations stay yours. Share local moments and ask Fortloom, our AI assistant, anything.</p><a class="pill" href="/">Open MILAN</a></section>';
   const ld = [
     { "@context": "https://schema.org", "@type": "CollectionPage", name: title, description: desc, url: BASE + "/cities", isPartOf: { "@type": "WebSite", name: "MILAN", url: BASE + "/" } },
-    { "@context": "https://schema.org", "@type": "ItemList", itemListElement: CITIES.map((c, i) => ({ "@type": "ListItem", position: i + 1, url: BASE + "/city/" + c.slug, name: c.name })) }
+    { "@context": "https://schema.org", "@type": "ItemList", itemListElement: order.map((x, i) => ({ "@type": "ListItem", position: i + 1, url: BASE + "/country/" + x.slug, name: x.name })) }
   ];
   return shell({ title, desc, url: BASE + "/cities", body, ld });
 }
 
 module.exports = function (app) {
   app.get("/city", (req, res) => res.redirect(301, "/cities"));
+  app.get("/country", (req, res) => res.redirect(301, "/cities"));
   app.get(["/cities", "/cities/"], (req, res) => { res.set("Cache-Control", "public, max-age=300").type("html").send(hubPage()); });
   app.get(["/city/:slug", "/city/:slug/"], async (req, res, next) => {
     const c = BY[String(req.params.slug || "").toLowerCase()];
     if (!c) return next();
-    try { const html = await cityPage(c); res.set("Cache-Control", "public, max-age=300, s-maxage=900").type("html").send(html); }
-    catch (e) { next(e); }
+    try { res.set("Cache-Control", "public, max-age=300, s-maxage=900").type("html").send(await cityPage(c)); } catch (e) { next(e); }
+  });
+  app.get(["/country/:slug", "/country/:slug/"], async (req, res, next) => {
+    const co = CSLUG[String(req.params.slug || "").toLowerCase()];
+    if (!co) return next();
+    try { res.set("Cache-Control", "public, max-age=300, s-maxage=900").type("html").send(await countryPage(co)); } catch (e) { next(e); }
   });
   app.get("/sitemap-cities.xml", (req, res) => {
     const day = new Date().toISOString().slice(0, 10);
-    const urls = [BASE + "/cities"].concat(CITIES.map(c => BASE + "/city/" + c.slug));
+    const urls = [BASE + "/cities"].concat(COUNTRIES.map(x => BASE + "/country/" + x.slug), CITIES.map(c => BASE + "/city/" + c.slug));
     res.set("Cache-Control", "public, max-age=3600").type("application/xml").send('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.map(u => "  <url><loc>" + u + "</loc><lastmod>" + day + "</lastmod></url>").join("\n") + "\n</urlset>\n");
   });
-  const warm = async () => {
-    for (const cc of [...new Set(CITIES.map(c => c.cc))]) { await trendingRefresh(cc); await sleep(1500); }
-    for (const c of CITIES) { await weather(c); await sleep(800); }
+  const warmAll = async () => {
+    for (const co of COUNTRIES) { await trendingRefresh(co.cc); await sleep(1200); }
+    for (const c of CITIES) { await weather(c); await air(c); await sleep(600); }
   };
-  setTimeout(() => { warm().catch(() => {}); }, 8000);
-  setInterval(() => { warm().catch(() => {}); }, 6 * 3600e3).unref();
+  setTimeout(() => { warmAll().catch(() => {}); }, 8000);
+  setInterval(() => { warmAll().catch(() => {}); }, 6 * 3600e3).unref();
 };
