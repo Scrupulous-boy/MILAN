@@ -4,7 +4,7 @@ After=network.target
 
 [Service]
 User=ec2-user
-ExecStart=/home/ec2-user/MILAN/ai/llama.cpp/build/bin/llama-server -m /home/ec2-user/MILAN/ai/models/qwen2.5-1.5b-instruct-q4_k_m.gguf --alias fortloom --host 127.0.0.1 --port 7312 -c 4096 -t 2 --parallel 1 --no-webui
+ExecStart=/home/ec2-user/MILAN/ai/llama.cpp/build/bin/llama-server -m /home/ec2-user/MILAN/ai/models/qwen2.5-1.5b-instruct-q4_k_m.gguf --alias fortloom --host 127.0.0.1 --port 7312 -c 4096 -t 2 --parallel 1 --no-webui -fa on --cache-reuse 256
 Restart=always
 RestartSec=5
 MemoryMax=2200M
