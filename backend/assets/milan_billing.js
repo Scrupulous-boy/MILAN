@@ -107,7 +107,7 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     var b = req.body || {}, p = PLANS[String(b.plan || "")];
     if (!p) return res.status(400).json({ error: "Please choose a paid plan." });
     var price = p.price;
-    if (p.kind === "wallet") { price = Math.round(Number(b.amount)); if (!(price >= 10 && price <= 10000)) return res.status(400).json({ error: "You can add between \u20b910 and \u20b910,000 at a time." }); }
+    if (p.kind === "wallet") { price = Math.round(Number(b.amount)); if (!(price >= 1 && price <= 10000)) return res.status(400).json({ error: "You can add between \u20b91 and \u20b910,000 at a time." }); }
     if (!price) return res.status(400).json({ error: "Please choose a paid plan." });
     if (p.kind === "verified") { var [ev] = await pool.execute("SELECT email_verified FROM users WHERE id = ?", [u.id]); if (!ev.length || !Number(ev[0].email_verified)) return res.status(400).json({ error: "Please confirm your email address first, then get verified." }); }
     var phone = String(b.phone || "").replace(/\D/g, ""); if (phone.length === 12 && phone.indexOf("91") === 0) phone = phone.slice(2);
