@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MILAN Verified: The Blue Tick for Real People | MILAN</title>
-<meta name="description" content="MILAN Verified puts a blue tick on your profile photo so people know the account belongs to a real, identity-checked person. See how verification works and what we protect.">
+<meta name="description" content="MILAN Verified puts a blue tick on your profile photo across the feed, comments and chats. Confirmed email, secure PayU payment, ₹2,500 for 30 days.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://milanlife.in/verified">
 <meta property="og:type" content="website"><meta property="og:site_name" content="MILAN">
 <meta property="og:title" content="MILAN Verified: The Blue Tick for Real People">
-<meta property="og:description" content="A blue tick on your profile photo, earned through a real identity check.">
+<meta property="og:description" content="A blue tick on your profile photo across MILAN.">
 <meta property="og:url" content="https://milanlife.in/verified"><meta property="og:image" content="https://milanlife.in/assets/og-cover.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#07060e">
@@ -66,6 +66,13 @@ h2::before{content:"";width:4px;height:26px;border-radius:4px;background:linear-
 @media(max-width:900px){.vf-hero{grid-template-columns:1fr}.vf-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.vf-grid{grid-template-columns:1fr}}
 @media(max-width:520px){.vf-steps{grid-template-columns:1fr}.vf-btn{width:100%}}
 @media (prefers-reduced-motion:no-preference){.vf-hero>*,.vf-sec{animation:vfUp .7s cubic-bezier(.2,.7,.2,1) both}.vf-card-hero{animation-delay:.1s}@keyframes vfUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}}
+.vf-btn:not([disabled]):not(.ghost){background:linear-gradient(135deg,#7c3aed,#1d9bf0);color:#fff;cursor:pointer;box-shadow:0 16px 36px -16px rgba(29,155,240,.8)}
+.vf-lab{display:block;margin-top:18px;font-size:13px;font-weight:600;color:var(--mut)}
+.vf-in{width:100%;max-width:360px;min-height:48px;margin:6px 0 4px;padding:12px 14px;border-radius:14px;border:1px solid var(--ln2);background:rgba(255,255,255,.04);color:#fff;font:inherit;font-size:16px;outline:none}
+.vf-in:focus{border-color:var(--blue);box-shadow:0 0 0 4px rgba(29,155,240,.2)}
+.vf-flash{padding:12px 16px;border-radius:14px;margin:0 0 16px;font-weight:600}
+.vf-success{background:rgba(34,197,94,.14);color:#86efac}.vf-failed,.vf-error{background:rgba(239,68,68,.14);color:#fca5a5}.vf-pending{background:rgba(29,155,240,.14);color:#bfe3fb}
+.vf-ok{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:rgba(29,155,240,.14);color:#dbeefe;font-weight:700;margin-bottom:16px}.vf-ok .vf-tick{width:22px;height:22px}
 </style>
 </head>
 <body>
@@ -75,9 +82,8 @@ h2::before{content:"";width:4px;height:26px;border-radius:4px;background:linear-
 <div>
 <div class="vf-eyebrow"><svg class="vf-tick" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91C2.63 9.33 1.75 10.57 1.75 12s.88 2.67 2.19 3.34c-.46 1.39-.2 2.9.81 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#fff" d="M10.54 16.2 6.8 12.46l1.41-1.41 2.26 2.25 5.25-5.79 1.48 1.35z"/></svg> MILAN Verified</div>
 <h1>The blue tick for real people.</h1>
-<p class="vf-lead">MILAN Verified puts a blue tick on your profile photo. It tells everyone that the account belongs to a real person whose identity has been checked, so nobody can pretend to be you.</p>
-<div class="vf-cta"><button class="vf-btn" type="button" disabled>Opening soon</button><a class="vf-btn ghost" href="#how">How it works</a></div>
-<p class="vf-note" style="margin-top:12px">Applications open soon. No payment is taken and no document is collected on this page yet.</p>
+<p class="vf-lead">MILAN Verified puts a blue tick on your profile photo in the feed, in comments and in chats. It shows that the account has a confirmed email and an active MILAN Verified membership.</p>
+<div id="vfBox"><div class="vf-cta"><button class="vf-btn" type="button" disabled>Loading&hellip;</button><a class="vf-btn ghost" href="#how">How it works</a></div></div>
 </div>
 <div class="vf-card-hero" aria-label="Example of a verified profile">
 <div class="vf-avatar"><span>N</span><svg class="vf-tick" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91C2.63 9.33 1.75 10.57 1.75 12s.88 2.67 2.19 3.34c-.46 1.39-.2 2.9.81 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#fff" d="M10.54 16.2 6.8 12.46l1.41-1.41 2.26 2.25 5.25-5.79 1.48 1.35z"/></svg></div>
@@ -88,26 +94,26 @@ h2::before{content:"";width:4px;height:26px;border-radius:4px;background:linear-
 <section class="vf-sec" id="how">
 <h2>How verification works</h2>
 <div class="vf-steps">
-<div class="vf-step"><h3>Confirm your contact</h3><p>Your email address and mobile number are confirmed with a one-time code.</p></div>
-<div class="vf-step"><h3>Check your identity</h3><p>Your identity is confirmed through an authorised government ID check. MILAN keeps only the result, never your ID number.</p></div>
+<div class="vf-step"><h3>Log in to MILAN</h3><p>Open this page while you are logged in to your MILAN account.</p></div>
+<div class="vf-step"><h3>Confirm your email</h3><p>Your account email must be confirmed. MILAN Verified never asks for Aadhaar or any ID document.</p></div>
 <div class="vf-step"><h3>Pay securely</h3><p>The verification fee is paid through PayU, an RBI-authorised payment aggregator. Your card or bank details never reach MILAN.</p></div>
-<div class="vf-step"><h3>Get your blue tick</h3><p>The tick appears on your profile photo across MILAN: in the feed, on your profile and in chats.</p></div>
+<div class="vf-step"><h3>Get your blue tick</h3><p>The tick appears on your profile photo as soon as the payment is confirmed and stays for 30 days. Renew any time.</p></div>
 </div>
 </section>
 <section class="vf-sec">
 <h2>What the blue tick means</h2>
 <div class="vf-grid">
-<div class="vf-feat"><h3>A real person</h3><p>The name on the account matches an identity that has actually been checked.</p></div>
-<div class="vf-feat"><h3>Harder to impersonate</h3><p>People can tell your genuine account apart from copies that use your name or photos.</p></div>
-<div class="vf-feat"><h3>Trust in every chat</h3><p>Friends and new connections see the tick wherever your profile photo appears.</p></div>
+<div class="vf-feat"><h3>A confirmed account</h3><p>The account has a confirmed email address and an active MILAN Verified membership.</p></div>
+<div class="vf-feat"><h3>Stands out everywhere</h3><p>The blue tick sits on your profile photo in the feed, in comments and in chats.</p></div>
+<div class="vf-feat"><h3>Supports an ad-free MILAN</h3><p>Your membership helps keep MILAN free of ads and tracking.</p></div>
 </div>
 </section>
 <section class="vf-sec">
 <div class="vf-privacy">
 <h2 style="margin-bottom:6px">Your privacy comes first</h2>
 <ul>
-<li>We never store your Aadhaar number or a copy of your ID.</li>
-<li>Only the outcome is kept: verified, with the date it was done.</li>
+<li>MILAN Verified never asks for Aadhaar or any ID document.</li>
+<li>Only your membership end date is stored with your account.</li>
 <li>Payments are handled by PayU; MILAN never sees your card or bank details.</li>
 <li>Your posts and messages stay in your own data space, exactly as before.</li>
 </ul>
@@ -115,12 +121,51 @@ h2::before{content:"";width:4px;height:26px;border-radius:4px;background:linear-
 </section>
 <section class="vf-sec vf-faq">
 <h2>Questions</h2>
-<details><summary>When can I apply?</summary><p>Applications are opening soon. This page will switch on the moment verification is ready.</p></details>
+<details><summary>How much does it cost?</summary><p>MILAN Verified costs ₹2,500 for 30 days, paid securely through PayU. Renewing early adds 30 more days to the time you have left.</p></details>
 <details><summary>Does a blue tick change how my posts are shared?</summary><p>No. Your privacy settings stay exactly the same. The tick only confirms that the account is really yours.</p></details>
 <details><summary>Can a blue tick be removed?</summary><p>Yes. If an account breaks the Terms of Use or is found to be impersonating someone, the tick can be removed.</p></details>
 </section>
 <footer class="vf-foot"><span>MILAN &middot; Your Space. Your People.</span><span><a href="/">Home</a> &middot; <a href="/privacy">Privacy</a> &middot; <a href="/terms">Terms</a> &middot; <a href="/storage-upgrade">Storage Plans</a></span></footer>
 </main>
+<script>
+(function () {
+  var box = document.getElementById("vfBox"); if (!box) return;
+  var tok = ""; try { tok = localStorage.getItem("milan_token") || ""; } catch (e) {}
+  var q = new URLSearchParams(location.search).get("result");
+  var MSG = { success: "Payment received. Your blue tick is now active.", failed: "The payment did not go through, so nothing was charged for MILAN Verified. You can try again.", pending: "Your payment is being confirmed. Your blue tick will appear within a few minutes.", error: "We could not confirm this payment. If money was deducted, email support@milanlife.in with the PayU transaction ID." };
+  var note = q && MSG[q] ? '<p class="vf-flash vf-' + q + '">' + MSG[q] + "</p>" : "";
+  function inr(n) { return "\u20b9" + Number(n).toLocaleString("en-IN"); }
+  function show(h) { box.innerHTML = h; }
+  function phone() { return '<label class="vf-lab" for="vfPhone">Mobile number for the payment receipt</label><input class="vf-in" id="vfPhone" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile number"><p class="vf-note" id="vfErr"></p><p class="vf-note">You will be taken to PayU\u2019s secure page to pay by UPI, card, netbanking or wallet.</p>'; }
+  function bind() {
+    var b = document.getElementById("vfPay"); if (!b) return;
+    b.addEventListener("click", function () {
+      var ph = (document.getElementById("vfPhone") || {}).value || "", err = document.getElementById("vfErr");
+      b.disabled = true; b.textContent = "Opening secure payment\u2026";
+      fetch("/api/billing/checkout", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ plan: "verified", phone: ph }) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (x) {
+          if (!x.ok || !x.j.action) { err.textContent = (x.j && x.j.error) || "Something went wrong. Please try again."; b.disabled = false; b.textContent = "Try again"; return; }
+          var f = document.createElement("form"); f.method = "POST"; f.action = x.j.action;
+          Object.keys(x.j.fields).forEach(function (k) { var i = document.createElement("input"); i.type = "hidden"; i.name = k; i.value = x.j.fields[k]; f.appendChild(i); });
+          document.body.appendChild(f); f.submit();
+        })
+        .catch(function () { err.textContent = "Network problem. Please try again."; b.disabled = false; b.textContent = "Try again"; });
+    });
+  }
+  fetch("/api/verified/status", { headers: tok ? { Authorization: "Bearer " + tok } : {}, cache: "no-store" })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var price = inr(d.price) + " / " + (d.days === 30 ? "month" : d.days + " days");
+      if (!d.loggedIn) { show(note + '<div class="vf-cta"><a class="vf-btn" href="/app">Log in to get verified</a><a class="vf-btn ghost" href="#how">How it works</a></div><p class="vf-note" style="margin-top:12px">' + price + " &middot; paid securely through PayU</p>"); return; }
+      if (d.verified) { show(note + '<div class="vf-ok"><svg class="vf-tick" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91C2.63 9.33 1.75 10.57 1.75 12s.88 2.67 2.19 3.34c-.46 1.39-.2 2.9.81 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#fff" d="M10.54 16.2 6.8 12.46l1.41-1.41 2.26 2.25 5.25-5.79 1.48 1.35z"/></svg> You are MILAN Verified until ' + new Date(d.verifiedUntil).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) + '</div><div class="vf-cta"><button class="vf-btn" id="vfPay" type="button">Renew &middot; ' + price + "</button></div>" + phone()); bind(); return; }
+      if (!d.emailVerified) { show(note + '<p class="vf-flash vf-failed">Please confirm your email address first. Open MILAN and follow the link in your confirmation email.</p><div class="vf-cta"><a class="vf-btn" href="/app">Open MILAN</a></div>'); return; }
+      if (!d.checkout || !d.checkout.enabled) { show(note + '<div class="vf-cta"><button class="vf-btn" type="button" disabled>Payments open soon</button></div>'); return; }
+      show(note + '<div class="vf-cta"><button class="vf-btn" id="vfPay" type="button">Get Verified &middot; ' + price + "</button></div>" + phone()); bind();
+    })
+    .catch(function () { show('<div class="vf-cta"><button class="vf-btn" type="button" disabled>Please try again in a moment</button></div>'); });
+})();
+</script>
 <script src="/milan-nav.js?v=20261206sub" defer></script>
 </body>
 </html>

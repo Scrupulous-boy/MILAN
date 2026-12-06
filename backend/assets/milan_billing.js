@@ -7,7 +7,8 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
   var PLANS = {
     free:   { id: "free",   name: "Free",        bytes: 1.5 * GB, price: 0,    days: 0 },
     plus5:  { id: "plus5",  name: "MILAN 5 GB",  bytes: 5 * GB,   price: 999,  days: 365 },
-    plus10: { id: "plus10", name: "MILAN 10 GB", bytes: 10 * GB,  price: 1999, days: 365 }
+    plus10: { id: "plus10", name: "MILAN 10 GB", bytes: 10 * GB,  price: 1999, days: 365 },
+    verified: { id: "verified", name: "MILAN Verified", bytes: 0, price: 2500, days: 30, kind: "verified" }
   };
   function env(k) { return String(process.env[k] || "").trim(); }
   function keys() { return { key: env("PAYU_KEY"), salt: env("PAYU_SALT") }; }
@@ -20,6 +21,7 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     try { var [r] = await pool.query("SELECT u.space_id, p.quota_bytes FROM user_plans p JOIN users u ON u.id = p.user_id WHERE p.expires_at > NOW()"); var m = {}; r.forEach(function (x) { if (x.space_id) m[x.space_id] = Number(x.quota_bytes); }); global.MILAN_PLAN_QUOTA = m; }
     catch (e) { console.error("plan quota refresh:", e.message); }
   }
+  pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS verified_until DATETIME NULL").catch(function (e) { console.error("verified column:", e.message); });
   setTimeout(refreshQuota, 5000); setInterval(refreshQuota, 60000).unref();
   function wrap(fn) { return function (req, res) { Promise.resolve(fn(req, res)).catch(function (e) { console.error("billing:", req.method, req.originalUrl, e.message); if (!res.headersSent) res.status(500).json({ error: "Something went wrong. Please try again." }); }); }; }
   async function me(req, res) {
@@ -61,10 +63,12 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     try {
       await c.beginTransaction();
       var [u] = await c.execute("UPDATE payments SET status = 'paid', payment_id = ?, method = ?, paid_at = NOW() WHERE order_id = ? AND status <> 'paid'", [String(t.mihpayid || "").slice(0, 40) || null, String(t.mode || "").slice(0, 20) || null, txnid]);
-      if (u.affectedRows === 1) await c.execute("INSERT INTO user_plans (user_id, plan, quota_bytes, expires_at) VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL ? DAY)) ON DUPLICATE KEY UPDATE plan = VALUES(plan), quota_bytes = GREATEST(IF(expires_at > NOW(), quota_bytes, 0), VALUES(quota_bytes)), expires_at = DATE_ADD(GREATEST(expires_at, NOW()), INTERVAL ? DAY)", [o.user_id, p.id, p.bytes, p.days, p.days]);
+      if (u.affectedRows === 1 && p.kind === "verified") await c.execute("UPDATE users SET verified_until = DATE_ADD(GREATEST(COALESCE(verified_until, NOW()), NOW()), INTERVAL ? DAY) WHERE id = ?", [p.days, o.user_id]);
+      else if (u.affectedRows === 1) await c.execute("INSERT INTO user_plans (user_id, plan, quota_bytes, expires_at) VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL ? DAY)) ON DUPLICATE KEY UPDATE plan = VALUES(plan), quota_bytes = GREATEST(IF(expires_at > NOW(), quota_bytes, 0), VALUES(quota_bytes)), expires_at = DATE_ADD(GREATEST(expires_at, NOW()), INTERVAL ? DAY)", [o.user_id, p.id, p.bytes, p.days, p.days]);
       await c.commit();
     } catch (e) { try { await c.rollback(); } catch (x) {} throw e; } finally { c.release(); }
     await refreshQuota();
+    if (p.kind === "verified") verifiedCache.t = 0;
     return { ok: true };
   }
   async function reconcile() {
@@ -85,7 +89,7 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
 
   app.get("/api/billing/plans", wrap(async function (req, res) {
     res.set("Cache-Control", "no-store");
-    var out = { plans: Object.keys(PLANS).map(function (k) { return pub(PLANS[k]); }), checkout: { enabled: enabled() } };
+    var out = { plans: Object.keys(PLANS).filter(function (k) { return !PLANS[k].kind; }).map(function (k) { return pub(PLANS[k]); }), checkout: { enabled: enabled() } };
     var t = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
     if (t) { try { var d = jwt.verify(t, JWT_SECRET); var [r] = await pool.execute("SELECT id, email FROM users WHERE id = ?", [d.id]);
       if (r.length) { out.current = await myPlan(r[0]); out.isAdmin = isAdmin(r[0]);
@@ -99,12 +103,13 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     if (!enabled()) return res.status(503).json({ error: "Payments are not open yet. Please try again soon." });
     var b = req.body || {}, p = PLANS[String(b.plan || "")];
     if (!p || !p.price) return res.status(400).json({ error: "Please choose a paid plan." });
+    if (p.kind === "verified") { var [ev] = await pool.execute("SELECT email_verified FROM users WHERE id = ?", [u.id]); if (!ev.length || !Number(ev[0].email_verified)) return res.status(400).json({ error: "Please confirm your email address first, then get verified." }); }
     var phone = String(b.phone || "").replace(/\D/g, ""); if (phone.length === 12 && phone.indexOf("91") === 0) phone = phone.slice(2);
     if (!/^\d{7,15}$/.test(phone)) return res.status(400).json({ error: "Please enter a valid mobile number." });
     var [n] = await pool.execute("SELECT COUNT(*) AS n FROM payments WHERE user_id = ? AND created_at > NOW() - INTERVAL 1 HOUR", [u.id]);
     if (n[0].n >= 10) return res.status(429).json({ error: "Too many payment attempts. Please wait a little and try again." });
     var k = keys(), txnid = ("MIL" + u.id + "T" + Date.now().toString(36) + crypto.randomBytes(3).toString("hex")).toUpperCase().slice(0, 25);
-    var amount = p.price.toFixed(2), productinfo = clean(p.name + " 1 year", 100), firstname = clean(u.name, 60) || "MILAN user", email = String(u.email || "").trim(), udf1 = p.id, udf2 = String(u.id);
+    var amount = p.price.toFixed(2), productinfo = clean(p.name + (p.days === 365 ? " 1 year" : " " + p.days + " days"), 100), firstname = clean(u.name, 60) || "MILAN user", email = String(u.email || "").trim(), udf1 = p.id, udf2 = String(u.id);
     var hash = sha512([k.key, txnid, amount, productinfo, firstname, email, udf1, udf2, "", "", ""].join("|") + "||||||" + k.salt);
     await pool.execute("INSERT INTO payments (user_id, plan, amount, currency, order_id) VALUES (?, ?, ?, 'INR', ?)", [u.id, p.id, p.price * 100, txnid]);
     var ret = SITE + "/api/billing/payu/return";
@@ -113,7 +118,7 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
 
   app.post("/api/billing/payu/return", express.urlencoded({ extended: false, limit: "64kb" }), wrap(async function (req, res) {
     var b = req.body || {}, k = keys(), txnid = String(b.txnid || ""), plan = String(b.udf1 || "");
-    function go(r) { res.redirect(303, "/milan-pay?result=" + r + (PLANS[plan] ? "&plan=" + plan : "")); }
+    function go(r) { res.redirect(303, plan === "verified" ? "/verified?result=" + r : "/milan-pay?result=" + r + (PLANS[plan] ? "&plan=" + plan : "")); }
     if (!enabled() || !/^[A-Z0-9]{6,40}$/i.test(txnid)) return go("error");
     var s = [k.salt, b.status || "", "", "", "", "", "", b.udf5 || "", b.udf4 || "", b.udf3 || "", b.udf2 || "", b.udf1 || "", b.email || "", b.firstname || "", b.productinfo || "", b.amount || "", txnid, k.key].join("|");
     if (b.additionalCharges) s = b.additionalCharges + "|" + s;
@@ -123,6 +128,27 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     if (st === "success") { var a = await activate(txnid, t); if (!a.ok) console.error("payu activate:", txnid, a.error); return go(a.ok ? "success" : "error"); }
     if (st === "failure" || st === "failed") { await pool.execute("UPDATE payments SET status = 'failed' WHERE order_id = ? AND status = 'created'", [txnid]); return go("failed"); }
     return go("pending");
+  }));
+
+  /* MILAN Verified: the server alone decides who carries the blue tick */
+  var verifiedCache = { t: 0, dids: [] };
+  async function verifiedDids() {
+    if (Date.now() - verifiedCache.t < 60000) return verifiedCache.dids;
+    var [r] = await pool.query("SELECT did FROM users WHERE verified_until > NOW() AND did IS NOT NULL");
+    verifiedCache = { t: Date.now(), dids: r.map(function (x) { return x.did; }).filter(Boolean) };
+    return verifiedCache.dids;
+  }
+  app.get("/api/verified/dids", wrap(async function (req, res) {
+    res.set("Cache-Control", "public, max-age=60");
+    res.json({ dids: await verifiedDids() });
+  }));
+  app.get("/api/verified/status", wrap(async function (req, res) {
+    res.set("Cache-Control", "no-store");
+    var p = PLANS.verified, out = { price: p.price, days: p.days, checkout: { enabled: enabled() }, loggedIn: false };
+    var t = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+    if (t) { try { var d = jwt.verify(t, JWT_SECRET); var [r] = await pool.execute("SELECT id, email_verified, verified_until FROM users WHERE id = ?", [d.id]);
+      if (r.length) { out.loggedIn = true; out.emailVerified = !!Number(r[0].email_verified); out.verifiedUntil = r[0].verified_until; out.verified = !!(r[0].verified_until && new Date(r[0].verified_until) > new Date()); } } catch (e) {} }
+    res.json(out);
   }));
 
   app.get("/api/billing/admin/payments", wrap(async function (req, res) {
