@@ -29,3 +29,23 @@ function build(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
 })();
+
+/* MILAN speed: get the next page ready before the click.
+   1) Speculation Rules: prefetch a page link as soon as the visitor hovers or touches it.
+   2) Learned next pages (ai/nextpage/train.py, retrained nightly): prefetch the two pages people most often open after this one. */
+(function () {
+  try {
+    if (!window.HTMLScriptElement || !HTMLScriptElement.supports || !HTMLScriptElement.supports("speculationrules")) return;
+    var c = navigator.connection;
+    if (c && (c.saveData || /2g/.test(c.effectiveType || ""))) return;
+    var skip = /^\/(api|admin|logout|verify-email)/;
+    function add(r) { var s = document.createElement("script"); s.type = "speculationrules"; s.textContent = JSON.stringify(r); document.head.appendChild(s); }
+    add({ prefetch: [{ source: "document", where: { and: [{ href_matches: "/*" }, { not: { href_matches: "/api/*" } }, { not: { href_matches: "/admin*" } }, { not: { href_matches: "/logout*" } }, { not: { href_matches: "/verify-email*" } }] }, eagerness: "moderate" }] });
+    fetch("/assets/next-pages.json", { cache: "default" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+      if (!m) return;
+      var p = location.pathname.replace(/\.html$/, "").replace(/\/+$/, "") || "/";
+      var next = (m[p] || []).filter(function (u) { return typeof u === "string" && u.charAt(0) === "/" && !skip.test(u); }).slice(0, 2);
+      if (next.length) add({ prefetch: [{ source: "list", urls: next, eagerness: "immediate" }] });
+    }).catch(function () {});
+  } catch (e) {}
+})();
