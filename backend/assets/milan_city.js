@@ -347,6 +347,9 @@ const CSS = ":root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font:
 
 function shell(o) {
   const ld = (o.ld || []).map(x => '<script type="application/ld+json">' + JSON.stringify(x).replace(/</g, "\\u003c") + "</script>").join("");
+  const __fitT = function (t) { t = String(t || ""); const steps = [[/: Cities, Forecast & Trends \| MILAN$/, ": Cities & Forecast | MILAN"], [/: Cities & Forecast \| MILAN$/, " & Forecast | MILAN"], [/, Forecast & Trends \| MILAN$/, ", Forecast | MILAN"], [/, Forecast \| MILAN$/, " | MILAN"]]; for (const s of steps) { if (t.length <= 60) break; t = t.replace(s[0], s[1]); } return t; };
+  const __fitD = function (d) { d = String(d || ""); if (d.length <= 160) return d; const c = d.slice(0, 160); const a = c.lastIndexOf(". "), b = c.lastIndexOf(", "); if (Math.max(a, b) >= 90) return a >= b ? c.slice(0, a + 1) : c.slice(0, b) + "."; return c.slice(0, c.lastIndexOf(" ")).replace(/[,;:]$/, "") + "…"; };
+  o.title = __fitT(o.title); o.desc = __fitD(o.desc);
   return '<!DOCTYPE html><html lang="' + (o.lang || "en") + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + esc(o.title) + '</title><meta name="description" content="' + esc(o.desc) + '"><link rel="canonical" href="' + o.url + '"><meta name="robots" content="index,follow,max-image-preview:large"><meta property="og:type" content="website"><meta property="og:site_name" content="MILAN"><meta property="og:title" content="' + esc(o.title) + '"><meta property="og:description" content="' + esc(o.desc) + '"><meta property="og:url" content="' + o.url + '"><meta property="og:image" content="' + esc(OG_IMG) + '"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#070b18"><link rel="icon" href="/favicon.ico"><style>' + CSS + "</style>" + ld + '</head><body><div class="wrap"><header class="top"><a class="brand" href="/">MILAN</a><a class="pill" href="/">Join MILAN</a></header>' + o.body + '<footer><a href="/">Home</a><a href="/cities">All cities</a><a href="/about">About MILAN</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><span>Weather data from <a href="https://www.met.no/en" rel="noopener">MET Norway</a> (<a href="https://api.met.no/doc/License" rel="noopener">CC BY 4.0</a>), adapted by MILAN · Air quality via <a href="https://openaq.org/" rel="noopener">OpenAQ</a> · Reading trends from <a href="https://wikimedia.org/" rel="noopener">Wikimedia</a></span></footer></div></body></html>';
 }
 function trendBlock(co, tr) {
@@ -438,7 +441,7 @@ async function countryPage(co) {
   const title = co.name + " Weather Today: Cities, Forecast & Trends | MILAN";
   const desc = "Live weather in " + list.length + " " + co.name + (list.length === 1 ? " city" : " cities") + (warm.length > 1 ? ". Warmest now: " + warm[0].c.name + " " + T(warm[0]) + ", coolest: " + warm[warm.length - 1].c.name + " " + T(warm[warm.length - 1]) : "") + ", plus what people in " + co.name + " are reading today.";
   let body = '<p class="crumb"><a href="/">MILAN</a> › <a href="/cities">Cities</a> › ' + esc(co.name) + "</p>";
-  body += "<h1>" + esc(co.name) + " weather today</h1>";
+  body += "<h1>" + esc(co.name) + " weather today: cities and forecast</h1>";
   body += localLine(co, co.local || co.name);
   body += '<p class="sub last">Live conditions across ' + list.length + " " + (list.length === 1 ? "city" : "cities") + " in " + esc(co.name) + ", updated through the day.</p>";
   if (facts.length) body += '<section class="card"><h2>At a glance</h2><ul class="facts">' + facts.map(f => "<li>" + esc(f) + "</li>").join("") + "</ul></section>";
