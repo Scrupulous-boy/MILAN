@@ -8,7 +8,8 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     free:   { id: "free",   name: "Free",        bytes: 1.5 * GB, price: 0,    days: 0 },
     plus5:  { id: "plus5",  name: "MILAN 5 GB",  bytes: 5 * GB,   price: 1999,  days: 365 },
     plus10: { id: "plus10", name: "MILAN 10 GB", bytes: 10 * GB,  price: 3500, days: 365 },
-    verified: { id: "verified", name: "MILAN Verified", bytes: 0, price: 2500, days: 30, kind: "verified" }
+    verified: { id: "verified", name: "MILAN Verified", bytes: 0, price: 2500, days: 30, kind: "verified" },
+    wallet: { id: "wallet", name: "MILAN Wallet top-up", bytes: 0, price: 0, days: 0, kind: "wallet" }
   };
   function env(k) { return String(process.env[k] || "").trim(); }
   function keys() { return { key: env("PAYU_KEY"), salt: env("PAYU_SALT") }; }
@@ -64,7 +65,8 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     try {
       await c.beginTransaction();
       var [u] = await c.execute("UPDATE payments SET status = 'paid', payment_id = ?, method = ?, paid_at = NOW() WHERE order_id = ? AND status <> 'paid'", [String(t.mihpayid || "").slice(0, 40) || null, String(t.mode || "").slice(0, 20) || null, txnid]);
-      if (u.affectedRows === 1 && p.kind === "verified") await c.execute("UPDATE users SET verified_until = DATE_ADD(GREATEST(COALESCE(verified_until, NOW()), NOW()), INTERVAL ? DAY) WHERE id = ?", [p.days, o.user_id]);
+      if (u.affectedRows === 1 && p.kind === "wallet") await c.execute("INSERT INTO wallet_ledger (user_id, amount, kind, ref, note) VALUES (?, ?, 'topup', ?, ?)", [o.user_id, Number(o.amount), txnid, "Added via " + ({ UPI: "UPI", CC: "card", DC: "card", NB: "netbanking", CASH: "wallet app" }[String(t.mode || "").toUpperCase()] || "PayU")]);
+      else if (u.affectedRows === 1 && p.kind === "verified") await c.execute("UPDATE users SET verified_until = DATE_ADD(GREATEST(COALESCE(verified_until, NOW()), NOW()), INTERVAL ? DAY) WHERE id = ?", [p.days, o.user_id]);
       else if (u.affectedRows === 1) await c.execute("INSERT INTO user_plans (user_id, plan, quota_bytes, expires_at) VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL ? DAY)) ON DUPLICATE KEY UPDATE plan = VALUES(plan), quota_bytes = GREATEST(IF(expires_at > NOW(), quota_bytes, 0), VALUES(quota_bytes)), expires_at = DATE_ADD(GREATEST(expires_at, NOW()), INTERVAL ? DAY)", [o.user_id, p.id, p.bytes, p.days, p.days]);
       await c.commit();
     } catch (e) { try { await c.rollback(); } catch (x) {} throw e; } finally { c.release(); }
@@ -94,7 +96,7 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     var t = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
     if (t) { try { var d = jwt.verify(t, JWT_SECRET); var [r] = await pool.execute("SELECT id, email, pay_phone FROM users WHERE id = ?", [d.id]);
       if (r.length) { out.current = await myPlan(r[0]); out.isAdmin = isAdmin(r[0]); out.phoneLast4 = r[0].pay_phone ? String(r[0].pay_phone).replace(/\D/g, "").slice(-4) : null;
-        var [o] = await pool.execute("SELECT plan, amount, currency, payment_id, method, created_at, paid_at FROM payments WHERE user_id = ? AND status = 'paid' ORDER BY id DESC LIMIT 10", [r[0].id]);
+        var [o] = await pool.execute("SELECT plan, amount, currency, payment_id, method, created_at, paid_at FROM payments WHERE user_id = ? AND status = 'paid' AND plan IN ('plus5','plus10') ORDER BY id DESC LIMIT 10", [r[0].id]);
         out.payments = o.map(function (x) { x.amount = x.amount / 100; return x; }); } } catch (e) {} }
     res.json(out);
   }));
@@ -103,7 +105,10 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     var u = await me(req, res); if (!u) return;
     if (!enabled()) return res.status(503).json({ error: "Payments are not open yet. Please try again soon." });
     var b = req.body || {}, p = PLANS[String(b.plan || "")];
-    if (!p || !p.price) return res.status(400).json({ error: "Please choose a paid plan." });
+    if (!p) return res.status(400).json({ error: "Please choose a paid plan." });
+    var price = p.price;
+    if (p.kind === "wallet") { price = Math.round(Number(b.amount)); if (!(price >= 10 && price <= 10000)) return res.status(400).json({ error: "You can add between \u20b910 and \u20b910,000 at a time." }); }
+    if (!price) return res.status(400).json({ error: "Please choose a paid plan." });
     if (p.kind === "verified") { var [ev] = await pool.execute("SELECT email_verified FROM users WHERE id = ?", [u.id]); if (!ev.length || !Number(ev[0].email_verified)) return res.status(400).json({ error: "Please confirm your email address first, then get verified." }); }
     var phone = String(b.phone || "").replace(/\D/g, ""); if (phone.length === 12 && phone.indexOf("91") === 0) phone = phone.slice(2);
     if (!phone) { var [sp] = await pool.execute("SELECT pay_phone FROM users WHERE id = ?", [u.id]); phone = (sp.length && sp[0].pay_phone) ? String(sp[0].pay_phone) : ""; }
@@ -112,16 +117,16 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     var [n] = await pool.execute("SELECT COUNT(*) AS n FROM payments WHERE user_id = ? AND created_at > NOW() - INTERVAL 1 HOUR", [u.id]);
     if (n[0].n >= 10) return res.status(429).json({ error: "Too many payment attempts. Please wait a little and try again." });
     var k = keys(), txnid = ("MIL" + u.id + "T" + Date.now().toString(36) + crypto.randomBytes(3).toString("hex")).toUpperCase().slice(0, 25);
-    var amount = p.price.toFixed(2), productinfo = clean(p.name + (p.days === 365 ? " 1 year" : " " + p.days + " days"), 100), firstname = clean(u.name, 60) || "MILAN user", email = String(u.email || "").trim(), udf1 = p.id, udf2 = String(u.id);
+    var amount = price.toFixed(2), productinfo = clean(p.kind === "wallet" ? "MILAN Wallet top-up" : p.name + (p.days === 365 ? " 1 year" : " " + p.days + " days"), 100), firstname = clean(u.name, 60) || "MILAN user", email = String(u.email || "").trim(), udf1 = p.id, udf2 = String(u.id);
     var hash = sha512([k.key, txnid, amount, productinfo, firstname, email, udf1, udf2, "", "", ""].join("|") + "||||||" + k.salt);
-    await pool.execute("INSERT INTO payments (user_id, plan, amount, currency, order_id) VALUES (?, ?, ?, 'INR', ?)", [u.id, p.id, p.price * 100, txnid]);
+    await pool.execute("INSERT INTO payments (user_id, plan, amount, currency, order_id) VALUES (?, ?, ?, 'INR', ?)", [u.id, p.id, price * 100, txnid]);
     var ret = SITE + "/api/billing/payu/return";
     res.json({ action: "https://secure.payu.in/_payment", fields: { key: k.key, txnid: txnid, amount: amount, productinfo: productinfo, firstname: firstname, email: email, phone: phone, surl: ret, furl: ret, udf1: udf1, udf2: udf2, hash: hash } });
   }));
 
   app.post("/api/billing/payu/return", express.urlencoded({ extended: false, limit: "64kb" }), wrap(async function (req, res) {
     var b = req.body || {}, k = keys(), txnid = String(b.txnid || ""), plan = String(b.udf1 || "");
-    function go(r) { res.redirect(303, plan === "verified" ? "/verified?result=" + r : "/milan-pay?result=" + r + (PLANS[plan] ? "&plan=" + plan : "")); }
+    function go(r) { res.redirect(303, plan === "wallet" ? "/wallet?result=" + r : plan === "verified" ? "/verified?result=" + r : "/milan-pay?result=" + r + (PLANS[plan] ? "&plan=" + plan : "")); }
     if (!enabled() || !/^[A-Z0-9]{6,40}$/i.test(txnid)) return go("error");
     var s = [k.salt, b.status || "", "", "", "", "", "", b.udf5 || "", b.udf4 || "", b.udf3 || "", b.udf2 || "", b.udf1 || "", b.email || "", b.firstname || "", b.productinfo || "", b.amount || "", txnid, k.key].join("|");
     if (b.additionalCharges) s = b.additionalCharges + "|" + s;

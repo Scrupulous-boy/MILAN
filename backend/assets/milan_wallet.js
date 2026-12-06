@@ -12,7 +12,7 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     try {
       var [b] = await pool.execute("SELECT COALESCE(SUM(amount), 0) AS bal FROM wallet_ledger WHERE user_id = ?", [id]);
       var [e] = await pool.execute("SELECT amount, kind, note, created_at FROM wallet_ledger WHERE user_id = ? ORDER BY id DESC LIMIT 25", [id]);
-      res.json({ currency: "INR", balance: Number(b[0].bal) / 100, entries: e.map(function (x) { return { amount: Number(x.amount) / 100, kind: x.kind, note: x.note, at: x.created_at }; }), topup: { enabled: false } });
+      res.json({ currency: "INR", balance: Number(b[0].bal) / 100, entries: e.map(function (x) { return { amount: Number(x.amount) / 100, kind: x.kind, note: x.note, at: x.created_at }; }), topup: { enabled: true, min: 10, max: 10000 } });
     } catch (err) { res.status(500).json({ error: "Could not load your wallet." }); }
   });
 };

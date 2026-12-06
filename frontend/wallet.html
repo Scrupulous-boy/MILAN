@@ -102,6 +102,15 @@ h2::before{content:"";width:4px;height:26px;border-radius:4px;background:linear-
 .wl-rules{margin:20px 0 0}
 .wl-rules ul{margin:0;padding:0 0 0 18px}
 .wl-rules li{color:var(--wmut);margin:6px 0;font-size:14px;line-height:1.55}
+.wl-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.wl-chip{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.wl-chip.on{background:#fff;color:#4c1d95;border-color:#fff}
+.wl-in{display:block;width:100%;max-width:360px;min-height:46px;margin:0 0 12px;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(7,11,26,.35);color:#fff;font:inherit;font-size:16px;outline:none}
+.wl-in:focus{border-color:#7dd3fc;box-shadow:0 0 0 4px rgba(125,211,252,.18)}
+.wl-link{background:none;border:0;padding:0 0 0 6px;color:#bae6fd;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
+.wl-err{color:#fecaca;font-size:13px;margin:10px 0 0;min-height:1em}
+.wl-flash{padding:10px 14px;border-radius:12px;margin:10px 0 14px;font-weight:600;font-size:14px}
+.wl-ok{background:rgba(34,197,94,.18);color:#bbf7d0}.wl-bad{background:rgba(239,68,68,.18);color:#fecaca}
 @media(max-width:860px){.wl-grid,.wl-how{grid-template-columns:1fr}.wl-card{padding:20px}}
 </style>
 </head>
@@ -137,13 +146,49 @@ h2::before{content:"";width:4px;height:26px;border-radius:4px;background:linear-
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function dt(s) { try { return new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
   function login(t) { box.innerHTML = '<small>MILAN Wallet</small><div class="wl-amt">' + inr(0) + '</div><a class="wl-btn" href="/app">' + t + '</a>'; list.innerHTML = '<p class="wl-empty">Log in to see your activity.</p>'; }
+  var Q = new URLSearchParams(location.search).get("result");
+  var FM = { success: "Money added to your MILAN Wallet.", failed: "The payment did not go through, so nothing was added. You can try again.", pending: "Your payment is being confirmed. Your balance will update within a few minutes.", error: "We could not confirm this payment. If money was deducted, email support@milanlife.in with the PayU transaction ID." };
+  function inr0(v) { return "\u20b9" + Number(v).toLocaleString("en-IN"); }
+  function addForm() {
+    return (Q && FM[Q] ? '<p class="wl-flash ' + (Q === "success" ? "wl-ok" : "wl-bad") + '">' + FM[Q] + "</p>" : "") +
+      '<div class="wl-chips">' + [100, 500, 1000, 2500].map(function (v) { return '<button type="button" class="wl-chip" data-v="' + v + '">' + inr0(v) + "</button>"; }).join("") + "</div>" +
+      '<input class="wl-in" id="wlAmt" inputmode="numeric" maxlength="6" placeholder="Or enter an amount (\u20b910 to \u20b910,000)">' +
+      '<div id="wlPh"></div><button class="wl-btn" id="wlAdd" type="button">Add money</button><p class="wl-err" id="wlErr"></p>';
+  }
+  function bindAdd() {
+    var amt = document.getElementById("wlAmt"), btn = document.getElementById("wlAdd"), err = document.getElementById("wlErr"), ph = document.getElementById("wlPh");
+    if (!btn) return;
+    var chips = document.querySelectorAll(".wl-chip");
+    Array.prototype.forEach.call(chips, function (c) { c.addEventListener("click", function () { amt.value = c.getAttribute("data-v"); Array.prototype.forEach.call(chips, function (x) { x.classList.toggle("on", x === c); }); }); });
+    amt.addEventListener("input", function () { Array.prototype.forEach.call(chips, function (x) { x.classList.toggle("on", x.getAttribute("data-v") === amt.value); }); });
+    var plain = '<input class="wl-in" id="wlPhone" inputmode="tel" maxlength="15" placeholder="Mobile number for the payment receipt">';
+    fetch("/api/billing/plans", { headers: { Authorization: "Bearer " + tok }, cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      ph.innerHTML = j.phoneLast4 ? '<p class="wl-note" id="wlSaved" style="margin:0 0 12px">Receipt to +91 &bull;&bull;&bull;&bull;&bull;&bull;' + esc(j.phoneLast4) + ' <button type="button" class="wl-link" id="wlChg">Change</button></p>' + plain.replace("<input ", '<input style="display:none" ') : plain;
+      var ch = document.getElementById("wlChg"); if (ch) ch.addEventListener("click", function () { document.getElementById("wlSaved").style.display = "none"; var i = document.getElementById("wlPhone"); i.style.display = ""; i.focus(); });
+    }).catch(function () { ph.innerHTML = plain; });
+    btn.addEventListener("click", function () {
+      var v = Math.round(Number(String(amt.value).replace(/[^\d.]/g, "")));
+      if (!(v >= 10 && v <= 10000)) { err.textContent = "Please choose an amount between \u20b910 and \u20b910,000."; return; }
+      var p = document.getElementById("wlPhone"); err.textContent = ""; btn.disabled = true; btn.textContent = "Opening secure payment\u2026";
+      fetch("/api/billing/checkout", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ plan: "wallet", amount: v, phone: p ? p.value : "" }) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (x) {
+          if (!x.ok || !x.j.action) { err.textContent = (x.j && x.j.error) || "Something went wrong. Please try again."; btn.disabled = false; btn.textContent = "Add money"; return; }
+          var f = document.createElement("form"); f.method = "POST"; f.action = x.j.action;
+          Object.keys(x.j.fields).forEach(function (k) { var i = document.createElement("input"); i.type = "hidden"; i.name = k; i.value = x.j.fields[k]; f.appendChild(i); });
+          document.body.appendChild(f); f.submit();
+        })
+        .catch(function () { err.textContent = "Network problem. Please try again."; btn.disabled = false; btn.textContent = "Add money"; });
+    });
+  }
   if (!tok) { login("Log in to see your wallet"); return; }
   fetch("/api/wallet", { headers: { Authorization: "Bearer " + tok }, cache: "no-store" })
     .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
     .then(function (x) {
       if (!x.ok) { login("Log in again"); return; }
       var d = x.j;
-      box.innerHTML = '<small>Available balance</small><div class="wl-amt">' + inr(d.balance) + '</div>' + (d.topup && d.topup.enabled ? '<a class="wl-btn" href="/wallet?add=1">Add money</a>' : '<button class="wl-btn" type="button" disabled>Add money &middot; opening soon</button>') + '<p class="wl-note">UPI, Google Pay, PhonePe, cards and netbanking.</p>';
+      box.innerHTML = '<small>Available balance</small><div class="wl-amt">' + inr(d.balance) + '</div>' + (d.topup && d.topup.enabled ? addForm() : '<button class="wl-btn" type="button" disabled>Add money &middot; opening soon</button>') + '<p class="wl-note">UPI, Google Pay, PhonePe, cards and netbanking.</p>';
+      if (d.topup && d.topup.enabled) bindAdd();
       list.innerHTML = d.entries && d.entries.length ? d.entries.map(function (e) { var p = e.amount >= 0; return '<div class="wl-row"><span>' + esc(e.note || e.kind) + '<br><small>' + dt(e.at) + '</small></span><b class="' + (p ? "wl-plus" : "wl-minus") + '">' + (p ? "+" : "\u2212") + inr(Math.abs(e.amount)) + "</b></div>"; }).join("") : '<p class="wl-empty">No activity yet. Your top-ups and payments will appear here.</p>';
     })
     .catch(function () { list.innerHTML = '<p class="wl-empty">Could not load your wallet. Please try again.</p>'; });
