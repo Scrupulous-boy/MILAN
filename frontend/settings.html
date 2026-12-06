@@ -131,8 +131,9 @@ html:root:root body #nav button{display:flex!important;align-items:center!import
 </style>
 <script src="/milan-scroller.js?v=20261130c" defer id="milan-scroller"></script>
 <script src="/milan-vitals.js?v=1" defer id="milan-vitals"></script>
+<link rel="stylesheet" href="/assets/css/settings-premium.css?v=sp1">
 </head>
-<body><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
+<body class="sp"><div id="map-bg" aria-hidden="true"><div class="map-grid"></div><div class="map-blob map-blob--a"></div><div class="map-blob map-blob--b"></div><div class="map-blob map-blob--c"></div></div>
 <div class="top"><div class="top-in">
   <div class="brand" style="display:flex;align-items:center;gap:9px"><img src="/assets/milan-logo-circle-216.webp" alt="MILAN" style="height:30px;width:30px;border-radius:9px">MILAN · Settings</div>
   <div style="display:flex;align-items:center;gap:16px"><a href="/app">← Back to app</a><a href="#" id="logoutLink" style="color:#f87171;font-weight:700" onclick="try{localStorage.removeItem('milan_token');localStorage.removeItem('rememberedEmail');}catch(e){};location.href='/index.html';return false;">Log out</a></div>
