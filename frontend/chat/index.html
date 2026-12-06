@@ -1382,7 +1382,7 @@ html body #chatShell .chat-message-row.is-deleted .chat-bubble,html body #chatSh
       return;
     }
 
-    chatFriendList.innerHTML = filtered.map(item => {
+    const __convHtml = filtered.map(item => {
       const person = item.person || {};
       const active = selected?.did === person.did ? " is-active" : "";
       const preview = item.lastMessage || "Start a conversation";
@@ -1400,7 +1400,11 @@ html body #chatShell .chat-message-row.is-deleted .chat-bubble,html body #chatSh
         + '</button>';
     }).join("");
 
-    chatFriendList.querySelectorAll(".chat-person").forEach(button => {
+    const __convSame = __convHtml === renderConversations.__html && !!chatFriendList.firstElementChild && chatFriendList.firstElementChild === renderConversations.__first;
+
+    if (!__convSame) { chatFriendList.innerHTML = __convHtml; renderConversations.__html = __convHtml; renderConversations.__first = chatFriendList.firstElementChild; }
+
+    (__convSame ? [] : chatFriendList.querySelectorAll(".chat-person")).forEach(button => {
       button.addEventListener("click", () => {
         const item = conversations.find(x => x.person?.did === button.dataset.did);
         const person = item?.person || people.find(p => p.did === button.dataset.did) || null;
@@ -1949,7 +1953,7 @@ html body #chatShell .chat-message-row.is-deleted .chat-bubble,html body #chatSh
         scrollConversationToBottom(forceBottom);
       }
 
-      saveChatCache(did, currentMessages);
+      if (!incremental) saveChatCache(did, currentMessages);
 
       await syncReadReceipts();
 
