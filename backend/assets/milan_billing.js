@@ -92,8 +92,8 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     res.set("Cache-Control", "no-store");
     var out = { plans: Object.keys(PLANS).filter(function (k) { return !PLANS[k].kind; }).map(function (k) { return pub(PLANS[k]); }), checkout: { enabled: enabled() } };
     var t = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-    if (t) { try { var d = jwt.verify(t, JWT_SECRET); var [r] = await pool.execute("SELECT id, email FROM users WHERE id = ?", [d.id]);
-      if (r.length) { out.current = await myPlan(r[0]); out.isAdmin = isAdmin(r[0]);
+    if (t) { try { var d = jwt.verify(t, JWT_SECRET); var [r] = await pool.execute("SELECT id, email, pay_phone FROM users WHERE id = ?", [d.id]);
+      if (r.length) { out.current = await myPlan(r[0]); out.isAdmin = isAdmin(r[0]); out.phoneLast4 = r[0].pay_phone ? String(r[0].pay_phone).replace(/\D/g, "").slice(-4) : null;
         var [o] = await pool.execute("SELECT plan, amount, currency, payment_id, method, created_at, paid_at FROM payments WHERE user_id = ? AND status = 'paid' ORDER BY id DESC LIMIT 10", [r[0].id]);
         out.payments = o.map(function (x) { x.amount = x.amount / 100; return x; }); } } catch (e) {} }
     res.json(out);
