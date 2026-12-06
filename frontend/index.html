@@ -965,6 +965,25 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 })();
 </script>
 <style id="milan-hero-box">@media (min-width:781px){html.mld-split:root:root body.mlp:not(.zz) #root#root .hero-panel.hero-panel{padding:32px clamp(32px,4vw,64px)!important}html.mld-split:root:root body.mlp:not(.zz) #root#root .hero-panel.hero-panel>.mld-hero{position:relative!important;width:100%!important;display:flex!important;flex-direction:column!important;justify-content:center!important;gap:24px!important;padding:30px 34px!important;border-radius:24px!important;background:linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.018))!important;border:1px solid rgba(148,163,184,.16)!important;box-shadow:0 34px 80px -34px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.08)!important;box-sizing:border-box!important}html.mld-split:root:root body.mlp:not(.zz) #root#root .hero-panel.hero-panel>.mld-hero::before{content:"";position:absolute;left:28px;right:28px;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(251,191,36,.8),rgba(217,70,239,.8),transparent);pointer-events:none}html.mld-split:root:root body.mlp:not(.zz) #root#root .hero-panel.hero-panel>.mld-hero>div:first-child{display:flex!important;flex-direction:column!important;gap:22px!important;margin:0!important}html.mld-split:root:root body.mlp:not(.zz) #root#root .hero-panel.hero-panel>.mld-hero>.security-footer{margin:0!important}}</style>
+<script id="milan-auth-clean">
+(function () {
+  "use strict";
+  /* milan-auth-clean: switching between Login and Register clears old red errors */
+  (function () {
+    function clean() {
+      ["milan-invalid-email", "milan-err-loginEmail", "milan-err-loginPass"].forEach(function (id) { var e = document.getElementById(id); if (e && e.parentNode) e.parentNode.removeChild(e); });
+      var ins = document.querySelectorAll("input");
+      for (var i = 0; i < ins.length; i++) { if (/239,\s*68,\s*68|ef4444/i.test(ins[i].style.getPropertyValue("border-color") || "")) ins[i].style.removeProperty("border-color"); }
+      var m = document.getElementById("authMsg");
+      if (m && /229,\s*72,\s*77|e5484d/i.test(m.style.color || "")) m.innerText = "";
+    }
+    document.addEventListener("click", function (e) {
+      var t = e.target && e.target.closest && e.target.closest('.tab[data-auth],[data-auth],#switchToRegister,#switchToLogin,a[href="#register"],a[href="#login"]');
+      if (t) setTimeout(clean, 0);
+    });
+  })();
+})();
+</script>
 <script src="/assets/js/milan-verified.js?v=mv1" defer></script>
 </body>
 </html>

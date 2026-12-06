@@ -115,4 +115,19 @@
     }).observe(document.documentElement, { childList: true, subtree: true });
   }
   watch();
+
+  /* milan-auth-clean: switching between Login and Register clears old red errors */
+  (function () {
+    function clean() {
+      ["milan-invalid-email", "milan-err-loginEmail", "milan-err-loginPass"].forEach(function (id) { var e = document.getElementById(id); if (e && e.parentNode) e.parentNode.removeChild(e); });
+      var ins = document.querySelectorAll("input");
+      for (var i = 0; i < ins.length; i++) { if (/239,\s*68,\s*68|ef4444/i.test(ins[i].style.getPropertyValue("border-color") || "")) ins[i].style.removeProperty("border-color"); }
+      var m = document.getElementById("authMsg");
+      if (m && /229,\s*72,\s*77|e5484d/i.test(m.style.color || "")) m.innerText = "";
+    }
+    document.addEventListener("click", function (e) {
+      var t = e.target && e.target.closest && e.target.closest('.tab[data-auth],[data-auth],#switchToRegister,#switchToLogin,a[href="#register"],a[href="#login"]');
+      if (t) setTimeout(clean, 0);
+    });
+  })();
 })();
