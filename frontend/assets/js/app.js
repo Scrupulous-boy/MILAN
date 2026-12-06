@@ -363,7 +363,7 @@
 ;
 /* ---- from app.html <script id=milan-chat-navigation-fix> (was L707) ---- */
 (() => {
-  const openChat = () => { window.location.assign('/chat'); };
+  const openChat = () => { window.location.assign('/chat/'); };
   document.getElementById('chatTopBtn')?.addEventListener('click', openChat);
   document.getElementById('messagesNavBtn')?.addEventListener('click', openChat);
 })();
