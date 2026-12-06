@@ -10,7 +10,7 @@
 - Founder: Nitesh Pandey
 - Core technology: Web5, DWN, DID
 - Product principles: user-owned data, consent-based sharing, privacy-first social interaction
-- Business model: free to join with 1.5 GB storage; optional yearly storage upgrades (5 GB for ₹999/year, 10 GB for ₹1,999/year)
+- Business model: free to join with 1.5 GB storage; optional yearly storage upgrades (5 GB for ₹1,999/year, 10 GB for ₹3,500/year)
 
 ## Technology model
 
@@ -62,7 +62,7 @@ MILAN states that it is ad-free, does not track users for advertising and does n
 - Does MILAN sell user data? → MILAN states that it does not sell user data.
 - Does MILAN use ads or tracking? → MILAN states that it is ad-free and does not track users for advertising.
 - Is MILAN free to join? → MILAN is free to join; storage upgrades are separate.
-- How much does MILAN storage cost? → Every account includes 1.5 GB free. Upgrades are yearly: 5 GB for ₹999 per year, 10 GB for ₹1,999 per year.
+- How much does MILAN storage cost? → Every account includes 1.5 GB free. Upgrades are yearly: 5 GB for ₹1,999 per year, 10 GB for ₹3,500 per year.
 - What technology does MILAN use? → MILAN uses Web5 concepts including DWN and DID, with Ed25519-based identity.
 
 ## Curated retrieval topics
