@@ -105,6 +105,19 @@ const MAINPAGES = /^(Main_Page|मुखपृष्ठ|メインページ|Wikip
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const cache = new Map();
+// keep the weather and air cache across restarts so no page waits after a deploy
+const __CACHE_FILE = require("path").join(__dirname, "..", ".cache", "city-cache.json");
+try { for (const [k, v] of JSON.parse(require("fs").readFileSync(__CACHE_FILE, "utf8"))) if (v && typeof v.t === "number") cache.set(k, v); } catch (e) {}
+const __saveCache = () => {
+  try {
+    const fs = require("fs");
+    fs.mkdirSync(require("path").dirname(__CACHE_FILE), { recursive: true });
+    fs.writeFileSync(__CACHE_FILE + ".tmp", JSON.stringify([...cache.entries()]));
+    fs.renameSync(__CACHE_FILE + ".tmp", __CACHE_FILE);
+  } catch (e) { console.error("[city-cache] save failed:", e.message); }
+};
+setTimeout(__saveCache, 90e3).unref();
+setInterval(__saveCache, 5 * 60e3).unref();
 async function getJSON(url, ms) {
   const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(ms || 8000) });
   if (!r.ok) throw new Error("HTTP " + r.status);
@@ -249,7 +262,7 @@ function airNow(c) {
   if ((!v || Date.now() - v.t > 60 * 60e3) && !airBusy.has(c.slug)) { airBusy.add(c.slug); air(c).catch(() => {}).then(() => airBusy.delete(c.slug)); }
   return v ? v.d : null;
 }
-const airFor = c => Promise.race([air(c), sleep(8000).then(() => airNow(c))]).catch(() => null);
+const airFor = c => Promise.race([air(c), sleep(1500).then(() => airNow(c))]).catch(() => null);
 function aqiCard(a) {
   let s = '<section class="card"><h2>Air quality</h2><div class="big">' + a.aqi + '</div><p style="margin:8px 0 10px"><span class="badge ' + a.band.tone + '" style="margin-left:0">' + esc(a.band.label) + '</span> <span class="muted">' + esc(a.scale) + "</span></p>";
   s += '<div class="row"><span>PM2.5</span><b>' + a.pm25 + " µg/m³</b></div>";
