@@ -1,8 +1,9 @@
 module.exports=function(app,pool,jwt,JWT_SECRET){
 const fs=require("fs"),path=require("path"),os=require("os");
-const ready=(async()=>{await pool.query(`CREATE TABLE IF NOT EXISTS web_vitals(id BIGINT AUTO_INCREMENT PRIMARY KEY,ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP,page VARCHAR(48) NOT NULL,device VARCHAR(8) NOT NULL,mode VARCHAR(8) NOT NULL,sw TINYINT NOT NULL DEFAULT 0,ttfb INT NULL,fcp INT NULL,lcp INT NULL,inp INT NULL,cls DECIMAL(7,4) NULL,INDEX(ts)) ENGINE=InnoDB`)})().catch(e=>console.error("vitals table:",e.message));
+const ready=(async()=>{await pool.query(`CREATE TABLE IF NOT EXISTS web_vitals(id BIGINT AUTO_INCREMENT PRIMARY KEY,ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP,page VARCHAR(48) NOT NULL,device VARCHAR(8) NOT NULL,mode VARCHAR(8) NOT NULL,sw TINYINT NOT NULL DEFAULT 0,ttfb INT NULL,fcp INT NULL,lcp INT NULL,inp INT NULL,cls DECIMAL(7,4) NULL,INDEX(ts)) ENGINE=InnoDB`);await pool.query("ALTER TABLE web_vitals ADD COLUMN IF NOT EXISTS inp_t VARCHAR(80) NULL, ADD COLUMN IF NOT EXISTS cls_t VARCHAR(80) NULL, ADD COLUMN IF NOT EXISTS lcp_t VARCHAR(80) NULL")})().catch(e=>console.error("vitals table:",e.message));
 const hits=new Map();
 function limited(ip){const now=Date.now();let h=hits.get(ip);if(!h||now-h[1]>60000){h=[0,now];hits.set(ip,h)}h[0]++;if(hits.size>5000)hits.clear();return h[0]>30}
+const sel=v=>{v=String(v==null?"":v).replace(/[^a-zA-Z0-9#._>: -]/g,"").trim().slice(0,80);return v||null};
 const num=(v,max)=>{v=Number(v);return Number.isFinite(v)&&v>=0&&v<=max?Math.round(v):null};
 app.post("/api/vitals",async(req,res)=>{try{
  const ip=String(req.headers["cf-connecting-ip"]||req.ip||"");if(limited(ip))return res.status(204).end();
@@ -10,9 +11,9 @@ app.post("/api/vitals",async(req,res)=>{try{
  const page=(String(b.p||"/").toLowerCase().replace(/\.html$/,"").replace(/[^a-z0-9\/_-]/g,"").slice(0,48))||"/";
  const device=["mobile","tablet","desktop"].includes(b.d)?b.d:"desktop",mode=b.m==="pwa"?"pwa":"browser";
  let cls=Number(b.cls);cls=Number.isFinite(cls)&&cls>=0&&cls<=10?Math.round(cls*10000)/10000:null;
- const row=[page,device,mode,b.sw?1:0,num(b.ttfb,60000),num(b.fcp,60000),num(b.lcp,60000),num(b.inp,30000),cls];
- if(row.slice(4).every(x=>x===null))return res.status(204).end();
- await ready;await pool.query("INSERT INTO web_vitals(page,device,mode,sw,ttfb,fcp,lcp,inp,cls) VALUES(?,?,?,?,?,?,?,?,?)",row);
+ const row=[page,device,mode,b.sw?1:0,num(b.ttfb,60000),num(b.fcp,60000),num(b.lcp,60000),num(b.inp,30000),cls,sel(b.it),sel(b.ct),sel(b.lt)];
+ if(row.slice(4,9).every(x=>x===null))return res.status(204).end();
+ await ready;await pool.query("INSERT INTO web_vitals(page,device,mode,sw,ttfb,fcp,lcp,inp,cls,inp_t,cls_t,lcp_t) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",row);
  res.status(204).end()}catch(e){res.status(204).end()}});
 setInterval(()=>pool.query("DELETE FROM web_vitals WHERE ts < NOW() - INTERVAL 30 DAY").catch(()=>{}),6*3600*1000).unref();
 function admins(){try{return(JSON.parse(fs.readFileSync(path.join(os.homedir(),".config/milan/pay.json"),"utf8")).admin_emails||[]).map(x=>String(x).toLowerCase())}catch(e){return[]}}
