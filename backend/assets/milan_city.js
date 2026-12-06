@@ -110,11 +110,19 @@ async function getJSON(url, ms) {
   if (!r.ok) throw new Error("HTTP " + r.status);
   return r.json();
 }
-async function cached(key, ttl, fn) {
-  const v = cache.get(key);
-  if (v && Date.now() - v.t < ttl) return v.d;
-  try { const d = await fn(); cache.set(key, { t: Date.now(), d }); return d; }
-  catch (e) { return v ? v.d : null; }
+const __swrInflight = new Map();
+function cached(key, ttl, fn) {
+  // stale-while-revalidate: serve what we have at once, refresh in the background, one fetch per key at a time
+  const hit = cache.get(key);
+  const refresh = () => {
+    if (__swrInflight.has(key)) return __swrInflight.get(key);
+    const p = Promise.resolve().then(fn).then(d => { cache.set(key, { t: Date.now(), d }); return d; }).finally(() => __swrInflight.delete(key));
+    __swrInflight.set(key, p);
+    return p;
+  };
+  if (hit && Date.now() - hit.t < ttl) return Promise.resolve(hit.d);
+  if (hit) { refresh().catch(() => {}); return Promise.resolve(hit.d); }
+  return refresh();
 }
 function parts(iso, tz) {
   const f = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
