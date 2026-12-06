@@ -17,6 +17,13 @@
   hero.className = "lp-hero";
   while (wrap.firstChild && wrap.firstChild !== first) hero.appendChild(wrap.firstChild);
   wrap.insertBefore(hero, first);
+  [].slice.call(hero.querySelectorAll("nav,ol,ul,div,aside")).forEach(function (el) {
+    if (el.closest(".lp-oldtoc") || el.contains(h1)) return;
+    var ls = el.querySelectorAll('a[href^="#"]'), lt = 0;
+    if (ls.length < 4) return;
+    [].forEach.call(ls, function (x) { lt += x.textContent.trim().length; });
+    if (lt / Math.max(1, el.textContent.replace(/\s+/g, " ").trim().length) > 0.6) el.classList.add("lp-oldtoc");
+  });
   var cand = [].slice.call(hero.querySelectorAll("p,div,section,aside")), tl = null;
   cand.forEach(function (el) { if (/^\s*In plain words/i.test(el.textContent)) tl = el; });
   if (!tl) tl = hero.querySelector('[class*="lead"],[class*="intro"],[class*="summary"],[class*="tldr"]');
