@@ -8,6 +8,9 @@ const BASE = "https://milanlife.in", FRONT = path.join(__dirname, "..", "..", "f
 const GEOS = { IN: "India", US: "United States", GB: "United Kingdom", CA: "Canada", AU: "Australia", NZ: "New Zealand", IE: "Ireland", SG: "Singapore", MY: "Malaysia", ID: "Indonesia", PH: "Philippines", TH: "Thailand", VN: "Vietnam", JP: "Japan", KR: "South Korea", TW: "Taiwan", HK: "Hong Kong", AE: "UAE", SA: "Saudi Arabia", QA: "Qatar", KW: "Kuwait", BH: "Bahrain", OM: "Oman", JO: "Jordan", EG: "Egypt", IL: "Israel", MA: "Morocco", DZ: "Algeria", TN: "Tunisia", NG: "Nigeria", GH: "Ghana", KE: "Kenya", TZ: "Tanzania", UG: "Uganda", ZA: "South Africa", PK: "Pakistan", BD: "Bangladesh", LK: "Sri Lanka", NP: "Nepal", KZ: "Kazakhstan", AZ: "Azerbaijan", DE: "Germany", FR: "France", ES: "Spain", IT: "Italy", NL: "Netherlands", BE: "Belgium", AT: "Austria", CH: "Switzerland", PL: "Poland", CZ: "Czechia", SK: "Slovakia", HU: "Hungary", RO: "Romania", BG: "Bulgaria", GR: "Greece", HR: "Croatia", RS: "Serbia", SI: "Slovenia", UA: "Ukraine", LT: "Lithuania", LV: "Latvia", EE: "Estonia", SE: "Sweden", NO: "Norway", DK: "Denmark", FI: "Finland", PT: "Portugal", TR: "Turkey", BR: "Brazil", MX: "Mexico", AR: "Argentina", CO: "Colombia", CL: "Chile", PE: "Peru", VE: "Venezuela", EC: "Ecuador", UY: "Uruguay", CR: "Costa Rica", PA: "Panama", GT: "Guatemala", DO: "Dominican Republic", PR: "Puerto Rico" };
 const MIN_TRAFFIC = 200, LIVE_HOURS = 72, KEEP_DAYS = 30, EVERY_MIN = 10, GAP_MS = 1500;
 let state = { at: null, countries: 0, topics: 0, fresh: 0 };
+// YouTube trending: every 2 hours, top 10 per country, 50,000+ views; uses the YOUTUBE_API_KEY the music feature already uses.
+const YT_EVERY_H = 2, YT_MIN_VIEWS = 50000, YT_PER_COUNTRY = 10;
+let ytState = { at: null, countries: 0, videos: 0, fresh: 0 };
 let FAV = "";
 try { FAV = (fs.readFileSync(path.join(FRONT, "index.html"), "utf8").match(/<link\b[^>]*rel=["'](?:shortcut icon|icon|apple-touch-icon|mask-icon|manifest)["'][^>]*>/gi) || []).join(""); } catch (e) {}
 
@@ -80,6 +83,44 @@ async function harvest(pool) {
   console.log("[live] read", read, "countries,", found.size, "topics,", added.length, "new rooms");
 }
 
+async function ytHarvest(pool) {
+  const key = process.env.YOUTUBE_API_KEY; if (!key) { ytState.note = "no YOUTUBE_API_KEY"; return; }
+  const found = new Map(); let read = 0;
+  for (const geo of Object.keys(GEOS)) {
+    try {
+      const j = JSON.parse(await get("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&maxResults=" + YT_PER_COUNTRY + "&regionCode=" + geo + "&key=" + encodeURIComponent(key))); read++;
+      for (const v of j.items || []) {
+        const views = parseInt((v.statistics || {}).viewCount || "0", 10), sn = v.snippet || {};
+        if (!v.id || !sn.title || views < YT_MIN_VIEWS) continue;
+        const f = found.get(v.id) || { id: v.id, title: sn.title, channel: sn.channelTitle || "", geos: new Set(), views: 0 };
+        f.geos.add(geo); f.views = Math.max(f.views, views); found.set(v.id, f);
+      }
+    } catch (e) { if (/HTTP 403|HTTP 429/.test(e.message)) { console.error("[live] YouTube quota or permission problem; stopping this round"); break; } }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  const added = [];
+  for (const f of found.values()) { try {
+    const ex = rows(await pool.query("SELECT geos FROM live_rooms WHERE video_id=?", [f.id]));
+    if (ex.length) {
+      const g = new Set(String(ex[0].geos || "").split(",").filter(Boolean)); f.geos.forEach((x) => g.add(x));
+      await pool.query("UPDATE live_rooms SET geos=?, traffic=GREATEST(traffic,?), last_seen=NOW() WHERE video_id=?", [[...g].join(",").slice(0, 255), Math.min(f.views, 2147483647), f.id]);
+    } else {
+      const base = slugify(f.title).slice(0, 70).replace(/-+$/, ""), sid = f.id.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const slug = (base ? base + "-" : "video-") + sid;
+      await pool.query("INSERT INTO live_rooms (slug,title,geos,traffic,news_title,news_url,news_source,first_seen,last_seen,kind,video_id,channel) VALUES (?,?,?,?,NULL,?,'YouTube',NOW(),NOW(),'youtube',?,?)", [slug, f.title.slice(0, 200), [...f.geos].join(",").slice(0, 255), Math.min(f.views, 2147483647), "https://www.youtube.com/watch?v=" + f.id, f.id, f.channel.slice(0, 150)]);
+      added.push(BASE + "/live/" + encodeURIComponent(slug));
+    }
+  } catch (e) { console.error("[live] video", f.id, e.message); } }
+  if (added.length) await indexNow(added);
+  ytState = { at: new Date().toISOString(), countries: read, videos: found.size, fresh: added.length };
+  console.log("[live] YouTube: read", read, "countries,", found.size, "videos,", added.length, "new rooms");
+}
+function views(n) { n = Number(n) || 0; return n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M views" : n >= 1e3 ? Math.round(n / 1e3) + "K views" : n + " views"; }
+function ytSection(yt) {
+  if (!yt.length) return "";
+  return '<h2 class="sec">Trending on YouTube</h2><div class="vgrid">' + yt.map((r) => '<a class="vcard" href="/live/' + esc(encodeURIComponent(r.slug)) + '"><img src="https://i.ytimg.com/vi/' + esc(r.video_id) + '/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"><b>' + esc(r.title) + "</b><small>" + esc(r.channel || "YouTube") + " &middot; " + views(r.traffic) + "</small></a>").join("") + '</div><h2 class="sec">Trending searches</h2>';
+}
+
 const CSS = `:root{color-scheme:dark;--bg:#050b1f;--card:rgba(255,255,255,.035);--line:rgba(255,255,255,.08);--txt:#eef1fb;--mut:#9aa4c7;--a1:#8b5cf6;--a2:#3b82f6;--a3:#22d3ee}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100vh;color:var(--txt);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;background:radial-gradient(1200px 600px at 10% -10%,rgba(139,92,246,.18),transparent 60%),radial-gradient(900px 500px at 100% 0,rgba(34,211,238,.10),transparent 60%),var(--bg)}
@@ -123,6 +164,8 @@ h2.sec{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--
 .steps{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:12px}.steps li{display:flex;gap:12px;align-items:center;color:#dbe2f5}.steps b{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-size:13px;background:linear-gradient(135deg,var(--a1),var(--a2))}
 .more{display:flex;flex-wrap:wrap;gap:8px}.more a{font-size:14px;color:#cbd5e1;background:var(--card);border:1px solid var(--line);padding:9px 14px;border-radius:999px;transition:all .15s}.more a:hover{color:#fff;border-color:rgba(139,92,246,.5)}
 .lv-foot{border-top:1px solid var(--line);padding:28px clamp(16px,4vw,40px);display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;color:var(--mut);font-size:14px}.lv-foot nav{display:flex;gap:18px;flex-wrap:wrap}.lv-foot a:hover{color:#fff}
+.vid{position:relative;aspect-ratio:16/9;margin:22px 0 8px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#000}.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-bottom:8px}.vcard{display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;padding-bottom:12px;transition:transform .18s,border-color .18s}.vcard:hover{transform:translateY(-3px);border-color:rgba(139,92,246,.5)}.vcard img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#0a1230}.vcard b{padding:0 12px;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.vcard small{padding:0 12px;color:var(--mut);font-size:13px}
 @media (max-width:640px){.lv-link{display:none}.grid{grid-template-columns:1fr}.stat{flex:1 1 40%;min-width:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`;
 const FLAME = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2s1 3-1 6-4 4-4 8a5.5 5.5 0 0 0 11 0c0-3-2-5-2-5s0 2-2 3c0 0 1-4-2-12z"/></svg>';
@@ -146,22 +189,42 @@ module.exports = function (app, ...rest) {
   const pool = rest.find((x) => x && typeof x.query === "function");
   if (!pool) { console.error("[live] no database pool, MILAN Live not started"); return; }
   pool.query("CREATE TABLE IF NOT EXISTS live_rooms (id INT AUTO_INCREMENT PRIMARY KEY, slug VARCHAR(90) NOT NULL UNIQUE, title VARCHAR(200) NOT NULL, geos VARCHAR(255) NOT NULL DEFAULT '', traffic INT NOT NULL DEFAULT 0, news_title VARCHAR(300) NULL, news_url VARCHAR(600) NULL, news_source VARCHAR(120) NULL, first_seen DATETIME NOT NULL, last_seen DATETIME NOT NULL, KEY (last_seen)) DEFAULT CHARSET=utf8mb4")
-    .then(() => { let busy = false; const run = () => { if (busy) return; busy = true; harvest(pool).catch((e) => console.error("[live]", e.message)).finally(() => { busy = false; }); }; setTimeout(run, 15000); setInterval(run, EVERY_MIN * 60e3).unref(); })
+    .then(() => pool.query("ALTER TABLE live_rooms ADD COLUMN IF NOT EXISTS kind VARCHAR(10) NOT NULL DEFAULT 'search', ADD COLUMN IF NOT EXISTS video_id VARCHAR(20) NULL, ADD COLUMN IF NOT EXISTS channel VARCHAR(150) NULL, ADD INDEX IF NOT EXISTS idx_video (video_id)"))
+    .then(() => { let busy = false; const run = () => { if (busy) return; busy = true; harvest(pool).catch((e) => console.error("[live]", e.message)).finally(() => { busy = false; }); }; setTimeout(run, 15000); setInterval(run, EVERY_MIN * 60e3).unref(); let ybusy = false; const yrun = () => { if (ybusy) return; ybusy = true; ytHarvest(pool).catch((e) => console.error("[live] yt", e.message)).finally(() => { ybusy = false; }); }; setTimeout(yrun, 45000); setInterval(yrun, YT_EVERY_H * 3600e3).unref(); })
     .catch((e) => console.error("[live] table:", e.message));
 
-  app.get("/api/live/status", (req, res) => res.json(state));
+  app.get("/api/live/status", (req, res) => res.json(Object.assign({}, state, { youtube: ytState })));
+
+  async function videoRoom(r, res) {
+    const live = fresh(r), t = r.title, slug = r.slug, h = tag(slug.replace(/-[a-z0-9]+$/, "") || "video");
+    let title = t + ": Watch and Discuss | MILAN LIFE"; if (title.length > 60) title = cut(t, 28) + ": Watch and Discuss | MILAN LIFE";
+    const desc = cut(t + (r.channel ? " by " + r.channel : "") + " is trending on YouTube in " + where(r.geos) + ". Watch it and talk about it live on MILAN LIFE, the privacy-first social network.", 158);
+    const others = rows(await pool.query("SELECT slug,title FROM live_rooms WHERE last_seen > NOW() - INTERVAL " + LIVE_HOURS + " HOUR AND slug<>? AND kind='youtube' ORDER BY traffic DESC LIMIT 14", [slug]));
+    const body = '<p class="crumb"><a href="/">MILAN LIFE</a> &rsaquo; <a href="/live">Trending now</a> &rsaquo; YouTube</p>' +
+      (live ? '<span class="badge"><span class="dot"></span>Trending on YouTube</span>' : '<span class="badge off"><span class="dot"></span>Was trending on YouTube</span>') +
+      '<h1 class="hero sm">' + esc(t) + ': <span class="grad">watch and discuss</span></h1>' +
+      '<div class="meta"><span class="pill">' + codes(r.geos, 6) + " " + esc(where(r.geos)) + '</span><span class="pill" style="color:#fdba74">' + FLAME + " " + views(r.traffic) + "</span>" + (r.channel ? '<span class="pill">' + esc(r.channel) + "</span>" : "") + "</div>" +
+      '<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/' + esc(r.video_id) + '" title="' + esc(t) + '" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>' +
+      '<p class="crumb">Video from YouTube. <a href="' + esc(r.news_url) + '" rel="nofollow noopener" target="_blank">Open on YouTube &#8599;</a></p>' +
+      '<h2 class="sec">Join the conversation</h2><div class="join"><div><h3>Talk about this video on MILAN LIFE</h3><p>Share your take, follow other fans and chat in real time on the privacy-first social network. No ads, and nobody sells your data.</p>' +
+      '<div class="ht">' + esc(h) + '<button id="cp" type="button" data-t="' + esc(h) + '">Copy</button></div>' +
+      '<ol class="steps"><li><b>1</b>Create your free MILAN account.</li><li><b>2</b>Post with ' + esc(h) + ' so others watching this video find you.</li><li><b>3</b>Keep it friendly and respectful.</li></ol><a class="lv-btn big" href="/app">Start the discussion &rarr;</a></div></div>' +
+      (others.length ? '<h2 class="sec">Also trending on YouTube</h2><div class="more">' + others.map((o) => '<a href="/live/' + esc(encodeURIComponent(o.slug)) + '">' + esc(o.title) + "</a>").join("") + "</div>" : "");
+    res.set("Cache-Control", "public, max-age=300").type("html").send(shell({ title, desc, url: BASE + "/live/" + encodeURIComponent(slug), index: live, narrow: true, body, script: CLIENT_ROOM, ld: { "@context": "https://schema.org", "@graph": [{ "@type": "WebPage", name: t + ": watch and discuss", description: desc, url: BASE + "/live/" + encodeURIComponent(slug), inLanguage: "en", dateModified: new Date(r.last_seen).toISOString(), isPartOf: { "@type": "WebSite", name: "MILAN LIFE", url: BASE + "/" } }, crumbs([["MILAN LIFE", "/"], ["Trending now", "/live"], [t, "/live/" + encodeURIComponent(slug)]])] } }));
+  }
 
   app.get("/live", async (req, res) => {
     try {
-      const list = rows(await pool.query("SELECT slug,title,geos,traffic,news_title,last_seen FROM live_rooms WHERE last_seen > NOW() - INTERVAL " + LIVE_HOURS + " HOUR ORDER BY traffic DESC, last_seen DESC LIMIT 300"));
+      const list = rows(await pool.query("SELECT slug,title,geos,traffic,news_title,last_seen FROM live_rooms WHERE last_seen > NOW() - INTERVAL " + LIVE_HOURS + " HOUR AND kind='search' ORDER BY traffic DESC, last_seen DESC LIMIT 300"));
       const cnt = new Map(); let newest = 0;
       list.forEach((r) => { String(r.geos || "").split(",").filter(Boolean).forEach((g) => cnt.set(g, (cnt.get(g) || 0) + 1)); newest = Math.max(newest, new Date(r.last_seen).getTime() || 0); });
       const top = [...cnt.entries()].sort((x, y) => y[1] - x[1]).slice(0, 16);
+      const yt = rows(await pool.query("SELECT slug,title,traffic,video_id,channel FROM live_rooms WHERE kind='youtube' AND last_seen > NOW() - INTERVAL " + LIVE_HOURS + " HOUR ORDER BY traffic DESC LIMIT 24"));
       const cards = list.map((r, i) => '<a class="card' + (i < 3 ? " hot" : "") + '" href="/live/' + esc(encodeURIComponent(r.slug)) + '" data-g="' + esc(r.geos) + '" data-t="' + esc(String(r.title).toLowerCase()) + '">' + (i < 3 ? '<span class="hot-tag">Hot right now</span>' : "") + '<span class="rk">#' + (i + 1) + "</span><h3>" + esc(r.title) + "</h3>" + (r.news_title ? "<p>" + esc(r.news_title) + "</p>" : "") + '<div class="row">' + codes(r.geos, 4) + '<span class="vol">' + FLAME + fmt(r.traffic) + "</span></div></a>").join("");
       const body = '<span class="badge"><span class="dot"></span>Live &middot; updated every 10 minutes</span>' +
         '<h1 class="hero">Trending now<br><span class="grad">around the world</span></h1>' +
         '<p class="sub">What people are searching for right now across ' + Object.keys(GEOS).length + ' countries. Open any topic and talk about it live on MILAN LIFE, the privacy-first social network.</p>' +
-        '<div class="stats"><div class="stat"><b>' + list.length + '</b><span>trending topics</span></div><div class="stat"><b>' + cnt.size + '</b><span>countries</span></div><div class="stat"><b>' + (newest ? ago(newest) : "now") + '</b><span>last update</span></div></div>' +
+        '<div class="stats"><div class="stat"><b>' + list.length + '</b><span>trending topics</span></div><div class="stat"><b>' + cnt.size + '</b><span>countries</span></div><div class="stat"><b>' + (newest ? ago(newest) : "now") + '</b><span>last update</span></div></div>' + ytSection(yt) +
         (list.length ? '<div class="tools"><label class="search">' + LOUPE + '<input id="q" type="search" placeholder="Search trending topics" aria-label="Search trending topics" autocomplete="off"></label><div class="chips" role="group" aria-label="Filter by country"><button class="chip on" data-g="">All countries</button>' + top.map((x) => '<button class="chip" data-g="' + esc(x[0]) + '">' + esc(GEOS[x[0]] || x[0]) + " &middot; " + x[1] + "</button>").join("") + "</div></div>" +
           '<div class="grid">' + cards + '</div><div class="empty" id="empty">No trending topic matches your search.</div>'
           : '<div class="empty" style="display:block">New topics are being collected. Please check back in a few minutes.</div>');
@@ -174,10 +237,11 @@ module.exports = function (app, ...rest) {
       const slug = String(req.params.slug || "");
       const r = /^[\p{L}\p{N}\p{M}-]{2,90}$/u.test(slug) ? rows(await pool.query("SELECT * FROM live_rooms WHERE slug=?", [slug]))[0] : null;
       if (!r) return res.status(404).type("html").send(shell({ title: "Topic not found | MILAN LIFE", desc: "This trending topic is no longer available on MILAN LIFE.", url: BASE + "/live", index: false, narrow: true, body: '<span class="badge off"><span class="dot"></span>No longer trending</span><h1 class="hero sm">This topic has cooled down</h1><p class="sub">See what the world is talking about right now.</p><p style="margin-top:24px"><a class="lv-btn big" href="/live">See trending now</a></p>', ld: {} }));
+      if (r.kind === "youtube") return videoRoom(r, res);
       const live = fresh(r), t = r.title, h = tag(r.slug);
       let title = t + ": Live Fan Discussion | MILAN LIFE"; if (title.length > 60) title = t + ": Live Discussion | MILAN LIFE"; if (title.length > 60) title = cut(t, 30) + ": Live Discussion | MILAN LIFE";
       const desc = cut(t + " is trending in " + where(r.geos) + ". Talk about it live with other people on MILAN LIFE, the privacy-first social network with no ads.", 158);
-      const others = rows(await pool.query("SELECT slug,title FROM live_rooms WHERE last_seen > NOW() - INTERVAL " + LIVE_HOURS + " HOUR AND slug<>? ORDER BY traffic DESC LIMIT 14", [slug]));
+      const others = rows(await pool.query("SELECT slug,title FROM live_rooms WHERE last_seen > NOW() - INTERVAL " + LIVE_HOURS + " HOUR AND slug<>? AND kind='search' ORDER BY traffic DESC LIMIT 14", [slug]));
       const news = r.news_title ? '<div class="news"><p class="q">&ldquo;' + esc(r.news_title) + '&rdquo;</p>' + (r.news_url ? '<a href="' + esc(r.news_url) + '" rel="nofollow noopener" target="_blank">Read the full story' + (r.news_source ? " on " + esc(r.news_source) : "") + " &#8599;</a>" : "") + "</div>" : '<div class="news"><p class="q">Details are still coming in.</p></div>';
       const body = '<p class="crumb"><a href="/">MILAN LIFE</a> &rsaquo; <a href="/live">Trending now</a> &rsaquo; ' + esc(t) + "</p>" +
         (live ? '<span class="badge"><span class="dot"></span>Trending now</span>' : '<span class="badge off"><span class="dot"></span>Was trending</span>') +
