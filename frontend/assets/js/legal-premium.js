@@ -11,6 +11,7 @@
   if (!hs.length) return;
   function top(el) { while (el.parentElement && el.parentElement !== wrap) el = el.parentElement; return el; }
   for (var g = 0; g < 5; g++) { var t = top(hs[0]); if (t !== hs[0] && t.contains(h1)) wrap = t; else break; }
+  wrap.classList.add("lp-wrap");
   var first = top(hs[0]);
   var hero = document.createElement("header");
   hero.className = "lp-hero";
@@ -18,13 +19,19 @@
   wrap.insertBefore(hero, first);
   var cand = [].slice.call(hero.querySelectorAll("p,div,section,aside")), tl = null;
   cand.forEach(function (el) { if (/^\s*In plain words/i.test(el.textContent)) tl = el; });
-  if (tl) tl.classList.add("lp-tldr");
+  if (!tl) tl = hero.querySelector('[class*="lead"],[class*="intro"],[class*="summary"],[class*="tldr"]');
+  if (tl && tl !== h1 && !tl.contains(h1)) tl.classList.add("lp-tldr");
   var words = (wrap.textContent || "").trim().split(/\s+/).length, mins = Math.max(1, Math.round(words / 220));
   var ck = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
   var clk = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   var pills = document.createElement("div");
   pills.className = "lp-pills";
-  pills.innerHTML = '<span class="lp-pill">' + ck + 'No sponsored rankings</span><span class="lp-pill">' + ck + 'No affiliate links</span><span class="lp-pill">' + ck + 'Plain language</span><span class="lp-pill">' + clk + mins + ' min read</span>';
+  var lsi = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>';
+  function mk(ic, x) { var sp = document.createElement("span"); sp.className = "lp-pill"; sp.innerHTML = ic; sp.appendChild(document.createTextNode(x)); pills.appendChild(sp); }
+  var cfg = b.getAttribute("data-lp-pills");
+  (cfg === null ? ["No sponsored rankings", "No affiliate links", "Plain language"] : cfg.split("|").filter(Boolean)).forEach(function (x) { mk(ck, x); });
+  if (cfg !== null) mk(lsi, hs.length + " sections");
+  mk(clk, mins + " min read");
   hero.appendChild(pills);
   var grid = document.createElement("div"); grid.className = "lp-grid";
   var aside = document.createElement("aside"); aside.className = "lp-toc";
@@ -52,6 +59,11 @@
     h.insertBefore(badge, h.firstChild);
     if (!s.id) s.id = h.id ? "sec-" + h.id : "s" + num;
     main.appendChild(s);
+    [].slice.call(s.querySelectorAll("table")).forEach(function (tb) {
+      if (tb.parentElement.classList.contains("lp-tbl")) return;
+      var w = document.createElement("div"); w.className = "lp-tbl"; w.setAttribute("tabindex", "0");
+      tb.parentElement.insertBefore(w, tb); w.appendChild(tb);
+    });
     if (/contact/i.test(label)) s.classList.add("lp-cta");
     var li = document.createElement("li"), a = document.createElement("a"), sp = document.createElement("span");
     a.href = "#" + s.id; sp.textContent = nn; a.appendChild(sp); a.appendChild(document.createTextNode(label));
