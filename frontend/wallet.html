@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MILAN Wallet</title>
+<meta name="description" content="MILAN Wallet keeps a balance for MILAN services such as MILAN Verified and storage plans.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#070b1a">
+<link rel="canonical" href="https://milanlife.in/wallet">
+<style>
+:root{--bg:#070b1a;--card:rgba(255,255,255,.045);--ln:rgba(255,255,255,.09);--ln2:rgba(255,255,255,.16);--tx:#eef1ff;--mut:#a9b0d6;--v:#7c3aed;--b:#1d9bf0}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 Inter,"Segoe UI",Roboto,Arial,sans-serif}
+body{background:radial-gradient(1200px 600px at 85% -10%,rgba(124,58,237,.28),transparent 60%),radial-gradient(900px 500px at -10% 20%,rgba(29,155,240,.18),transparent 60%),var(--bg);min-height:100vh}
+.wl{max-width:1080px;margin:0 auto;padding:96px 20px 64px}
+.wl-k{display:inline-block;padding:6px 12px;border-radius:999px;border:1px solid var(--ln2);color:#c4b5fd;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.wl h1{font-size:clamp(34px,6vw,58px);line-height:1.05;margin:16px 0 12px;font-weight:800;letter-spacing:-.02em}
+.wl h1 span{background:linear-gradient(90deg,#c4b5fd,#7dd3fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.wl-lead{color:var(--mut);max-width:620px;margin:0 0 28px;font-size:17px}
+.wl-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:20px}
+@media(max-width:860px){.wl-grid{grid-template-columns:1fr}.wl{padding-top:84px}}
+.wl-card{background:var(--card);border:1px solid var(--ln);border-radius:22px;padding:24px;backdrop-filter:blur(10px)}
+.wl-bal{background:linear-gradient(135deg,rgba(124,58,237,.35),rgba(29,155,240,.25));border-color:rgba(196,181,253,.25);box-shadow:0 30px 60px -30px rgba(124,58,237,.7)}
+.wl-bal small{color:#ddd6fe;font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:12px}
+.wl-amt{font-size:clamp(40px,7vw,56px);font-weight:800;margin:6px 0 18px;letter-spacing:-.02em}
+.wl-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:14px;border:0;font:inherit;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--v),var(--b));cursor:pointer;text-decoration:none}
+.wl-btn[disabled]{opacity:.55;cursor:not-allowed}
+.wl-btn.ghost{background:transparent;border:1px solid var(--ln2)}
+.wl-note{color:var(--mut);font-size:13px;margin:12px 0 0}
+.wl-h{font-size:18px;margin:0 0 14px}
+.wl-row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--ln)}
+.wl-row:first-of-type{border-top:0}
+.wl-row b{font-weight:700}.wl-plus{color:#86efac}.wl-minus{color:#fca5a5}
+.wl-empty{color:var(--mut);font-size:14px;margin:0}
+.wl-how{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+@media(max-width:860px){.wl-how{grid-template-columns:1fr}}
+.wl-how h3{margin:0 0 6px;font-size:16px}.wl-how p{margin:0;color:var(--mut);font-size:14px}
+.wl-rules{margin-top:20px}.wl-rules li{color:var(--mut);margin:6px 0;font-size:14px}
+</style>
+</head>
+<body>
+<main class="wl">
+<span class="wl-k">MILAN Wallet</span>
+<h1>Your balance for <span>everything MILAN.</span></h1>
+<p class="wl-lead">Keep money ready for MILAN services such as MILAN Verified and storage plans, and pay for them in one tap.</p>
+<div class="wl-grid">
+<section class="wl-card wl-bal" id="wlBox"><small>Available balance</small><div class="wl-amt">&hellip;</div><button class="wl-btn" type="button" disabled>Loading&hellip;</button></section>
+<section class="wl-card"><h2 class="wl-h">Recent activity</h2><div id="wlList"><p class="wl-empty">Loading&hellip;</p></div></section>
+</div>
+<div class="wl-how">
+<div class="wl-card"><h3>Add money</h3><p>Top up with UPI, Google Pay, PhonePe, cards or netbanking through a secure payment page.</p></div>
+<div class="wl-card"><h3>Pay in one tap</h3><p>Use your balance for MILAN Verified, storage plans and new MILAN features.</p></div>
+<div class="wl-card"><h3>Every rupee recorded</h3><p>Each top-up and payment appears in your activity with its date.</p></div>
+</div>
+<div class="wl-card wl-rules"><h2 class="wl-h">Good to know</h2><ul>
+<li>Wallet balance can be used only for MILAN services.</li>
+<li>Balance cannot be withdrawn to a bank account or sent to other people.</li>
+<li>Payments are processed by an RBI-authorised payment aggregator. MILAN never sees your card or bank details.</li>
+</ul></div>
+</main>
+<script>
+(function () {
+  var box = document.getElementById("wlBox"), list = document.getElementById("wlList");
+  var tok = ""; try { tok = localStorage.getItem("milan_token") || ""; } catch (e) {}
+  function inr(n) { return "\u20b9" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function dt(s) { try { return new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
+  if (!tok) { box.innerHTML = '<small>MILAN Wallet</small><div class="wl-amt">' + inr(0) + '</div><a class="wl-btn" href="/app">Log in to see your wallet</a>'; list.innerHTML = '<p class="wl-empty">Log in to see your activity.</p>'; return; }
+  fetch("/api/wallet", { headers: { Authorization: "Bearer " + tok }, cache: "no-store" })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (x) {
+      if (!x.ok) { box.innerHTML = '<small>MILAN Wallet</small><div class="wl-amt">' + inr(0) + '</div><a class="wl-btn" href="/app">Log in again</a>'; list.innerHTML = ""; return; }
+      var d = x.j;
+      box.innerHTML = '<small>Available balance</small><div class="wl-amt">' + inr(d.balance) + '</div>' + (d.topup && d.topup.enabled ? '<a class="wl-btn" href="/wallet?add=1">Add money</a>' : '<button class="wl-btn" type="button" disabled>Add money &middot; opening soon</button>') + '<p class="wl-note">UPI, Google Pay, PhonePe, cards and netbanking.</p>';
+      list.innerHTML = d.entries && d.entries.length ? d.entries.map(function (e) { var p = e.amount >= 0; return '<div class="wl-row"><span>' + esc(e.note || e.kind) + '<br><small style="color:var(--mut)">' + dt(e.at) + '</small></span><b class="' + (p ? "wl-plus" : "wl-minus") + '">' + (p ? "+" : "\u2212") + inr(Math.abs(e.amount)) + "</b></div>"; }).join("") : '<p class="wl-empty">No activity yet. Your top-ups and payments will appear here.</p>';
+    })
+    .catch(function () { list.innerHTML = '<p class="wl-empty">Could not load your wallet. Please try again.</p>'; });
+})();
+</script>
+<script src="/milan-nav.js?v=20261206wal1" defer></script>
+</body>
+</html>
