@@ -47,5 +47,8 @@ html.gp:root:root body :focus-visible{outline:2px solid var(--v2);outline-offset
 @media (prefers-reduced-motion:no-preference){html.gp:root:root body .wrap>.bc,html.gp:root:root body .wrap>h1,html.gp:root:root body .wrap>.lead{animation:gpUp .7s cubic-bezier(.2,.7,.2,1) both}
 html.gp:root:root body .wrap>.bc{animation-delay:.05s}html.gp:root:root body .wrap>h1{animation-delay:.1s}html.gp:root:root body .wrap>.lead{animation-delay:.16s}
 @keyframes gpUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}}
-@media (max-width:780px){html.gp:root:root body .wrap h2{gap:12px}html.gp:root:root body .wrap h2::before{width:34px;height:34px;border-radius:11px;font-size:12px}html.gp:root:root body .wrap .lead{padding:18px 18px 18px 22px}html.gp:root:root body .wrap>table{display:block;overflow-x:auto}html.gp:root:root body .wrap .cta{width:100%;justify-content:center}}
+@media (max-width:780px){html.gp:root:root body .wrap h2{gap:12px}html.gp:root:root body .wrap h2::before{width:34px;height:34px;border-radius:11px;font-size:12px}html.gp:root:root body .wrap .lead{padding:18px 18px 18px 22px}html.gp:root:root body .wrap>table{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch}html.gp:root:root body .wrap .cta{width:100%;justify-content:center}}
 html.gp:root:root body .wrap header{transform:none;filter:none;contain:none;overflow:visible}
+/* never wider than the screen, so the top bar and hamburger stay in view */
+html.gp:root:root body:not(.zz){overflow-x:clip!important}
+html.gp:root:root body .wrap,html.gp:root:root body .wrap .card{max-width:100%}
