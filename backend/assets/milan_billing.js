@@ -105,6 +105,7 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     var b = req.body || {}, p = PLANS[String(b.plan || "")];
     if (!p || !p.price) return res.status(400).json({ error: "Please choose a paid plan." });
     if (p.kind === "verified") { var [ev] = await pool.execute("SELECT email_verified FROM users WHERE id = ?", [u.id]); if (!ev.length || !Number(ev[0].email_verified)) return res.status(400).json({ error: "Please confirm your email address first, then get verified." }); }
+    if (p.kind === "verified" && process.env.DL_CLIENT_ID) { var [iv] = await pool.execute("SELECT id_verified_at FROM users WHERE id = ?", [u.id]); if (!iv.length || !iv[0].id_verified_at) return res.status(400).json({ error: "Please verify your identity with DigiLocker first." }); }
     var phone = String(b.phone || "").replace(/\D/g, ""); if (phone.length === 12 && phone.indexOf("91") === 0) phone = phone.slice(2);
     if (!phone) { var [sp] = await pool.execute("SELECT pay_phone FROM users WHERE id = ?", [u.id]); phone = (sp.length && sp[0].pay_phone) ? String(sp[0].pay_phone) : ""; }
     if (!/^\d{7,15}$/.test(phone)) return res.status(400).json({ error: "Please enter a valid mobile number." });

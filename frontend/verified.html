@@ -74,6 +74,8 @@ h2::before{content:"";width:4px;height:26px;border-radius:4px;background:linear-
 .vf-success{background:rgba(34,197,94,.14);color:#86efac}.vf-failed,.vf-error{background:rgba(239,68,68,.14);color:#fca5a5}.vf-pending{background:rgba(29,155,240,.14);color:#bfe3fb}
 .vf-ok{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:rgba(29,155,240,.14);color:#dbeefe;font-weight:700;margin-bottom:16px}.vf-ok .vf-tick{width:22px;height:22px}
 .vf-saved{margin:16px 0 4px;color:var(--mut);font-weight:600}
+.vf-step-t{margin:6px 0 10px;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+.vf-idok{display:inline-block;padding:8px 14px;border-radius:999px;background:rgba(34,197,94,.14);color:#86efac;font-weight:700;margin:0 0 14px}
 .vf-link{background:none;border:0;padding:0 0 0 6px;color:#7cc4fa;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
 </style>
 </head>
@@ -138,6 +140,21 @@ h2::before{content:"";width:4px;height:26px;border-radius:4px;background:linear-
   var note = q && MSG[q] ? '<p class="vf-flash vf-' + q + '">' + MSG[q] + "</p>" : "";
   function inr(n) { return "\u20b9" + Number(n).toLocaleString("en-IN"); }
   function show(h) { box.innerHTML = h; }
+  function escH(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var IQ = new URLSearchParams(location.search).get("idv");
+  var IMSG = { success: "Your identity is verified with DigiLocker. One step left: payment.", cancelled: "DigiLocker verification was cancelled. You can try again.", expired: "That DigiLocker session expired. Please start again.", noaadhaar: "Your DigiLocker account has no Aadhaar linked. Link your Aadhaar in DigiLocker and try again.", used: "This Aadhaar is already used to verify another MILAN account.", error: "We could not complete DigiLocker verification. Please try again in a moment." };
+  if (IQ && IMSG[IQ]) note += '<p class="vf-flash vf-' + (IQ === "success" ? "success" : "failed") + '">' + IMSG[IQ] + "</p>";
+  function bindIdv() {
+    var b = document.getElementById("vfIdv"); if (!b) return;
+    b.addEventListener("click", function () {
+      var err = document.getElementById("vfIdvErr");
+      b.disabled = true; b.textContent = "Opening DigiLocker\u2026";
+      fetch("/api/idv/digilocker/start", { method: "POST", headers: { Authorization: "Bearer " + tok } })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (x) { if (x.ok && x.j.url) { location.href = x.j.url; return; } b.disabled = false; b.textContent = "Try again"; if (err) err.textContent = (x.j && x.j.error) || "Something went wrong. Please try again."; })
+        .catch(function () { b.disabled = false; b.textContent = "Try again"; if (err) err.textContent = "Network problem. Please try again."; });
+    });
+  }
   var D = {};
   function phone() {
     var inp = '<label class="vf-lab" for="vfPhone">Mobile number for the payment receipt</label><input class="vf-in" id="vfPhone" inputmode="tel" autocomplete="tel" maxlength="15" placeholder="10-digit mobile number">';
@@ -161,8 +178,12 @@ h2::before{content:"";width:4px;height:26px;border-radius:4px;background:linear-
         .catch(function () { err.textContent = "Network problem. Please try again."; b.disabled = false; b.textContent = "Try again"; });
     });
   }
-  fetch("/api/verified/status", { headers: tok ? { Authorization: "Bearer " + tok } : {}, cache: "no-store" })
-    .then(function (r) { return r.json(); })
+  var AH = tok ? { Authorization: "Bearer " + tok } : {};
+  Promise.all([
+    fetch("/api/verified/status", { headers: AH, cache: "no-store" }).then(function (r) { return r.json(); }),
+    fetch("/api/idv/status", { headers: AH, cache: "no-store" }).then(function (r) { return r.ok ? r.json() : { enabled: false }; }).catch(function () { return { enabled: false }; })
+  ])
+    .then(function (a) { var d = a[0] || {}; d.idv = a[1] || {}; return d; })
     .then(function (d) {
       D = d || {};
       var price = inr(d.price) + " / " + (d.days === 30 ? "month" : d.days + " days");
@@ -170,6 +191,9 @@ h2::before{content:"";width:4px;height:26px;border-radius:4px;background:linear-
       if (d.verified) { show(note + '<div class="vf-ok"><svg class="vf-tick" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91C2.63 9.33 1.75 10.57 1.75 12s.88 2.67 2.19 3.34c-.46 1.39-.2 2.9.81 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#fff" d="M10.54 16.2 6.8 12.46l1.41-1.41 2.26 2.25 5.25-5.79 1.48 1.35z"/></svg> You are MILAN Verified until ' + new Date(d.verifiedUntil).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) + '</div><div class="vf-cta"><button class="vf-btn" id="vfPay" type="button">Renew &middot; ' + price + "</button></div>" + phone()); bind(); return; }
       if (!d.emailVerified) { show(note + '<p class="vf-flash vf-failed">Please confirm your email address first. Open MILAN and follow the link in your confirmation email.</p><div class="vf-cta"><a class="vf-btn" href="/app">Open MILAN</a></div>'); return; }
       if (!d.checkout || !d.checkout.enabled) { show(note + '<div class="vf-cta"><button class="vf-btn" type="button" disabled>Payments open soon</button></div>'); return; }
+      var iv = d.idv || {};
+      if (iv.enabled && !iv.verified) { show(note + '<p class="vf-step-t">Step 1 of 2 &middot; Verify your identity</p><div class="vf-cta"><button class="vf-btn" id="vfIdv" type="button">Verify with DigiLocker</button></div><p class="vf-note" id="vfIdvErr"></p><p class="vf-note">You will sign in on the Government of India DigiLocker page with your Aadhaar number and an OTP. MILAN keeps only your name and the last four digits of your Aadhaar, never the full number or a copy of any document.</p><p class="vf-note">Outside India? Passport verification is coming soon.</p>'); bindIdv(); return; }
+      if (iv.verified) note += '<p class="vf-idok">&#10003; Identity verified' + (iv.name ? " &middot; " + escH(iv.name) : "") + (iv.last4 ? " &middot; Aadhaar &bull;&bull;&bull;&bull;" + escH(iv.last4) : "") + '</p><p class="vf-step-t">Step 2 of 2 &middot; Payment</p>';
       show(note + '<div class="vf-cta"><button class="vf-btn" id="vfPay" type="button">Get Verified &middot; ' + price + "</button></div>" + phone()); bind();
     })
     .catch(function () { show('<div class="vf-cta"><button class="vf-btn" type="button" disabled>Please try again in a moment</button></div>'); });
