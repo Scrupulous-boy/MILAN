@@ -1,6 +1,6 @@
 (function(){
 var MQ=window.matchMedia('(max-width:900px)');
-var LINKS=[['/','Home'],['/about','About MILAN'],['/decentralized-social-media','Decentralized Social Media'],['/decentralized-web-node','Decentralized Web Node'],['/what-is-web5','What is Web5?'],['/web5-ecosystem','Web5 Ecosystem'],['/private-social-network','Private Social Network'],['/social-media-privacy','Social Media Privacy'],['/best-social-media-apps','Best Social Media Apps'],['/music','Free Music'],['/chat/','Messages'],['/settings','Settings'],['/storage-upgrade','Storage Plans'],['/verified','MILAN Verified'],['/launch','Launch Center'],['/privacy','Privacy Policy'],['/terms','Terms of Use'],['/cookie-policy','Cookie Policy'],['/disclaimer','Disclaimer']];
+var LINKS=[['/','Home'],['/about','About MILAN'],['/decentralized-social-media','Decentralized Social Media'],['/decentralized-web-node','Decentralized Web Node'],['/what-is-web5','What is Web5?'],['/web5-ecosystem','Web5 Ecosystem'],['/private-social-network','Private Social Network'],['/social-media-privacy','Social Media Privacy'],['/best-social-media-apps','Best Social Media Apps'],['/music','Free Music'],['/chat/','Messages'],['/settings','Settings'],['/storage-upgrade','Storage Plans'],['/verified','MILAN Verification'],['/launch','Launch Center'],['/privacy','Privacy Policy'],['/terms','Terms of Use'],['/cookie-policy','Cookie Policy'],['/disclaimer','Disclaimer']];
 var LOGO='<img src="/assets/milan-logo-circle-216.webp" alt="MILAN logo" width="32" height="32"><span>MILAN</span>';
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function norm(p){return (p||'').split('#')[0].split('?')[0].replace(/\.html$/,'').replace(/\/index$/,'').replace(/\/$/,'')||'/'}
@@ -49,3 +49,4 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }).catch(function () {});
   } catch (e) {}
 })();
+;(function(){try{if(window.__milanVerified||!localStorage.getItem("milan_token"))return;var s=document.createElement("script");s.src="/assets/js/milan-verified.js?v=mv2";s.defer=true;document.head.appendChild(s);}catch(e){}})();
