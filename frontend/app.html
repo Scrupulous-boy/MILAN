@@ -347,7 +347,7 @@ html body .leftRail .nav a:hover,html body .leftRail .nav button:hover{backgroun
     <button type="button">👤 My Posts</button>
     <button type="button">🌍 Public Feed</button>
     <button type="button">🔖 Saved</button>
-    <button type="button">☁ Upgrade Storage</button>
+    <button type="button">☁ Upgrade Storage</button><button type="button" onclick="window.location.href='/verified'">☑️ MILAN Subscription</button>
     <button type="button">💬 Messages</button>
     <button type="button">🎵 Music</button>
     <button type="button">🔔 Notifications</button>
@@ -380,7 +380,7 @@ html body .leftRail .nav a:hover,html body .leftRail .nav button:hover{backgroun
     <div class="profile-stats"><div class="profile-stat"><b id="peopleCount">0</b><span>People</span></div><div class="profile-stat"><b id="postCount">0</b><span>Posts</span></div><div class="profile-stat"><b id="notifCount">0</b><span>Alerts</span></div></div>
   </div>
   <nav class="nav">
-    <button class="active">🏠 Home Feed</button><button>👤 My Posts</button><button>🌍 Public Feed</button><button>🔖 Saved</button><button onclick="window.location.href='/storage-upgrade.html'">☁️ Upgrade Storage</button>
+    <button class="active">🏠 Home Feed</button><button>👤 My Posts</button><button>🌍 Public Feed</button><button>🔖 Saved</button><button onclick="window.location.href='/storage-upgrade.html'">☁️ Upgrade Storage</button><button type="button" onclick="window.location.href='/verified'">☑️ MILAN Subscription</button>
     <button id="messagesNavBtn" type="button">💬 Messages</button><button>🎵 Music</button><button>🔔 Notifications</button>
     <button id="editProfileBtn" type="button">⚙ Edit Profile</button><button>🛡 Privacy</button><button class="accent">🤖 MILAN AI</button><button id="milanTravelBtn" type="button">✈ Travel Agent</button><button id="milanThemeNavBtn" type="button" onclick="var r=document.documentElement;var n=r.dataset.milanTheme==='dark'?'light':'dark';r.dataset.milanTheme=n;try{localStorage.setItem('milanTheme',n)}catch(e){}">🎨 Background / Colour</button><button type="button" onclick="window.milanOpenComposer&&milanOpenComposer()">📝 Post</button>
   </nav>
