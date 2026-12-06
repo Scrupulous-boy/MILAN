@@ -1,0 +1,89 @@
+/* MILAN legal pages: premium layout (rearranges existing content, adds no text to the HTML) */
+(function () {
+  "use strict";
+  var b = document.body;
+  if (!b || !b.classList.contains("lp") || b.getAttribute("data-lp")) return;
+  b.setAttribute("data-lp", "1");
+  var h1 = document.querySelector("h1");
+  if (!h1) return;
+  var wrap = h1.closest(".wrap") || h1.closest("main") || h1.parentElement;
+  var hs = [].slice.call(wrap.querySelectorAll("h2"));
+  if (!hs.length) return;
+  function top(el) { while (el.parentElement && el.parentElement !== wrap) el = el.parentElement; return el; }
+  for (var g = 0; g < 5; g++) { var t = top(hs[0]); if (t !== hs[0] && t.contains(h1)) wrap = t; else break; }
+  var first = top(hs[0]);
+  var hero = document.createElement("header");
+  hero.className = "lp-hero";
+  while (wrap.firstChild && wrap.firstChild !== first) hero.appendChild(wrap.firstChild);
+  wrap.insertBefore(hero, first);
+  var cand = [].slice.call(hero.querySelectorAll("p,div,section,aside")), tl = null;
+  cand.forEach(function (el) { if (/^\s*In plain words/i.test(el.textContent)) tl = el; });
+  if (tl) tl.classList.add("lp-tldr");
+  var words = (wrap.textContent || "").trim().split(/\s+/).length, mins = Math.max(1, Math.round(words / 220));
+  var ck = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  var clk = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  var pills = document.createElement("div");
+  pills.className = "lp-pills";
+  pills.innerHTML = '<span class="lp-pill">' + ck + 'No sponsored rankings</span><span class="lp-pill">' + ck + 'No affiliate links</span><span class="lp-pill">' + ck + 'Plain language</span><span class="lp-pill">' + clk + mins + ' min read</span>';
+  hero.appendChild(pills);
+  var grid = document.createElement("div"); grid.className = "lp-grid";
+  var aside = document.createElement("aside"); aside.className = "lp-toc";
+  aside.innerHTML = '<p class="lp-toc-t">On this page</p><nav aria-label="On this page"><ol></ol></nav>';
+  var ol = aside.querySelector("ol");
+  var main = document.createElement("div"); main.className = "lp-main";
+  grid.appendChild(aside); grid.appendChild(main);
+  wrap.insertBefore(grid, hero.nextSibling);
+  var secs = [];
+  hs.forEach(function (h, i) {
+    var s;
+    if (h.parentElement === wrap) {
+      s = document.createElement("section");
+      wrap.insertBefore(s, h);
+      var n = h;
+      do { var nx = n.nextSibling; s.appendChild(n); n = nx; }
+      while (n && !(n.nodeType === 1 && (n.tagName === "H2" || n.tagName === "FOOTER" || n.querySelector("h2"))));
+    } else s = top(h);
+    s.classList.add("lp-sec");
+    var raw = h.textContent.replace(/\s+/g, " ").trim(), m = raw.match(/^(\d+)[.)]\s*(.+)$/);
+    var num = m ? m[1] : String(i + 1), label = m ? m[2] : raw, nn = num.length < 2 ? "0" + num : num;
+    var tw = document.createTreeWalker(h, NodeFilter.SHOW_TEXT), tn = tw.nextNode();
+    if (m && tn && /^\s*\d+[.)]\s*/.test(tn.nodeValue)) tn.nodeValue = tn.nodeValue.replace(/^\s*\d+[.)]\s*/, "");
+    var badge = document.createElement("span"); badge.className = "lp-n"; badge.textContent = nn;
+    h.insertBefore(badge, h.firstChild);
+    if (!s.id) s.id = h.id ? "sec-" + h.id : "s" + num;
+    main.appendChild(s);
+    if (/contact/i.test(label)) s.classList.add("lp-cta");
+    var li = document.createElement("li"), a = document.createElement("a"), sp = document.createElement("span");
+    a.href = "#" + s.id; sp.textContent = nn; a.appendChild(sp); a.appendChild(document.createTextNode(label));
+    li.appendChild(a); ol.appendChild(li);
+    secs.push([s, a]);
+  });
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduce) document.documentElement.style.scrollBehavior = "smooth";
+  if ("IntersectionObserver" in window) {
+    var spy = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        secs.forEach(function (p) {
+          var on = p[0] === e.target;
+          p[1].classList.toggle("on", on);
+          if (on) p[1].setAttribute("aria-current", "true"); else p[1].removeAttribute("aria-current");
+        });
+      });
+    }, { rootMargin: "-30% 0px -60% 0px" });
+    secs.forEach(function (p) { spy.observe(p[0]); });
+    if (!reduce) {
+      b.classList.add("lp-anim");
+      var rv = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("lp-in"); rv.unobserve(e.target); } });
+      }, { rootMargin: "0px 0px -8% 0px", threshold: 0.04 });
+      secs.forEach(function (p) { rv.observe(p[0]); });
+    }
+  }
+  var bar = document.createElement("div"); bar.className = "lp-prog"; bar.setAttribute("aria-hidden", "true"); b.appendChild(bar);
+  var tick = false;
+  function upd() { tick = false; var d = document.documentElement, mx = d.scrollHeight - d.clientHeight; bar.style.transform = "scaleX(" + (mx > 0 ? Math.min(1, (window.scrollY || d.scrollTop) / mx) : 0) + ")"; }
+  addEventListener("scroll", function () { if (!tick) { tick = true; requestAnimationFrame(upd); } }, { passive: true });
+  addEventListener("resize", upd, { passive: true });
+  upd();
+})();
