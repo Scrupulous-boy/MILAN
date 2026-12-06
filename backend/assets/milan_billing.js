@@ -6,9 +6,9 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
   var GB = 1024 * 1024 * 1024, SITE = "https://milanlife.in";
   var PLANS = {
     free:   { id: "free",   name: "Free",        bytes: 1.5 * GB, price: 0,    days: 0 },
-    plus5:  { id: "plus5",  name: "MILAN 5 GB",  bytes: 5 * GB,   price: 1,  days: 365 },
-    plus10: { id: "plus10", name: "MILAN 10 GB", bytes: 10 * GB,  price: 1999, days: 365 },
-    verified: { id: "verified", name: "MILAN Verified", bytes: 0, price: 1, days: 30, kind: "verified" }
+    plus5:  { id: "plus5",  name: "MILAN 5 GB",  bytes: 5 * GB,   price: 1999,  days: 365 },
+    plus10: { id: "plus10", name: "MILAN 10 GB", bytes: 10 * GB,  price: 3500, days: 365 },
+    verified: { id: "verified", name: "MILAN Verified", bytes: 0, price: 2500, days: 30, kind: "verified" }
   };
   function env(k) { return String(process.env[k] || "").trim(); }
   function keys() { return { key: env("PAYU_KEY"), salt: env("PAYU_SALT") }; }
