@@ -78,10 +78,10 @@
     if(prof && window.MutationObserver){
       new MutationObserver(sync).observe(prof,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["src","style"]});
     }
-    var ham=g("milanHamburger"); if(ham) ham.addEventListener("click",sync);
+    var ham=g("milanHamburger"); if(ham) ham.addEventListener("click",function(){requestAnimationFrame(function(){setTimeout(sync,0)})});
     var c=g("mdpCopy"); if(c) c.addEventListener("click",doCopy);
     var d=g("mdpDid"); if(d) d.addEventListener("click",doCopy);
-    setInterval(sync,2500);
+    setInterval(function(){if(!document.hidden)sync()},2500);
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start); else start();
   window.addEventListener("load",sync);
@@ -391,7 +391,8 @@ window.milanOpenComposer=function(){
   if(closeBtn) closeBtn.addEventListener("click",closeDrawer);
   if(overlay) overlay.addEventListener("click",closeDrawer);
   document.querySelectorAll(".milan-drawer-nav button").forEach(function(b){
-    b.addEventListener("click",function(){
+    b.addEventListener("click",function mlNav(ev){
+      if(!ev||!ev.__ml){closeDrawer();requestAnimationFrame(function(){setTimeout(function(){mlNav({__ml:1})},0)});return;}
       var txt=b.textContent.trim(); closeDrawer();
       if(txt.indexOf("Upgrade")>=0){window.location.href="/storage-upgrade.html";return;}
       if(txt==="📝 Post"){window.milanOpenComposer();return;}
