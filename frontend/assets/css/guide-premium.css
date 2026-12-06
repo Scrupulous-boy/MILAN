@@ -3,7 +3,7 @@ html:root:root body.gp{--v1:#7c3aed;--v2:#a78bfa;--v3:#ddd6fe;--fx:#e879f9;--ink
 background:radial-gradient(1100px 620px at 8% -12%,rgba(124,58,237,.26),transparent 62%),radial-gradient(900px 560px at 105% 4%,rgba(232,121,249,.10),transparent 60%),radial-gradient(1200px 700px at 50% 110%,rgba(79,70,229,.10),transparent 60%),#07060e;color:var(--ink);-webkit-font-smoothing:antialiased}
 html:root:root body.gp ::selection{background:rgba(167,139,250,.35);color:#fff}
 html:root:root body.gp .wrap{max-width:880px;padding-top:clamp(20px,4vw,34px);padding-bottom:72px;counter-reset:gps;color:var(--ink)}
-html:root:root body.gp .wrap header{display:flex;width:fit-content;max-width:100%;align-items:center;gap:10px;margin:0 0 18px;padding:8px 18px 8px 8px;border-radius:999px;border:1px solid var(--ln);background:rgba(255,255,255,.035);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 14px 40px -26px rgba(0,0,0,.9)}
+html:root:root body.gp .wrap header{display:flex;width:fit-content;max-width:100%;align-items:center;gap:10px;margin:0 0 18px;padding:8px 18px 8px 8px;border-radius:999px;border:1px solid var(--ln);background:rgba(255,255,255,.035);box-shadow:0 14px 40px -26px rgba(0,0,0,.9)}
 html:root:root body.gp .wrap header .b{font-size:16px;font-weight:800;letter-spacing:.2em;background:linear-gradient(115deg,#fff 20%,#c4b5fd 60%,#f0abfc);-webkit-background-clip:text;background-clip:text;color:transparent}
 html:root:root body.gp .wrap .bc{display:flex;width:fit-content;max-width:100%;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 22px;padding:6px 14px;border-radius:999px;border:1px solid var(--ln);background:rgba(124,58,237,.08);font-size:12.5px;color:var(--mut)}
 html:root:root body.gp .wrap .bc a{color:var(--v3);text-decoration:none}
@@ -44,7 +44,10 @@ html:root:root body.gp>p.seo-primary-link a{color:var(--v3)}
 html:root:root body.gp :focus-visible{outline:2px solid var(--v2);outline-offset:3px;border-radius:8px}
 @supports (animation-timeline:scroll()){html:root:root body.gp .wrap::before{content:"";position:fixed;left:0;right:0;top:0;height:3px;z-index:9999;transform-origin:0 50%;background:linear-gradient(90deg,#7c3aed,#c026d3,#a78bfa);box-shadow:0 0 12px rgba(167,139,250,.7);pointer-events:none;animation:gpProg linear both;animation-timeline:scroll(root)}
 @keyframes gpProg{from{transform:scaleX(0)}to{transform:scaleX(1)}}}
-@media (prefers-reduced-motion:no-preference){html:root:root body.gp .wrap>header,html:root:root body.gp .wrap>.bc,html:root:root body.gp .wrap>h1,html:root:root body.gp .wrap>.lead{animation:gpUp .7s cubic-bezier(.2,.7,.2,1) both}
+@media (prefers-reduced-motion:no-preference){html:root:root body.gp .wrap>.bc,html:root:root body.gp .wrap>h1,html:root:root body.gp .wrap>.lead{animation:gpUp .7s cubic-bezier(.2,.7,.2,1) both}
 html:root:root body.gp .wrap>.bc{animation-delay:.05s}html:root:root body.gp .wrap>h1{animation-delay:.1s}html:root:root body.gp .wrap>.lead{animation-delay:.16s}
 @keyframes gpUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}}
 @media (max-width:780px){html:root:root body.gp .wrap h2{gap:12px}html:root:root body.gp .wrap h2::before{width:34px;height:34px;border-radius:11px;font-size:12px}html:root:root body.gp .wrap .lead{padding:18px 18px 18px 22px}html:root:root body.gp .wrap>table{display:block;overflow-x:auto}html:root:root body.gp .wrap .cta{width:100%;justify-content:center}}
+/* keep the site menu button and drawer above everything */
+html:root:root body.gp [class*="hamburger"],html:root:root body.gp [class*="burger"],html:root:root body.gp [class*="menu-toggle"],html:root:root body.gp [class*="menu-btn"],html:root:root body.gp [id*="hamburger"],html:root:root body.gp [id*="burger"],html:root:root body.gp [id*="menu-toggle"],html:root:root body.gp [class*="mobile-menu"],html:root:root body.gp [class*="drawer"]{z-index:10000}
+html:root:root body.gp .wrap header{transform:none;filter:none;contain:none;overflow:visible}
