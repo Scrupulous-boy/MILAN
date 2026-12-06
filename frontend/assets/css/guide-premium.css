@@ -2,8 +2,8 @@
 html.gp:root:root body{--v1:#7c3aed;--v2:#a78bfa;--v3:#ddd6fe;--fx:#e879f9;--ink:#f4f2ff;--tx:#c9c4e2;--mut:#9891b8;--ln:rgba(167,139,250,.15);--ln2:rgba(167,139,250,.34);
 background:radial-gradient(1100px 620px at 8% -12%,rgba(124,58,237,.26),transparent 62%),radial-gradient(900px 560px at 105% 4%,rgba(232,121,249,.10),transparent 60%),radial-gradient(1200px 700px at 50% 110%,rgba(79,70,229,.10),transparent 60%),#07060e;color:var(--ink);-webkit-font-smoothing:antialiased}
 html.gp:root:root body ::selection{background:rgba(167,139,250,.35);color:#fff}
-html.gp:root:root body .wrap{max-width:880px;padding-top:clamp(20px,4vw,34px);padding-bottom:72px;counter-reset:gps;color:var(--ink)}
-html.gp:root:root body .wrap header{display:flex;width:fit-content;max-width:100%;align-items:center;gap:10px;margin:0 0 18px;padding:8px 18px 8px 8px;border-radius:999px;border:1px solid var(--ln);background:rgba(255,255,255,.035);box-shadow:0 14px 40px -26px rgba(0,0,0,.9)}
+html.gp:root:root body .wrap{max-width:880px;counter-reset:gps;color:var(--ink)}
+html.gp:root:root body .wrap header{width:fit-content;max-width:100%;align-items:center;gap:10px;margin:0 0 18px;padding:8px 18px 8px 8px;border-radius:999px;border:1px solid var(--ln);background:rgba(255,255,255,.035);box-shadow:0 14px 40px -26px rgba(0,0,0,.9)}
 html.gp:root:root body .wrap header .b{font-size:16px;font-weight:800;letter-spacing:.2em;background:linear-gradient(115deg,#fff 20%,#c4b5fd 60%,#f0abfc);-webkit-background-clip:text;background-clip:text;color:transparent}
 html.gp:root:root body .wrap .bc{display:flex;width:fit-content;max-width:100%;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 22px;padding:6px 14px;border-radius:999px;border:1px solid var(--ln);background:rgba(124,58,237,.08);font-size:12.5px;color:var(--mut)}
 html.gp:root:root body .wrap .bc a{color:var(--v3);text-decoration:none}
@@ -51,3 +51,4 @@ html.gp:root:root body .wrap>.bc{animation-delay:.05s}html.gp:root:root body .wr
 /* keep the site menu button and drawer above everything */
 html.gp:root:root body [class*="hamburger"],html.gp:root:root body [class*="burger"],html.gp:root:root body [class*="menu-toggle"],html.gp:root:root body [class*="menu-btn"],html.gp:root:root body [id*="hamburger"],html.gp:root:root body [id*="burger"],html.gp:root:root body [id*="menu-toggle"],html.gp:root:root body [class*="mobile-menu"],html.gp:root:root body [class*="drawer"]{z-index:10000}
 html.gp:root:root body .wrap header{transform:none;filter:none;contain:none;overflow:visible}
+html.gp:root:root body #mp-bar{z-index:10001}html.gp:root:root body #mp-ov{z-index:10002}html.gp:root:root body #mp-drawer{z-index:10003}
