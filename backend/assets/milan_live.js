@@ -16,7 +16,13 @@ function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => (
 function unx(s) { return String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").trim(); }
 function tagv(x, t) { const m = x.match(new RegExp("<" + t + "[^>]*>([\\s\\S]*?)</" + t + ">")); return m ? unx(m[1]) : ""; }
 function num(s) { const m = String(s || "").match(/([\d.,]+)\s*([KkMm]?)/); if (!m) return 0; const u = m[2].toLowerCase(); return Math.round(parseFloat(m[1].replace(/,/g, "")) * (u === "k" ? 1e3 : u === "m" ? 1e6 : 1)); }
-function slugify(t) { return t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/, ""); }
+function slugify(t) {
+  // Latin titles keep a plain a-z slug; any other script keeps its own letters (Korean, Japanese, Arabic, Hindi, Thai ...).
+  const low = String(t || "").toLowerCase().replace(/ı/g, "i").replace(/ß/g, "ss").replace(/ø/g, "o").replace(/ł/g, "l").replace(/[đð]/g, "d").replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/þ/g, "th");
+  const lat = low.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+  const s = /[^\p{Script=Latin}\p{N}\p{P}\p{Z}\p{S}]/u.test(lat) ? low.normalize("NFC").replace(/[^\p{L}\p{N}\p{M}]+/gu, "-") : lat.replace(/[^a-z0-9]+/g, "-");
+  return s.replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/, "");
+}
 function nice(t) { return t.replace(/(^|\s)([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\bVs\b/g, "vs"); }
 function tag(slug) { return "#" + slug.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(""); }
 function fmt(n) { return n >= 1000 ? Math.round(n / 1000) + "K+" : n + "+"; }
@@ -47,7 +53,7 @@ async function harvest(pool) {
       const xml = await get("https://trends.google.com/trending/rss?geo=" + geo); read++;
       for (const it of xml.split("<item>").slice(1)) {
         const title = tagv(it, "title"), traffic = num(tagv(it, "ht:approx_traffic")), slug = slugify(title);
-        if (!title || slug.length < 3 || traffic < MIN_TRAFFIC) continue;
+        if (!title || slug.length < (/[^\x00-\x7f]/.test(slug) ? 2 : 3) || traffic < MIN_TRAFFIC) continue;
         const f = found.get(slug) || { slug, title, geos: new Set(), traffic: 0, nt: "", nu: "", ns: "" };
         f.geos.add(geo); f.traffic = Math.max(f.traffic, traffic);
         if (!f.nt) { f.nt = tagv(it, "ht:news_item_title"); f.nu = tagv(it, "ht:news_item_url"); f.ns = tagv(it, "ht:news_item_source"); }
@@ -57,7 +63,7 @@ async function harvest(pool) {
     await new Promise((r) => setTimeout(r, GAP_MS));
   }
   const added = [];
-  for (const f of found.values()) {
+  for (const f of found.values()) { try {
     const nt = f.nt ? f.nt.slice(0, 300) : null, nu = /^https?:\/\//.test(f.nu) ? f.nu.slice(0, 600) : null, ns = f.ns ? f.ns.slice(0, 120) : null;
     const ex = rows(await pool.query("SELECT geos FROM live_rooms WHERE slug=?", [f.slug]));
     if (ex.length) {
@@ -65,9 +71,9 @@ async function harvest(pool) {
       await pool.query("UPDATE live_rooms SET geos=?, traffic=GREATEST(traffic,?), last_seen=NOW(), news_title=COALESCE(?,news_title), news_url=COALESCE(?,news_url), news_source=COALESCE(?,news_source) WHERE slug=?", [[...g].join(",").slice(0, 255), f.traffic, nt, nu, ns, f.slug]);
     } else {
       await pool.query("INSERT INTO live_rooms (slug,title,geos,traffic,news_title,news_url,news_source,first_seen,last_seen) VALUES (?,?,?,?,?,?,?,NOW(),NOW())", [f.slug, nice(f.title).slice(0, 200), [...f.geos].join(",").slice(0, 255), f.traffic, nt, nu, ns]);
-      added.push(BASE + "/live/" + f.slug);
+      added.push(BASE + "/live/" + encodeURIComponent(f.slug));
     }
-  }
+  } catch (e) { console.error("[live] topic", f.slug, e.message); } }
   await pool.query("DELETE FROM live_rooms WHERE last_seen < NOW() - INTERVAL " + KEEP_DAYS + " DAY");
   if (added.length) await indexNow(added.concat([BASE + "/live"]));
   state = { at: new Date().toISOString(), countries: read, topics: found.size, fresh: added.length };
@@ -151,7 +157,7 @@ module.exports = function (app, ...rest) {
       const cnt = new Map(); let newest = 0;
       list.forEach((r) => { String(r.geos || "").split(",").filter(Boolean).forEach((g) => cnt.set(g, (cnt.get(g) || 0) + 1)); newest = Math.max(newest, new Date(r.last_seen).getTime() || 0); });
       const top = [...cnt.entries()].sort((x, y) => y[1] - x[1]).slice(0, 16);
-      const cards = list.map((r, i) => '<a class="card' + (i < 3 ? " hot" : "") + '" href="/live/' + esc(r.slug) + '" data-g="' + esc(r.geos) + '" data-t="' + esc(String(r.title).toLowerCase()) + '">' + (i < 3 ? '<span class="hot-tag">Hot right now</span>' : "") + '<span class="rk">#' + (i + 1) + "</span><h3>" + esc(r.title) + "</h3>" + (r.news_title ? "<p>" + esc(r.news_title) + "</p>" : "") + '<div class="row">' + codes(r.geos, 4) + '<span class="vol">' + FLAME + fmt(r.traffic) + "</span></div></a>").join("");
+      const cards = list.map((r, i) => '<a class="card' + (i < 3 ? " hot" : "") + '" href="/live/' + esc(encodeURIComponent(r.slug)) + '" data-g="' + esc(r.geos) + '" data-t="' + esc(String(r.title).toLowerCase()) + '">' + (i < 3 ? '<span class="hot-tag">Hot right now</span>' : "") + '<span class="rk">#' + (i + 1) + "</span><h3>" + esc(r.title) + "</h3>" + (r.news_title ? "<p>" + esc(r.news_title) + "</p>" : "") + '<div class="row">' + codes(r.geos, 4) + '<span class="vol">' + FLAME + fmt(r.traffic) + "</span></div></a>").join("");
       const body = '<span class="badge"><span class="dot"></span>Live &middot; updated every 10 minutes</span>' +
         '<h1 class="hero">Trending now<br><span class="grad">around the world</span></h1>' +
         '<p class="sub">What people are searching for right now across ' + Object.keys(GEOS).length + ' countries. Open any topic and talk about it live on MILAN LIFE, the privacy-first social network.</p>' +
@@ -166,7 +172,7 @@ module.exports = function (app, ...rest) {
   app.get("/live/:slug", async (req, res) => {
     try {
       const slug = String(req.params.slug || "");
-      const r = /^[a-z0-9-]{3,90}$/.test(slug) ? rows(await pool.query("SELECT * FROM live_rooms WHERE slug=?", [slug]))[0] : null;
+      const r = /^[\p{L}\p{N}\p{M}-]{2,90}$/u.test(slug) ? rows(await pool.query("SELECT * FROM live_rooms WHERE slug=?", [slug]))[0] : null;
       if (!r) return res.status(404).type("html").send(shell({ title: "Topic not found | MILAN LIFE", desc: "This trending topic is no longer available on MILAN LIFE.", url: BASE + "/live", index: false, narrow: true, body: '<span class="badge off"><span class="dot"></span>No longer trending</span><h1 class="hero sm">This topic has cooled down</h1><p class="sub">See what the world is talking about right now.</p><p style="margin-top:24px"><a class="lv-btn big" href="/live">See trending now</a></p>', ld: {} }));
       const live = fresh(r), t = r.title, h = tag(r.slug);
       let title = t + ": Live Fan Discussion | MILAN LIFE"; if (title.length > 60) title = t + ": Live Discussion | MILAN LIFE"; if (title.length > 60) title = cut(t, 30) + ": Live Discussion | MILAN LIFE";
@@ -181,8 +187,8 @@ module.exports = function (app, ...rest) {
         '<h2 class="sec">Join the conversation</h2><div class="join"><div><h3>Talk about ' + esc(t) + ' on MILAN LIFE</h3><p>Share your take, follow other fans and chat in real time on the privacy-first social network. No ads, and nobody sells your data.</p>' +
         '<div class="ht">' + esc(h) + '<button id="cp" type="button" data-t="' + esc(h) + '">Copy</button></div>' +
         '<ol class="steps"><li><b>1</b>Create your free MILAN account.</li><li><b>2</b>Post with ' + esc(h) + ' so others following this topic find you.</li><li><b>3</b>Keep it friendly and respectful.</li></ol><a class="lv-btn big" href="/app">Start the discussion &rarr;</a></div></div>' +
-        (others.length ? '<h2 class="sec">Also trending</h2><div class="more">' + others.map((o) => '<a href="/live/' + esc(o.slug) + '">' + esc(o.title) + "</a>").join("") + "</div>" : "");
-      res.set("Cache-Control", "public, max-age=300").type("html").send(shell({ title, desc, url: BASE + "/live/" + slug, index: live, narrow: true, body, script: CLIENT_ROOM, ld: { "@context": "https://schema.org", "@graph": [{ "@type": "WebPage", name: t + ": live discussion", description: desc, url: BASE + "/live/" + slug, inLanguage: "en", dateModified: new Date(r.last_seen).toISOString(), isPartOf: { "@type": "WebSite", name: "MILAN LIFE", url: BASE + "/" } }, crumbs([["MILAN LIFE", "/"], ["Trending now", "/live"], [t, "/live/" + slug]])] } }));
+        (others.length ? '<h2 class="sec">Also trending</h2><div class="more">' + others.map((o) => '<a href="/live/' + esc(encodeURIComponent(o.slug)) + '">' + esc(o.title) + "</a>").join("") + "</div>" : "");
+      res.set("Cache-Control", "public, max-age=300").type("html").send(shell({ title, desc, url: BASE + "/live/" + encodeURIComponent(slug), index: live, narrow: true, body, script: CLIENT_ROOM, ld: { "@context": "https://schema.org", "@graph": [{ "@type": "WebPage", name: t + ": live discussion", description: desc, url: BASE + "/live/" + encodeURIComponent(slug), inLanguage: "en", dateModified: new Date(r.last_seen).toISOString(), isPartOf: { "@type": "WebSite", name: "MILAN LIFE", url: BASE + "/" } }, crumbs([["MILAN LIFE", "/"], ["Trending now", "/live"], [t, "/live/" + encodeURIComponent(slug)]])] } }));
     } catch (e) { res.status(500).type("text").send("Temporarily unavailable"); }
   });
 
@@ -190,7 +196,7 @@ module.exports = function (app, ...rest) {
     try {
       const list = rows(await pool.query("SELECT slug,last_seen FROM live_rooms WHERE last_seen > NOW() - INTERVAL " + LIVE_HOURS + " HOUR ORDER BY last_seen DESC LIMIT 5000"));
       const today = new Date().toISOString().slice(0, 10);
-      res.set("Cache-Control", "public, max-age=900").type("application/xml").send('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>' + BASE + '/live</loc><lastmod>' + today + '</lastmod></url>\n' + list.map((r) => "  <url><loc>" + BASE + "/live/" + esc(r.slug) + "</loc><lastmod>" + new Date(r.last_seen).toISOString().slice(0, 10) + "</lastmod></url>").join("\n") + "\n</urlset>\n");
+      res.set("Cache-Control", "public, max-age=900").type("application/xml").send('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>' + BASE + '/live</loc><lastmod>' + today + '</lastmod></url>\n' + list.map((r) => "  <url><loc>" + BASE + "/live/" + esc(encodeURIComponent(r.slug)) + "</loc><lastmod>" + new Date(r.last_seen).toISOString().slice(0, 10) + "</lastmod></url>").join("\n") + "\n</urlset>\n");
     } catch (e) { res.status(500).type("text").send("Temporarily unavailable"); }
   });
 };
