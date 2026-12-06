@@ -25,7 +25,7 @@
     if (lt / Math.max(1, el.textContent.replace(/\s+/g, " ").trim().length) > 0.6) el.classList.add("lp-oldtoc");
   });
   var cand = [].slice.call(hero.querySelectorAll("p,div,section,aside")), tl = null;
-  cand.forEach(function (el) { if (/^\s*(In plain words|Short answer|In short|TL;?DR)/i.test(el.textContent)) tl = el; });
+  cand.forEach(function (el) { if (/^\s*In plain words/i.test(el.textContent)) tl = el; });
   if (!tl) tl = hero.querySelector('[class*="lead"],[class*="intro"],[class*="summary"],[class*="tldr"]');
   if (tl && tl !== h1 && !tl.contains(h1)) tl.classList.add("lp-tldr");
   var words = (wrap.textContent || "").trim().split(/\s+/).length, mins = Math.max(1, Math.round(words / 220));
@@ -91,12 +91,9 @@
     secs.push([s, a]);
   });
   var here = location.pathname.replace(/\.html$/, "").replace(/\/+$/, "");
-  var mode = b.getAttribute("data-lp-more") || "legal";
-  var docs = mode === "none" ? [] : mode === "guides" ?
-    [["/best-social-media-apps", "Best Social Media Apps 2026", "An honest privacy comparison"], ["/decentralized-social-media", "Decentralized Social Media", "Web5 and user-owned data"], ["/private-social-network", "Private Social Network", "A social app with no ads"], ["/social-media-privacy", "Social Media Privacy", "Who really owns your data"]] :
-    [["/privacy", "Privacy Policy", "How we handle your data"], ["/terms", "Terms of Use", "The rules for using MILAN"], ["/disclaimer", "Disclaimer", "How to read our guides"], ["/cookie-policy", "Cookie Policy", "What we store on your device"]];
-  var more = document.createElement("nav"); more.className = "lp-more"; more.setAttribute("aria-label", mode === "guides" ? "More guides" : "More legal pages");
-  var mt = document.createElement("p"); mt.className = "lp-toc-t"; mt.textContent = mode === "guides" ? "More MILAN guides" : "More from MILAN Legal"; more.appendChild(mt);
+  var docs = [["/privacy", "Privacy Policy", "How we handle your data"], ["/terms", "Terms of Use", "The rules for using MILAN"], ["/disclaimer", "Disclaimer", "How to read our guides"], ["/cookie-policy", "Cookie Policy", "What we store on your device"]];
+  var more = document.createElement("nav"); more.className = "lp-more"; more.setAttribute("aria-label", "More legal pages");
+  var mt = document.createElement("p"); mt.className = "lp-toc-t"; mt.textContent = "More from MILAN Legal"; more.appendChild(mt);
   var mg = document.createElement("div"); mg.className = "lp-more-g"; more.appendChild(mg);
   docs.forEach(function (d) {
     if (d[0] === here) return;
@@ -105,7 +102,7 @@
     a.children[0].textContent = d[1]; a.children[1].textContent = d[2];
     mg.appendChild(a);
   });
-  if (mg.children.length) main.appendChild(more);
+  main.appendChild(more);
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!reduce) document.documentElement.style.scrollBehavior = "smooth";
   if ("IntersectionObserver" in window) {
