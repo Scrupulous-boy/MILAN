@@ -49,4 +49,4 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }).catch(function () {});
   } catch (e) {}
 })();
-;(function(){try{if(window.__milanVerified||!localStorage.getItem("milan_token"))return;var s=document.createElement("script");s.src="/assets/js/milan-verified.js?v=mv3";s.defer=true;document.head.appendChild(s);}catch(e){}})();
+;(function(){try{if(window.__milanVerified||!localStorage.getItem("milan_token"))return;var s=document.createElement("script");s.src="/assets/js/milan-verified.js?v=mv4";s.defer=true;document.head.appendChild(s);}catch(e){}})();
