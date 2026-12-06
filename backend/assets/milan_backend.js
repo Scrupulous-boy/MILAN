@@ -979,17 +979,22 @@ async function sendMail(to, subject, m) {
   await mailer.sendMail({ from: process.env.MAIL_FROM || "MILAN <support@milanlife.in>", to: to, subject: subject, text: m.text, html: m.html });
 }
 function mailLayout(o) {
-  var h = '<div style="background:#0b1220;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">'
-    + '<div style="max-width:480px;margin:0 auto;background:#111a2e;border:1px solid #223049;border-radius:16px;padding:28px;color:#e6ebf5">'
-    + '<div style="font-size:22px;font-weight:800;letter-spacing:.04em;color:#fbbf24">MILAN</div>'
-    + '<h2 style="margin:18px 0 8px;font-size:18px;color:#ffffff">' + esc(o.title) + '</h2>'
-    + '<p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#b8c3d9">' + esc(o.intro) + '</p>'
-    + '<p style="margin:0 0 22px"><a href="' + esc(o.link) + '" style="display:inline-block;background:#f59e0b;color:#17111d;text-decoration:none;font-weight:800;font-size:14px;padding:12px 22px;border-radius:12px">' + esc(o.button) + '</a></p>'
-    + '<p style="margin:0 0 6px;font-size:13px;color:#b8c3d9">Or enter this 6-digit code:</p>'
-    + '<p style="margin:0 0 22px;font-size:28px;font-weight:800;letter-spacing:.3em;color:#ffffff">' + esc(o.code) + '</p>'
-    + '<p style="margin:0;font-size:12px;line-height:1.6;color:#8997b2">' + esc(o.note) + '</p></div>'
-    + '<p style="text-align:center;font-size:11px;color:#6b7a96;margin:14px 0 0">MILAN &middot; milanlife.in &middot; support@milanlife.in</p></div>';
-  var t = o.title + "\n\n" + o.intro + "\n\n" + o.button + ": " + o.link + "\n\nOr enter this 6-digit code: " + o.code + "\n\n" + o.note + "\n\n- MILAN (milanlife.in)";
+  var font = "font-family:Roboto,'Segoe UI',Arial,Helvetica,sans-serif";
+  var h = '<!doctype html><html><body style="margin:0;padding:0;background:#ffffff">'
+    + '<div style="max-width:520px;margin:0 auto;padding:32px 20px;' + font + ';color:#202124">'
+    + '<div style="font-size:20px;font-weight:700;letter-spacing:.18em;color:#5b21b6">MILAN</div>'
+    + '<h1 style="margin:28px 0 12px;font-size:22px;font-weight:600;line-height:1.3;color:#202124">' + esc(o.title) + '</h1>'
+    + '<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#3c4043">' + esc(o.intro) + '</p>'
+    + '<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 28px"><tr><td style="border-radius:6px;background:#5b21b6">'
+    + '<a href="' + esc(o.link) + '" style="display:inline-block;padding:12px 26px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:6px;' + font + '">' + esc(o.button) + '</a></td></tr></table>'
+    + '<p style="margin:0 0 6px;font-size:14px;color:#5f6368">Or enter this 6-digit code:</p>'
+    + '<p style="margin:0 0 28px;font-size:30px;font-weight:700;letter-spacing:8px;color:#202124;font-family:\'Courier New\',Courier,monospace">' + esc(o.code) + '</p>'
+    + '<p style="margin:0 0 20px;font-size:13px;line-height:1.6;color:#5f6368">' + esc(o.note) + '</p>'
+    + '<p style="margin:0 0 28px;font-size:12px;line-height:1.6;color:#80868b;word-break:break-all">If the button does not work, copy and paste this link into your browser:<br><a href="' + esc(o.link) + '" style="color:#5b21b6">' + esc(o.link) + '</a></p>'
+    + '<hr style="border:0;border-top:1px solid #e0e0e0;margin:0 0 16px">'
+    + '<p style="margin:0;font-size:12px;line-height:1.6;color:#80868b">You received this email because of an action on your MILAN account.<br>MILAN &middot; <a href="https://milanlife.in" style="color:#80868b">milanlife.in</a> &middot; support@milanlife.in</p>'
+    + '</div></body></html>';
+  var t = "MILAN\n\n" + o.title + "\n\n" + o.intro + "\n\n" + o.button + ":\n" + o.link + "\n\nOr enter this 6-digit code: " + o.code + "\n\n" + o.note + "\n\n--\nMILAN - milanlife.in - support@milanlife.in";
   return { html: h, text: t };
 }
 async function issueToken(userId, purpose, ttlSec) {
