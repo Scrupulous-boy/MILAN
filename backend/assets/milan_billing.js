@@ -21,6 +21,7 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     try { var [r] = await pool.query("SELECT u.space_id, p.quota_bytes FROM user_plans p JOIN users u ON u.id = p.user_id WHERE p.expires_at > NOW()"); var m = {}; r.forEach(function (x) { if (x.space_id) m[x.space_id] = Number(x.quota_bytes); }); global.MILAN_PLAN_QUOTA = m; }
     catch (e) { console.error("plan quota refresh:", e.message); }
   }
+  pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS pay_phone VARCHAR(15) NULL").catch(function (e) { console.error("pay_phone column:", e.message); });
   pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS verified_until DATETIME NULL").catch(function (e) { console.error("verified column:", e.message); });
   setTimeout(refreshQuota, 5000); setInterval(refreshQuota, 60000).unref();
   function wrap(fn) { return function (req, res) { Promise.resolve(fn(req, res)).catch(function (e) { console.error("billing:", req.method, req.originalUrl, e.message); if (!res.headersSent) res.status(500).json({ error: "Something went wrong. Please try again." }); }); }; }
@@ -105,7 +106,9 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     if (!p || !p.price) return res.status(400).json({ error: "Please choose a paid plan." });
     if (p.kind === "verified") { var [ev] = await pool.execute("SELECT email_verified FROM users WHERE id = ?", [u.id]); if (!ev.length || !Number(ev[0].email_verified)) return res.status(400).json({ error: "Please confirm your email address first, then get verified." }); }
     var phone = String(b.phone || "").replace(/\D/g, ""); if (phone.length === 12 && phone.indexOf("91") === 0) phone = phone.slice(2);
+    if (!phone) { var [sp] = await pool.execute("SELECT pay_phone FROM users WHERE id = ?", [u.id]); phone = (sp.length && sp[0].pay_phone) ? String(sp[0].pay_phone) : ""; }
     if (!/^\d{7,15}$/.test(phone)) return res.status(400).json({ error: "Please enter a valid mobile number." });
+    pool.execute("UPDATE users SET pay_phone = ? WHERE id = ? AND (pay_phone IS NULL OR pay_phone <> ?)", [phone, u.id, phone]).catch(function () {});
     var [n] = await pool.execute("SELECT COUNT(*) AS n FROM payments WHERE user_id = ? AND created_at > NOW() - INTERVAL 1 HOUR", [u.id]);
     if (n[0].n >= 10) return res.status(429).json({ error: "Too many payment attempts. Please wait a little and try again." });
     var k = keys(), txnid = ("MIL" + u.id + "T" + Date.now().toString(36) + crypto.randomBytes(3).toString("hex")).toUpperCase().slice(0, 25);
@@ -146,8 +149,8 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     res.set("Cache-Control", "no-store");
     var p = PLANS.verified, out = { price: p.price, days: p.days, checkout: { enabled: enabled() }, loggedIn: false };
     var t = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-    if (t) { try { var d = jwt.verify(t, JWT_SECRET); var [r] = await pool.execute("SELECT id, email_verified, verified_until FROM users WHERE id = ?", [d.id]);
-      if (r.length) { out.loggedIn = true; out.emailVerified = !!Number(r[0].email_verified); out.verifiedUntil = r[0].verified_until; out.verified = !!(r[0].verified_until && new Date(r[0].verified_until) > new Date()); } } catch (e) {} }
+    if (t) { try { var d = jwt.verify(t, JWT_SECRET); var [r] = await pool.execute("SELECT id, email_verified, verified_until, pay_phone FROM users WHERE id = ?", [d.id]);
+      if (r.length) { out.loggedIn = true; out.emailVerified = !!Number(r[0].email_verified); out.verifiedUntil = r[0].verified_until; out.verified = !!(r[0].verified_until && new Date(r[0].verified_until) > new Date()); out.phoneLast4 = r[0].pay_phone ? String(r[0].pay_phone).replace(/\D/g, "").slice(-4) : null; } } catch (e) {} }
     res.json(out);
   }));
 
