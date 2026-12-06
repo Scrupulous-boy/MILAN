@@ -1,12 +1,12 @@
 "use strict";
 // MILAN Live: a public discussion room for each search trending on Google somewhere in the world.
-// Every 3 hours it reads Google Trends "Trending now" for 43 countries, keeps one room per topic,
+// Every 10 minutes it reads Google Trends "Trending now" for about 100 countries, keeps one room per topic,
 // serves /live, /live/:slug and /sitemap-live.xml, and tells IndexNow about new rooms.
 // A room is indexable for 72 hours after it was last seen trending, then noindex; it is deleted after 30 days.
 const https = require("https"), fs = require("fs"), path = require("path");
 const BASE = "https://milanlife.in", FRONT = path.join(__dirname, "..", "..", "frontend");
-const GEOS = { IN: "India", US: "United States", GB: "United Kingdom", CA: "Canada", AU: "Australia", NZ: "New Zealand", IE: "Ireland", SG: "Singapore", MY: "Malaysia", ID: "Indonesia", PH: "Philippines", TH: "Thailand", VN: "Vietnam", JP: "Japan", KR: "South Korea", TW: "Taiwan", HK: "Hong Kong", AE: "UAE", SA: "Saudi Arabia", EG: "Egypt", IL: "Israel", NG: "Nigeria", KE: "Kenya", ZA: "South Africa", PK: "Pakistan", BD: "Bangladesh", LK: "Sri Lanka", NP: "Nepal", DE: "Germany", FR: "France", ES: "Spain", IT: "Italy", NL: "Netherlands", PL: "Poland", SE: "Sweden", PT: "Portugal", TR: "Turkey", BR: "Brazil", MX: "Mexico", AR: "Argentina", CO: "Colombia", CL: "Chile", PE: "Peru" };
-const MIN_TRAFFIC = 200, LIVE_HOURS = 72, KEEP_DAYS = 30;
+const GEOS = { IN: "India", US: "United States", GB: "United Kingdom", CA: "Canada", AU: "Australia", NZ: "New Zealand", IE: "Ireland", SG: "Singapore", MY: "Malaysia", ID: "Indonesia", PH: "Philippines", TH: "Thailand", VN: "Vietnam", JP: "Japan", KR: "South Korea", TW: "Taiwan", HK: "Hong Kong", AE: "UAE", SA: "Saudi Arabia", QA: "Qatar", KW: "Kuwait", BH: "Bahrain", OM: "Oman", JO: "Jordan", EG: "Egypt", IL: "Israel", MA: "Morocco", DZ: "Algeria", TN: "Tunisia", NG: "Nigeria", GH: "Ghana", KE: "Kenya", TZ: "Tanzania", UG: "Uganda", ZA: "South Africa", PK: "Pakistan", BD: "Bangladesh", LK: "Sri Lanka", NP: "Nepal", KZ: "Kazakhstan", AZ: "Azerbaijan", DE: "Germany", FR: "France", ES: "Spain", IT: "Italy", NL: "Netherlands", BE: "Belgium", AT: "Austria", CH: "Switzerland", PL: "Poland", CZ: "Czechia", SK: "Slovakia", HU: "Hungary", RO: "Romania", BG: "Bulgaria", GR: "Greece", HR: "Croatia", RS: "Serbia", SI: "Slovenia", UA: "Ukraine", LT: "Lithuania", LV: "Latvia", EE: "Estonia", SE: "Sweden", NO: "Norway", DK: "Denmark", FI: "Finland", PT: "Portugal", TR: "Turkey", BR: "Brazil", MX: "Mexico", AR: "Argentina", CO: "Colombia", CL: "Chile", PE: "Peru", VE: "Venezuela", EC: "Ecuador", UY: "Uruguay", CR: "Costa Rica", PA: "Panama", GT: "Guatemala", DO: "Dominican Republic", PR: "Puerto Rico" };
+const MIN_TRAFFIC = 200, LIVE_HOURS = 72, KEEP_DAYS = 30, EVERY_MIN = 10, GAP_MS = 1500;
 let state = { at: null, countries: 0, topics: 0, fresh: 0 };
 let FAV = "";
 try { FAV = (fs.readFileSync(path.join(FRONT, "index.html"), "utf8").match(/<link\b[^>]*rel=["'](?:shortcut icon|icon|apple-touch-icon|mask-icon|manifest)["'][^>]*>/gi) || []).join(""); } catch (e) {}
@@ -53,8 +53,8 @@ async function harvest(pool) {
         if (!f.nt) { f.nt = tagv(it, "ht:news_item_title"); f.nu = tagv(it, "ht:news_item_url"); f.ns = tagv(it, "ht:news_item_source"); }
         found.set(slug, f);
       }
-    } catch (e) {}
-    await new Promise((r) => setTimeout(r, 700));
+    } catch (e) { if (/HTTP 429/.test(e.message)) { console.error("[live] Google Trends asked us to slow down; stopping this round"); break; } }
+    await new Promise((r) => setTimeout(r, GAP_MS));
   }
   const added = [];
   for (const f of found.values()) {
@@ -140,7 +140,7 @@ module.exports = function (app, ...rest) {
   const pool = rest.find((x) => x && typeof x.query === "function");
   if (!pool) { console.error("[live] no database pool, MILAN Live not started"); return; }
   pool.query("CREATE TABLE IF NOT EXISTS live_rooms (id INT AUTO_INCREMENT PRIMARY KEY, slug VARCHAR(90) NOT NULL UNIQUE, title VARCHAR(200) NOT NULL, geos VARCHAR(255) NOT NULL DEFAULT '', traffic INT NOT NULL DEFAULT 0, news_title VARCHAR(300) NULL, news_url VARCHAR(600) NULL, news_source VARCHAR(120) NULL, first_seen DATETIME NOT NULL, last_seen DATETIME NOT NULL, KEY (last_seen)) DEFAULT CHARSET=utf8mb4")
-    .then(() => { setTimeout(() => harvest(pool).catch((e) => console.error("[live]", e.message)), 15000); setInterval(() => harvest(pool).catch((e) => console.error("[live]", e.message)), 3 * 3600e3).unref(); })
+    .then(() => { let busy = false; const run = () => { if (busy) return; busy = true; harvest(pool).catch((e) => console.error("[live]", e.message)).finally(() => { busy = false; }); }; setTimeout(run, 15000); setInterval(run, EVERY_MIN * 60e3).unref(); })
     .catch((e) => console.error("[live] table:", e.message));
 
   app.get("/api/live/status", (req, res) => res.json(state));
@@ -152,14 +152,14 @@ module.exports = function (app, ...rest) {
       list.forEach((r) => { String(r.geos || "").split(",").filter(Boolean).forEach((g) => cnt.set(g, (cnt.get(g) || 0) + 1)); newest = Math.max(newest, new Date(r.last_seen).getTime() || 0); });
       const top = [...cnt.entries()].sort((x, y) => y[1] - x[1]).slice(0, 16);
       const cards = list.map((r, i) => '<a class="card' + (i < 3 ? " hot" : "") + '" href="/live/' + esc(r.slug) + '" data-g="' + esc(r.geos) + '" data-t="' + esc(String(r.title).toLowerCase()) + '">' + (i < 3 ? '<span class="hot-tag">Hot right now</span>' : "") + '<span class="rk">#' + (i + 1) + "</span><h3>" + esc(r.title) + "</h3>" + (r.news_title ? "<p>" + esc(r.news_title) + "</p>" : "") + '<div class="row">' + codes(r.geos, 4) + '<span class="vol">' + FLAME + fmt(r.traffic) + "</span></div></a>").join("");
-      const body = '<span class="badge"><span class="dot"></span>Live &middot; updated every 3 hours</span>' +
+      const body = '<span class="badge"><span class="dot"></span>Live &middot; updated every 10 minutes</span>' +
         '<h1 class="hero">Trending now<br><span class="grad">around the world</span></h1>' +
         '<p class="sub">What people are searching for right now across ' + Object.keys(GEOS).length + ' countries. Open any topic and talk about it live on MILAN LIFE, the privacy-first social network.</p>' +
         '<div class="stats"><div class="stat"><b>' + list.length + '</b><span>trending topics</span></div><div class="stat"><b>' + cnt.size + '</b><span>countries</span></div><div class="stat"><b>' + (newest ? ago(newest) : "now") + '</b><span>last update</span></div></div>' +
         (list.length ? '<div class="tools"><label class="search">' + LOUPE + '<input id="q" type="search" placeholder="Search trending topics" aria-label="Search trending topics" autocomplete="off"></label><div class="chips" role="group" aria-label="Filter by country"><button class="chip on" data-g="">All countries</button>' + top.map((x) => '<button class="chip" data-g="' + esc(x[0]) + '">' + esc(GEOS[x[0]] || x[0]) + " &middot; " + x[1] + "</button>").join("") + "</div></div>" +
           '<div class="grid">' + cards + '</div><div class="empty" id="empty">No trending topic matches your search.</div>'
           : '<div class="empty" style="display:block">New topics are being collected. Please check back in a few minutes.</div>');
-      res.set("Cache-Control", "public, max-age=300").type("html").send(shell({ title: "Trending Now Worldwide: Live Discussions | MILAN LIFE", desc: "See what the world is searching for right now, across " + Object.keys(GEOS).length + " countries, and join live discussions on every trending topic on MILAN LIFE.", url: BASE + "/live", index: true, body, script: CLIENT_LIST, ld: { "@context": "https://schema.org", "@graph": [{ "@type": "CollectionPage", name: "Trending now around the world", url: BASE + "/live", isPartOf: { "@type": "WebSite", name: "MILAN LIFE", url: BASE + "/" } }, crumbs([["MILAN LIFE", "/"], ["Trending now", "/live"]])] } }));
+      res.set("Cache-Control", "public, max-age=120").type("html").send(shell({ title: "Trending Now Worldwide: Live Discussions | MILAN LIFE", desc: "See what the world is searching for right now, across " + Object.keys(GEOS).length + " countries, and join live discussions on every trending topic on MILAN LIFE.", url: BASE + "/live", index: true, body, script: CLIENT_LIST, ld: { "@context": "https://schema.org", "@graph": [{ "@type": "CollectionPage", name: "Trending now around the world", url: BASE + "/live", isPartOf: { "@type": "WebSite", name: "MILAN LIFE", url: BASE + "/" } }, crumbs([["MILAN LIFE", "/"], ["Trending now", "/live"]])] } }));
     } catch (e) { res.status(500).type("text").send("Temporarily unavailable"); }
   });
 
