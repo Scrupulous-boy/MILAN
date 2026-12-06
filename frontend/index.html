@@ -445,7 +445,7 @@ html:root:root body.mlp:not(.zz) #root .register-link{text-align:center!importan
 <script id="milan-app-prefetch">(function(){var c=navigator.connection;if(c&&c.saveData)return;var seen={};function add(u){if(seen[u])return;seen[u]=1;var l=document.createElement("link");l.rel="prefetch";l.href=u;document.head.appendChild(l);}
 function go(){add("/app.html");fetch("/app.html",{credentials:"same-origin"}).then(function(r){return r.text();}).then(function(t){t.replace(/(?:href|src)="(\/[^"]+\.(?:css|js)(?:\?[^"]*)?)"/g,function(m,u){add(u);return m;});}).catch(function(){});}
 addEventListener("load",function(){(window.requestIdleCallback||function(f){setTimeout(f,600);})(go,{timeout:2000});},{once:true});})();</script>
-<script src="/milan-vitals.js?v=1" defer id="milan-vitals"></script>
+<script src="/milan-vitals.js?v=2" defer id="milan-vitals"></script>
 <style id="mlp-explore-css">html body #root .mlp-explore{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;margin:16px 0 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}html body #root .mlp-explore p{width:100%;margin:0 0 4px;text-align:center;font-size:11.5px;line-height:1.5;color:#8d98b3}html body #root .mlp-explore a{font-size:12px!important;color:#9aa6c2!important;text-decoration:none!important;font-weight:500!important}html body #root .mlp-explore a:hover{color:#fff!important;text-decoration:underline!important}</style>
 <style id="milan-login-fit">@media (max-width:780px){
 html:root:root:root:root{height:100dvh!important;max-height:100dvh!important;overflow:hidden!important}
