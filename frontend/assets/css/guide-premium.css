@@ -48,7 +48,4 @@ html.gp:root:root body :focus-visible{outline:2px solid var(--v2);outline-offset
 html.gp:root:root body .wrap>.bc{animation-delay:.05s}html.gp:root:root body .wrap>h1{animation-delay:.1s}html.gp:root:root body .wrap>.lead{animation-delay:.16s}
 @keyframes gpUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}}
 @media (max-width:780px){html.gp:root:root body .wrap h2{gap:12px}html.gp:root:root body .wrap h2::before{width:34px;height:34px;border-radius:11px;font-size:12px}html.gp:root:root body .wrap .lead{padding:18px 18px 18px 22px}html.gp:root:root body .wrap>table{display:block;overflow-x:auto}html.gp:root:root body .wrap .cta{width:100%;justify-content:center}}
-/* keep the site menu button and drawer above everything */
-html.gp:root:root body [class*="hamburger"],html.gp:root:root body [class*="burger"],html.gp:root:root body [class*="menu-toggle"],html.gp:root:root body [class*="menu-btn"],html.gp:root:root body [id*="hamburger"],html.gp:root:root body [id*="burger"],html.gp:root:root body [id*="menu-toggle"],html.gp:root:root body [class*="mobile-menu"],html.gp:root:root body [class*="drawer"]{z-index:10000}
 html.gp:root:root body .wrap header{transform:none;filter:none;contain:none;overflow:visible}
-html.gp:root:root body #mp-bar{z-index:10001}html.gp:root:root body #mp-ov{z-index:10002}html.gp:root:root body #mp-drawer{z-index:10003}
