@@ -16,9 +16,9 @@ function init(){
  var el=document.createElement("div");el.id="pg-scroll";el.setAttribute("aria-label","Page scroll");
  el.innerHTML='<button type="button" id="pg-up" aria-label="Scroll to top">'+S+'M18 15l-6-6-6 6"/></svg></button><button type="button" id="pg-down" aria-label="Scroll to bottom">'+S+'M6 9l6 6 6-6"/></svg></button>';
  var isApp=document.body.classList.contains("map")||/\/app(\.html)?$/.test(path);
- function anchor(){if(!isApp)return;var f=document.getElementById("milanControlFab");if(!f){el.style.removeProperty("right");el.style.removeProperty("bottom");return}
+ function anchor(){if(!isApp)return;var f=document.getElementById("milanControlFab");if(!f){el.style.removeProperty("transform");return}
   var r=f.getBoundingClientRect();if(!r.width)return;var w=el.offsetWidth||52;
-  el.style.right=Math.max(6,Math.round(innerWidth-r.right+(r.width-w)/2))+"px";el.style.bottom=Math.round(innerHeight-r.top+10)+"px"}
+  var R2=Math.max(6,Math.round(innerWidth-r.right+(r.width-w)/2)),B2=Math.round(innerHeight-r.top+10),cs=getComputedStyle(el),tx=(parseFloat(cs.right)||0)-R2,ty=(parseFloat(cs.bottom)||0)-B2;if(tx||ty)el.style.setProperty("transform","translate("+tx+"px,"+ty+"px)","important");else el.style.removeProperty("transform")}
  if(/^\/music/.test(path))el.style.setProperty("--pg-bottom","calc(140px + env(safe-area-inset-bottom))");
  document.body.appendChild(el);
  var u=el.querySelector("#pg-up"),d=el.querySelector("#pg-down"),R=matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth";

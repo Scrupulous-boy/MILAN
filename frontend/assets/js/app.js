@@ -1378,3 +1378,21 @@ document.addEventListener("DOMContentLoaded",()=>{
   setInterval(()=>{if(document.getElementById("milanControlOverlay")?.classList.contains("open"))mccUpdate()},2000);
 })();
 ;
+;
+/* ---- milan-feed-speed (perf2): posts far off screen skip rendering ---- */
+(function(){
+if(!("IntersectionObserver" in window)||!window.CSS||!CSS.supports||!CSS.supports("content-visibility","auto"))return;
+var seen=new WeakSet();
+var io=new IntersectionObserver(function(es){es.forEach(function(e){var el=e.target;
+ if(!el.isConnected){io.unobserve(el);return}
+ if(e.isIntersecting){if(el.style.contentVisibility){el.style.removeProperty("content-visibility");el.style.removeProperty("contain-intrinsic-size")}return}
+ if(el.style.contentVisibility||el.querySelector("iframe,video,audio")||el.contains(document.activeElement))return;
+ var c=getComputedStyle(el),pb=(parseFloat(c.paddingTop)||0)+(parseFloat(c.paddingBottom)||0)+(parseFloat(c.borderTopWidth)||0)+(parseFloat(c.borderBottomWidth)||0),h=Math.round(e.boundingClientRect.height-pb);
+ if(h<80)return;
+ el.style.setProperty("contain-intrinsic-size","auto "+h+"px");el.style.setProperty("content-visibility","auto")})},{rootMargin:"1500px 0px"});
+function scan(){var box=document.getElementById("milanFeedList")||document.getElementById("milanHomeFeed");if(!box)return;
+ for(var c=box.firstElementChild;c;c=c.nextElementSibling){if(!seen.has(c)){seen.add(c);io.observe(c)}}}
+var t=0;function later(){if(!t)t=setTimeout(function(){t=0;scan()},300)}
+function start(){scan();new MutationObserver(later).observe(document.getElementById("milanHomeFeed")||document.body,{childList:true,subtree:true})}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
+})();
