@@ -57,6 +57,24 @@ body.lp .lp-wrap{max-width:1160px;margin-left:auto;margin-right:auto}
 .lp-tbl td{padding:13px 16px;border-top:1px solid var(--ln);color:var(--tx);vertical-align:top}
 .lp-tbl tr:hover td{background:rgba(167,139,250,.05)}
 .lp-oldtoc{display:none!important}
+.lp-hero .lp-lead{font-size:clamp(17px,1.9vw,20px);line-height:1.6;color:var(--tx);margin:0 0 24px;max-width:640px}
+.lp-copy{margin-left:auto;flex:none;width:34px;height:34px;padding:0;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--mut);display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .2s,background .2s,color .2s,border-color .2s}
+.lp-copy svg{width:16px;height:16px}
+.lp-sec:hover .lp-copy,.lp-copy:focus-visible{opacity:1}
+.lp-copy:hover{background:rgba(167,139,250,.12);border-color:var(--ln);color:#fff}
+.lp-copy.ok{opacity:1;color:#86efac;border-color:rgba(134,239,172,.35);background:rgba(34,197,94,.08)}
+@media(hover:none){.lp-copy{opacity:.6}}
+.lp-more{margin-top:36px}
+.lp-more-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.lp-main .lp-more-g a{position:relative;display:flex;flex-direction:column;gap:4px;padding:18px 46px 18px 18px;border-radius:18px;border:1px solid var(--ln);background:rgba(255,255,255,.03);background-image:none;color:var(--ink);text-decoration:none;transition:border-color .25s,transform .25s,background-color .25s}
+.lp-main .lp-more-g a:hover{border-color:var(--ln2);background-color:rgba(124,58,237,.12);transform:translateY(-2px);color:#fff}
+.lp-more-g b{font-size:15px;font-weight:700;color:#fff}
+.lp-more-g span{font-size:13px;color:var(--mut);line-height:1.45}
+.lp-more-g i{position:absolute;right:18px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--v2);transition:transform .25s}
+.lp-more-g a:hover i{transform:translate(4px,-50%)}
+body.lp .lp-wrap>.foot{margin-top:44px;padding-top:22px;border-top:1px solid var(--ln);color:var(--mut);font-size:13.5px;display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between}
+body.lp .lp-wrap>.foot a{color:var(--mut)}body.lp .lp-wrap>.foot a:hover{color:#fff}
+@media print{.lp-copy,.lp-more{display:none!important}}
 .lp-prog{position:fixed;left:0;right:0;top:0;height:3px;z-index:9999;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#7c3aed,#c026d3,#a78bfa);box-shadow:0 0 12px rgba(167,139,250,.7);pointer-events:none}
 body.lp :focus-visible{outline:2px solid var(--v2);outline-offset:3px;border-radius:8px}
 @media (prefers-reduced-motion:no-preference){

@@ -55,7 +55,7 @@
       wrap.insertBefore(s, h);
       var n = h;
       do { var nx = n.nextSibling; s.appendChild(n); n = nx; }
-      while (n && !(n.nodeType === 1 && (n.tagName === "H2" || n.tagName === "FOOTER" || n.querySelector("h2"))));
+      while (n && !(n.nodeType === 1 && (n.tagName === "H2" || n.tagName === "FOOTER" || n.classList.contains("foot") || n.querySelector("h2"))));
     } else s = top(h);
     s.classList.add("lp-sec");
     var raw = h.textContent.replace(/\s+/g, " ").trim(), m = raw.match(/^(\d+)[.)]\s*(.+)$/);
@@ -64,6 +64,19 @@
     if (m && tn && /^\s*\d+[.)]\s*/.test(tn.nodeValue)) tn.nodeValue = tn.nodeValue.replace(/^\s*\d+[.)]\s*/, "");
     var badge = document.createElement("span"); badge.className = "lp-n"; badge.textContent = nn;
     h.insertBefore(badge, h.firstChild);
+    (function (h, s) {
+      var cp = document.createElement("button");
+      cp.type = "button"; cp.className = "lp-copy"; cp.setAttribute("aria-label", "Copy link to this section"); cp.title = "Copy link";
+      cp.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
+      cp.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        var id = h.id || s.id, u = location.origin + location.pathname + "#" + id;
+        try { history.replaceState(null, "", "#" + id); } catch (e) {}
+        try { if (navigator.clipboard) navigator.clipboard.writeText(u); } catch (e) {}
+        cp.classList.add("ok"); setTimeout(function () { cp.classList.remove("ok"); }, 1400);
+      });
+      h.appendChild(cp);
+    })(h, s);
     if (!s.id) s.id = h.id ? "sec-" + h.id : "s" + num;
     main.appendChild(s);
     [].slice.call(s.querySelectorAll("table")).forEach(function (tb) {
@@ -77,6 +90,19 @@
     li.appendChild(a); ol.appendChild(li);
     secs.push([s, a]);
   });
+  var here = location.pathname.replace(/\.html$/, "").replace(/\/+$/, "");
+  var docs = [["/privacy", "Privacy Policy", "How we handle your data"], ["/terms", "Terms of Use", "The rules for using MILAN"], ["/disclaimer", "Disclaimer", "How to read our guides"], ["/cookie-policy", "Cookie Policy", "What we store on your device"]];
+  var more = document.createElement("nav"); more.className = "lp-more"; more.setAttribute("aria-label", "More legal pages");
+  var mt = document.createElement("p"); mt.className = "lp-toc-t"; mt.textContent = "More from MILAN Legal"; more.appendChild(mt);
+  var mg = document.createElement("div"); mg.className = "lp-more-g"; more.appendChild(mg);
+  docs.forEach(function (d) {
+    if (d[0] === here) return;
+    var a = document.createElement("a"); a.href = d[0];
+    a.innerHTML = '<b></b><span></span><i aria-hidden="true">&rarr;</i>';
+    a.children[0].textContent = d[1]; a.children[1].textContent = d[2];
+    mg.appendChild(a);
+  });
+  main.appendChild(more);
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!reduce) document.documentElement.style.scrollBehavior = "smooth";
   if ("IntersectionObserver" in window) {
