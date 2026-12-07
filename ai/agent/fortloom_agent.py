@@ -118,11 +118,18 @@ def _router_probs(text):
         return None
     if mt != _RT["mt"]:
         z = np.load(p, allow_pickle=False)
-        _RT.update(mt=mt, W1=z["W1"], b1=z["b1"], W2=z["W2"], b2=z["b2"], classes=[str(c) for c in z["classes"]])
-    v = np.asarray(embed([text])[0], dtype=np.float32)
-    h = np.maximum(0.0, v @ _RT["W1"] + _RT["b1"])
-    o = h @ _RT["W2"] + _RT["b2"]
-    e = np.exp(o - o.max())
+        if "n_layers" in z.files:
+            layers = [(z["W%d" % i], z["b%d" % i]) for i in range(int(z["n_layers"]))]
+        else:
+            layers = [(z["W1"], z["b1"]), (z["W2"], z["b2"])]
+        _RT.update(mt=mt, layers=layers, classes=[str(c) for c in z["classes"]])
+    h = np.asarray(embed([text])[0], dtype=np.float32)
+    L = _RT["layers"]
+    for i, (W, bias) in enumerate(L):
+        h = h @ W + bias
+        if i < len(L) - 1:
+            h = np.maximum(0.0, h)
+    e = np.exp(h - h.max())
     return dict(zip(_RT["classes"], e / e.sum()))
 
 
