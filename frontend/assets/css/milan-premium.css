@@ -21,3 +21,8 @@ html body.map #map-bg{will-change:auto}
 html body .search{position:relative}
 html body .search>.si{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;opacity:.55;pointer-events:none;z-index:1}
 html body .search>#globalSearch{padding-left:36px!important}
+
+/* OMNI-ICON: in-app Chameleon bar, round search button with an icon instead of the long "Search" pill */
+html:root body:not(.zz):not(#zz):not(#zy):not(#zx) #milanOmniHome button.mohLink.mohLink{width:36px!important;min-width:36px!important;height:36px!important;padding:0!important;border-radius:50%!important;font-size:0!important;letter-spacing:0!important;justify-content:center!important;align-items:center!important;gap:0!important}
+html:root body:not(.zz):not(#zz):not(#zy):not(#zx) #milanOmniHome button.mohLink.mohLink::after{content:"";display:block;width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center/contain no-repeat}
+html:root body #milanOmniHome{gap:6px!important}
