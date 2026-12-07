@@ -64,17 +64,17 @@
       s.textContent = ".mmd{position:fixed;z-index:2147483000;display:none;font-family:inherit}" +
         ".mmd.full{display:flex;flex-direction:column;left:0;top:0;right:0;bottom:0;width:100vw;height:100vh;height:100dvh;background:#07040f}" +
         "html.mmd-open,html.mmd-open body{background:#07040f!important}html.mmd-open body > *:not(.mmd){visibility:hidden!important}" +
-        ".mmd.mini{display:flex;flex-direction:column;width:200px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));border-radius:14px;overflow:hidden;background:#0b0618;box-shadow:0 12px 36px rgba(0,0,0,.55);border:1px solid rgba(167,139,250,.35)}" +
-        ".mmd-view{position:relative;flex:1;min-height:0;background:#000}.mmd.mini .mmd-view{flex:none;height:200px}" +
+        ".mmd.mini{display:flex;flex-direction:column;left:10px;right:10px;width:auto;bottom:calc(76px + env(safe-area-inset-bottom,0px));border-radius:18px;overflow:hidden;background:rgba(16,10,36,.94);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 14px 40px rgba(0,0,0,.55);border:1px solid rgba(167,139,250,.3)}" +
+        ".mmd-view{position:relative;flex:1;min-height:0;background:#000}.mmd.mini .mmd-view{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;overflow:hidden}" +
         ".mmd-view iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0;background:#000}" +
         ".mmd-tap{display:none}.mmd.mini .mmd-tap{display:block;position:absolute;left:0;top:0;right:0;bottom:0;z-index:2;cursor:pointer}" +
-        ".mmd-bar{display:none}.mmd.mini .mmd-bar{display:flex;align-items:center;gap:4px;height:44px;padding:0 4px 0 10px;background:#120a26;color:#f0e6ff;touch-action:none;cursor:grab}" +
-        ".mmd-t{flex:1;min-width:0;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-        ".mmd-b{background:transparent;border:0;color:#f0e6ff;font-size:15px;width:32px;height:32px;border-radius:8px;cursor:pointer;flex:none}";
+        ".mmd-bar{display:none}.mmd.mini .mmd-bar{display:flex;align-items:center;gap:8px;height:62px;padding:0 10px 0 11px;background:transparent;color:#f0e6ff;touch-action:none;cursor:pointer}.mmd-ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#7c3aed,#c026d3);color:#fff;font-size:18px;box-shadow:0 6px 16px rgba(168,85,247,.45)}" +
+        ".mmd-t{flex:1;min-width:0;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}" +
+        ".mmd-b{background:rgba(255,255,255,.08);border:0;color:#f0e6ff;font-size:16px;width:40px;height:40px;border-radius:12px;cursor:pointer;flex:none}";
       document.head.appendChild(s);
       root = document.createElement("div"); root.className = "mmd"; root.setAttribute("role", "dialog"); root.setAttribute("aria-label", "MILAN Music");
       root.innerHTML = '<div class="mmd-view"><div class="mmd-tap" data-a="expand" aria-label="Open music"></div></div>' +
-        '<div class="mmd-bar"><span class="mmd-t">MILAN Music</span><button type="button" class="mmd-b" data-a="toggle" aria-label="Play or pause">\u25B6</button><button type="button" class="mmd-b" data-a="expand" aria-label="Open music">\u2922</button><button type="button" class="mmd-b" data-a="close" aria-label="Stop music">\u2715</button></div>';
+        '<div class="mmd-bar"><span class="mmd-ic" data-a="expand">\u266B</span><span class="mmd-t" data-a="expand">MILAN Music</span><button type="button" class="mmd-b" data-a="toggle" aria-label="Play or pause">\u25B6</button><button type="button" class="mmd-b" data-a="expand" aria-label="Open music">\u2922</button><button type="button" class="mmd-b" data-a="close" aria-label="Stop music">\u2715</button></div>';
       document.body.appendChild(root);
       titleEl = root.querySelector(".mmd-t"); playEl = root.querySelector('[data-a="toggle"]');
       var bar = root.querySelector(".mmd-bar"), drag = null, moved = false;
