@@ -30,6 +30,26 @@ module.exports = function (app) {
     try { const j = await aj("/tracks/search?limit=40&query=" + encodeURIComponent(q), 5 * 60 * 1000); res.set("Cache-Control", "public, max-age=120"); res.json({ tracks: (j.data || []).filter(ok).map(slim) }); }
     catch (e) { res.status(502).json({ tracks: [], error: "Search is not reachable right now." }); }
   });
+  const locs = new Map();
+  async function resolve(id) {
+    const c = locs.get(id), now = Date.now();
+    if (c && c.t > now) return c.u;
+    const r = await fetch(API + "/tracks/" + id + "/stream?app_name=" + APP, { redirect: "manual", headers: { "User-Agent": "MILAN/1.0" }, signal: AbortSignal.timeout(8000) });
+    const u = r.headers.get("location") || "";
+    if (!/^https:\/\//.test(u)) throw new Error("no stream");
+    if (locs.size > 3000) locs.clear();
+    locs.set(id, { u, t: now + 150000 });
+    return u;
+  }
+  app.get("/api/music/resolve", async (req, res) => {
+    const ids = String(req.query.ids || "").split(",").filter(idOk).slice(0, 12);
+    res.set("Cache-Control", "no-store");
+    if (!ids.length) return res.json({ urls: {} });
+    if (limited(req)) return res.status(429).json({ urls: {} });
+    const urls = {};
+    await Promise.all(ids.map(id => resolve(id).then(u => { urls[id] = u; }, () => {})));
+    res.json({ urls });
+  });
   app.get("/api/music/stream/:id", async (req, res) => {
     const id = String(req.params.id); if (!idOk(id)) return res.status(400).end();
     if (limited(req)) return res.status(429).end();

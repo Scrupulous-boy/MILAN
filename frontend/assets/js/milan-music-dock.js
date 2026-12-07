@@ -7,7 +7,7 @@
   var box = null, fr = null, playing = false, title = "";
   function build() {
     box = document.createElement("div"); box.className = "mmx";
-    box.innerHTML = '<iframe title="MILAN Music" allow="autoplay" src="/music?embed=1"></iframe><div class="mmx-bar"><div class="mmx-t"><b>MILAN Music</b><small>Tap to open</small></div><button data-a="toggle" aria-label="Play or pause">&#9654;</button><button data-a="close" aria-label="Close">&#10005;</button></div>';
+    box.innerHTML = '<iframe title="MILAN Music" allow="autoplay" src="/music?embed=1&amp;v=2"></iframe><div class="mmx-bar"><div class="mmx-t"><b>MILAN Music</b><small>Tap to open</small></div><button data-a="toggle" aria-label="Play or pause">&#9654;</button><button data-a="close" aria-label="Close">&#10005;</button></div>';
     document.body.appendChild(box); fr = box.querySelector("iframe");
     box.querySelector(".mmx-bar").addEventListener("click", function (e) {
       var b = e.target.closest("button"), a = b && b.getAttribute("data-a");

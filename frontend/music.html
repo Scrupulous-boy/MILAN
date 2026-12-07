@@ -50,27 +50,31 @@ h1{margin:0;font-size:20px;letter-spacing:-.01em;background:linear-gradient(90de
  <div class="pi"><img id="part" alt=""><div class="pt"><b id="ptitle"></b><a id="partist" target="_blank" rel="noopener"></a></div>
  <button class="cb" id="prev" aria-label="Previous">&#9664;&#9664;</button><button class="cb main" id="play" aria-label="Play">&#9654;</button><button class="cb" id="next" aria-label="Next">&#9654;&#9654;</button></div>
 </div>
-<audio id="au" preload="none"></audio>
+<audio id="au" preload="auto"></audio>
 <script>
 (function(){
 var EMBED=/[?&]embed=1/.test(location.search)&&window.parent!==window;
-var $=function(i){return document.getElementById(i)},au=$("au"),list=[],idx=-1,fell={};
+var $=function(i){return document.getElementById(i)},au=$("au"),list=[],idx=-1,fell={},rs={},pc={};
+function fresh(id){var r=rs[id];return r&&Date.now()-r.t<120000?r.u:""}
+function pre(ids){ids=ids.filter(function(id){return id&&!fresh(id)}).slice(0,12);if(!ids.length)return;fetch("/api/music/resolve?ids="+ids.map(encodeURIComponent).join(",")).then(function(r){return r.json()}).then(function(d){var u=(d&&d.urls)||{};Object.keys(u).forEach(function(k){if(!/^https:\/\//.test(u[k]))return;rs[k]={u:u[k],t:Date.now()};try{var o=new URL(u[k]).origin;if(!pc[o]){pc[o]=1;var l=document.createElement("link");l.rel="preconnect";l.href=o;document.head.appendChild(l)}}catch(e){}})}).catch(function(){})}
 var GENRES=[["Trending",""],["Lo-Fi","Lo-Fi"],["Electronic","Electronic"],["Hip-Hop","Hip-Hop/Rap"],["Pop","Pop"],["Ambient","Ambient"],["Acoustic","Acoustic"],["Desi","q:desi"]];
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function fmt(s){s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+":"+("0"+s%60).slice(-2)}
 function render(){if(!list.length){$("list").innerHTML='<div class="msg">No songs found.</div>';return}
 $("list").innerHTML=list.map(function(t,i){return '<div class="tr'+(i===idx?' on':'')+'" data-i="'+i+'">'+(t.art?'<img loading="lazy" src="'+esc(t.art)+'" alt="">':'<div class="ph"></div>')+'<div class="ti"><b>'+esc(t.title)+'</b><span>'+esc(t.artist)+'</span></div><div class="du">'+fmt(t.duration)+'</div></div>'}).join("")}
-function load(url){$("list").innerHTML='<div class="msg">Loading music...</div>';fetch(url).then(function(r){return r.json()}).then(function(d){list=d.tracks||[];idx=-1;render();if(d.error&&!list.length)$("list").innerHTML='<div class="msg">'+esc(d.error)+'</div>'}).catch(function(){$("list").innerHTML='<div class="msg">Music is not reachable right now.</div>'})}
+function load(url){$("list").innerHTML='<div class="msg">Loading music...</div>';fetch(url).then(function(r){return r.json()}).then(function(d){list=d.tracks||[];idx=-1;render();pre(list.slice(0,12).map(function(t){return t.id}));if(d.error&&!list.length)$("list").innerHTML='<div class="msg">'+esc(d.error)+'</div>'}).catch(function(){$("list").innerHTML='<div class="msg">Music is not reachable right now.</div>'})}
 $("chips").innerHTML=GENRES.map(function(g,i){return '<button class="chip'+(i===0?' on':'')+'" data-g="'+esc(g[1])+'">'+esc(g[0])+'</button>'}).join("");
 $("chips").addEventListener("click",function(e){var b=e.target.closest(".chip");if(!b)return;[].forEach.call($("chips").children,function(c){c.classList.toggle("on",c===b)});var g=b.getAttribute("data-g");$("q").value="";load(g.indexOf("q:")===0?"/api/music/search?q="+encodeURIComponent(g.slice(2)):"/api/music/trending"+(g?"?genre="+encodeURIComponent(g):""))});
 var tm;$("q").addEventListener("input",function(){clearTimeout(tm);var v=this.value.trim();tm=setTimeout(function(){if(v.length>=2)load("/api/music/search?q="+encodeURIComponent(v));else if(!v)load("/api/music/trending")},350)});
 $("list").addEventListener("click",function(e){var r=e.target.closest(".tr");if(r)play(+r.getAttribute("data-i"))});
+$("list").addEventListener("pointerdown",function(e){var r=e.target.closest(".tr");if(r){var t=list[+r.getAttribute("data-i")];if(t)pre([t.id])}});
+var sc;window.addEventListener("scroll",function(){clearTimeout(sc);sc=setTimeout(function(){var ids=[];[].forEach.call(document.querySelectorAll(".tr"),function(r){var b=r.getBoundingClientRect();if(b.bottom>0&&b.top<innerHeight){var t=list[+r.getAttribute("data-i")];if(t)ids.push(t.id)}});pre(ids)},250)},{passive:true});
 function post(){if(!EMBED)return;var t=list[idx]||{};try{parent.postMessage({mm:"np",title:t.title||"",artist:t.artist||"",playing:!au.paused},"*")}catch(e){}}
 var cur=null;
-function play(i){if(i<0||i>=list.length)return;idx=i;var t=list[i];cur=t;au.src="/api/music/stream/"+encodeURIComponent(t.id);au.play().catch(function(){});
+function play(i){if(i<0||i>=list.length)return;idx=i;var t=list[i];cur=t;au.src=fresh(t.id)||"/api/music/stream/"+encodeURIComponent(t.id);au.play().catch(function(){});
 $("pl").classList.add("show");$("part").src=t.art||"";$("ptitle").textContent=t.title;$("partist").textContent=t.artist+" on Audius";$("partist").href=t.link||"https://audius.co";render();
-if("mediaSession" in navigator&&window.MediaMetadata){try{navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:"MILAN Music",artwork:t.art?[{src:t.art,sizes:"480x480",type:"image/jpeg"}]:[]})}catch(e){}}post()}
-au.addEventListener("error",function(){var t=cur;if(!t||fell[t.id])return;fell[t.id]=1;au.src="/api/music/audio/"+encodeURIComponent(t.id);au.play().catch(function(){})});
+if("mediaSession" in navigator&&window.MediaMetadata){try{navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:"MILAN Music",artwork:t.art?[{src:t.art,sizes:"480x480",type:"image/jpeg"}]:[]})}catch(e){}}post();pre(list.slice(i+1,i+4).map(function(x){return x.id}))}
+au.addEventListener("error",function(){var t=cur;if(!t)return;var s=String(au.src||"");if(s.indexOf("/api/music/audio/")>=0)return;delete rs[t.id];au.src=(s.indexOf("/api/music/stream/")>=0?"/api/music/audio/":"/api/music/stream/")+encodeURIComponent(t.id);au.play().catch(function(){})});
 au.addEventListener("play",function(){$("play").innerHTML="&#10074;&#10074;";post()});
 au.addEventListener("pause",function(){$("play").innerHTML="&#9654;";post()});
 au.addEventListener("ended",function(){if(list.length)play(idx+1<list.length?idx+1:0)});
