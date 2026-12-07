@@ -790,7 +790,7 @@ Handler.do_POST = _fl_do_POST
 
 
 
-# ---------------- Fortloom agentic core v3 (2026-12-07): plan -> tools -> check -> retry -> answer ----------------
+# ---------------- Fortloom agentic core v3.1 (2026-12-07): plan -> tools -> check -> retry -> answer ----------------
 LEARN_DB = os.path.join(DATA, "fortloom_learn.db")
 _AG_QW = re.compile(r"\b(what|who|whom|whose|when|where|why|how|which|kya|kaun|kab|kahan|kaha|kyun|kaise|kitna|kitne|kitni|konsa|kaunsa)\b|क्या|कौन|कब|कहाँ|कहां|क्यों|कैसे|कितन", re.I)
 _AG_STRONG = re.compile(r"\?\s+(?=\S)|;\s*|\s+(?:and also|also tell me|and then|saath hi)\s+|\s+साथ ही\s+", re.I)
@@ -824,7 +824,7 @@ def _ag_prev_question(msgs, q):
 
 def _ag_wiki_ctx(w):
     box = [l for l in (w.get("infobox") or []) if len(l) > 3][:7]
-    return "Wikipedia article '%s' (read %s):\n%s\n%s" % (w.get("title"), fmt_date(w.get("fetched")), "\n".join(box), (w.get("lead") or "")[:420])
+    return "Wikipedia article '%s' (read %s):\n%s\n%s" % (w.get("title"), fmt_date(w.get("fetched")), "\n".join(box), (w.get("lead") or "")[:320])
 
 
 def _ag_tools(part, lang, prev, milan, add_ctx, add_src):
@@ -866,14 +866,16 @@ def _ag_tools(part, lang, prev, milan, add_ctx, add_src):
         except Exception:
             tr = None
         if tr:
-            add_ctx("Live trends right now:\n" + str(tr[0])[:700])
+            add_ctx("Live trends right now:\n" + "\n".join(l.strip()[:110] for l in str(tr[0]).splitlines() if l.strip())[:520])
             for s in (tr[1] or [])[:2]:
                 if isinstance(s, dict):
                     add_src(s.get("title") or "Trends", s.get("url"))
         use("trends", bool(tr))
+        if tr:
+            return step
     if intent == "fact" or (intent == "chat" and _AG_WHO.search(part) and not _AG_SMALL.search(part)):
         names = []
-        for n in (entity(s_en), entity(p_en)):
+        for n in ((entity(normalize(prev)) if prev else ""), entity(s_en), entity(p_en)):
             n = (n or "").strip()
             if len(n) >= 3 and n not in names:
                 names.append(n)
@@ -887,7 +889,7 @@ def _ag_tools(part, lang, prev, milan, add_ctx, add_src):
                 break
         use("wikipedia", ok)
     if intent == "news" or (intent == "fact" and not step["found"]):
-        k = 4 if intent == "news" else 2
+        k = 3 if intent == "news" else 2
         hits, best = NEWS.search(s_en, k=k)
         if not hits or best < 1.0:
             kw = " ".join(t for t in TOKEN.findall(p_en.lower()) if t not in STOP and t not in GENERIC)
@@ -939,7 +941,7 @@ def _answer_core(body):
     ctx, sources, trace = [], [], []
 
     def add_ctx(c):
-        if c and c not in ctx and len(ctx) < 9:
+        if c and c not in ctx and len(ctx) < 9 and sum(len(x) for x in ctx) + len(c) <= 2200:
             ctx.append(c)
 
     def add_src(title, url):
@@ -964,7 +966,7 @@ def _answer_core(body):
     if miss:
         extra += "- CONTEXT has nothing about: %s. For that part, say plainly that you could not find it yet; do not guess.\n" % "; ".join(miss)
     if prev:
-        extra += "- This is a follow-up to the user's earlier question: %s\n" % prev[:200]
+        extra += "- This is a follow-up to the user's earlier question: %s. Words like he, she, it, his, her, uska, uski, iska, unka refer to: %s. Answer about that, using CONTEXT.\n" % (prev[:200], (entity(normalize(prev)) or prev[:80]))
     system = ("You are Fortloom, the AI assistant built into MILAN (milanlife.in), a privacy-first decentralized social network from India.\n"
               "Rules:\n"
               "- For news, current events, numbers and who holds an office now, use only the facts in CONTEXT. If CONTEXT does not contain the answer, say you do not have that information yet. Never invent names, dates or numbers.\n"
@@ -981,7 +983,7 @@ def _answer_core(body):
                 "cacheable": False, "usage": {}, "took_ms": int((time.time() - t0) * 1000)}
     try:
         temp = max(0.0, min(0.6, float(body.get("temperature") or 0.3)))
-        mt = 340 if len(plan) > 1 else (280 if intent in ("news", "chat", "milan") else 160)
+        mt = 300 if len(plan) > 1 else (280 if intent in ("news", "chat", "milan") else 160)
         r = post_json(LLM_URL, {"model": "fortloom", "messages": chat, "max_tokens": mt, "temperature": temp,
                                 "top_p": 0.9, "repeat_penalty": 1.1, "cache_prompt": True}, 150)
     finally:
