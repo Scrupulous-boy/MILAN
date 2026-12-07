@@ -1,0 +1,9 @@
+[Unit]
+Description=Fortloom predictive model nightly training timer
+
+[Timer]
+OnCalendar=*-*-* 22:10:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

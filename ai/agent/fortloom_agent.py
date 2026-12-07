@@ -1226,6 +1226,101 @@ def _pf_do_POST(self):
 Handler.do_POST = _pf_do_POST
 
 
+# ---- Predictive engine v2: learn which question tends to come next (PyTorch-trained nightly, numpy inference) ----
+_PR = {"mt": None}
+
+
+def _pred_db():
+    con = sqlite3.connect(os.path.join(DATA, "fortloom_learn.db"), timeout=10)
+    con.execute("CREATE TABLE IF NOT EXISTS pairs (ts integer, prev_q text, q text, intent text, entity text)")
+    return con
+
+
+def _pred_log_pair(body):
+    users = [str(m.get("text") or "").strip() for m in (body.get("messages") or []) if isinstance(m, dict) and m.get("role") != "assistant"]
+    users = [u for u in users if u]
+    if not users:
+        return None
+    if body.get("nolog") or len(users) < 2:
+        return users[-1]
+    prev, q = users[-2][:400], users[-1][:400]
+
+    def work():
+        try:
+            q_en = normalize(q)
+            it = classify(q, q_en)
+            en = (entity(q_en) or "").strip() if (it in ("fact", "news") or _AG_WHO.search(q)) else ""
+            con = _pred_db()
+            with con:
+                con.execute("INSERT INTO pairs VALUES (?, ?, ?, ?, ?)", (int(time.time()), prev, q, it, en[:80]))
+                con.execute("DELETE FROM pairs WHERE ts < ?", (int(time.time()) - 30 * 86400,))
+            con.close()
+        except Exception:
+            pass
+    threading.Thread(target=work, daemon=True).start()
+    return q
+
+
+def _pred_model():
+    p = os.path.join(DATA, "fortloom_predict.npz")
+    try:
+        mt = os.path.getmtime(p)
+    except OSError:
+        return None
+    if mt != _PR["mt"]:
+        z = np.load(p, allow_pickle=False)
+        _PR.update(mt=mt, layers=[(z["W%d" % i], z["b%d" % i]) for i in range(int(z["n_layers"]))],
+                   classes=[str(c) for c in z["classes"]], E=z["mem_E"], nxt=[str(x) for x in z["mem_next"]])
+    return _PR
+
+
+def predict_next(q):
+    m = _pred_model()
+    if not m:
+        return None
+    e = np.asarray(embed([q])[0], dtype=np.float32)
+    h = e
+    for i, (W, b) in enumerate(m["layers"]):
+        h = h @ W + b
+        if i < len(m["layers"]) - 1:
+            h = np.maximum(0.0, h)
+    p = np.exp(h - h.max())
+    p /= p.sum()
+    k = int(p.argmax())
+    sims = m["E"] @ e
+    ents = []
+    for i in np.argsort(-sims)[:6]:
+        if sims[i] >= 0.80 and m["nxt"][i] and m["nxt"][i] not in ents:
+            ents.append(m["nxt"][i])
+    return {"intent": m["classes"][k], "p": round(float(p[k]), 3), "entities": ents[:2]}
+
+
+def _pred_after(q):
+    try:
+        r = predict_next(q)
+        if r:
+            for en in r["entities"]:
+                if not _pf_cached(en):
+                    _pf_warm(en)
+    except Exception:
+        pass
+
+
+_pred_core_prev = _answer_core
+
+
+def _answer_core(body, *a, **k):
+    q = None
+    try:
+        q = _pred_log_pair(body)
+    except Exception:
+        pass
+    res = _pred_core_prev(body, *a, **k)
+    if q and not body.get("nolog"):
+        threading.Thread(target=_pred_after, args=(q,), daemon=True).start()
+    return res
+
+
 def main():
     NEWS.refresh()
     threading.Thread(target=background, daemon=True).start()
