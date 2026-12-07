@@ -1250,6 +1250,8 @@ def _pred_log_pair(body):
             q_en = normalize(q)
             it = classify(q, q_en)
             en = (entity(q_en) or "").strip() if (it in ("fact", "news") or _AG_WHO.search(q)) else ""
+            if prev and _AG_FOLLOW.search(q):
+                en = (entity(normalize(prev)) or "").strip() or en
             con = _pred_db()
             with con:
                 con.execute("INSERT INTO pairs VALUES (?, ?, ?, ?, ?)", (int(time.time()), prev, q, it, en[:80]))
@@ -1319,6 +1321,73 @@ def _answer_core(body, *a, **k):
     if q and not body.get("nolog"):
         threading.Thread(target=_pred_after, args=(q,), daemon=True).start()
     return res
+
+
+# ---- Predictive engine v3: predict rising trends and prepare their knowledge before people ask ----
+_PT_STATS = {"cycles": 0, "warmed": 0, "last": None, "top": []}
+
+
+def predict_rising(limit=8):
+    con = sqlite3.connect("file:%s?mode=ro" % CRAWL_DB, uri=True, timeout=10)
+    try:
+        rows = con.execute("SELECT title, body, published FROM docs WHERE source = ? AND published > ?",
+                           ("MILAN Live trends", int(time.time()) - 24 * 3600)).fetchall()
+    finally:
+        con.close()
+    now, score = time.time(), {}
+    for title, body, pub in rows:
+        t = re.sub(r"\s+", " ", str(title or "")).strip()
+        if not (3 <= len(t) <= 80):
+            continue
+        m = re.search(r"(?:Searched|Trending) in: ([A-Z,]+)", body or "")
+        nc = len(m.group(1).split(",")) if m else 1
+        age_h = max(0.0, (now - float(pub or now)) / 3600.0)
+        s = nc * (2.0 if age_h < 3 else 1.0) / (1.0 + age_h / 6.0)
+        k = t.lower()
+        if k not in score or s > score[k][0]:
+            score[k] = (s, t)
+    return [t for s, t in sorted(score.values(), reverse=True)[:limit]]
+
+
+def _pt_loop():
+    time.sleep(20)
+    while True:
+        try:
+            top = predict_rising(8)
+            _PT_STATS.update(cycles=_PT_STATS["cycles"] + 1, last=int(time.time()), top=top[:5])
+            for t in top:
+                if not _pf_cached(t):
+                    _pf_warm(t)
+                    _PT_STATS["warmed"] += 1
+                    time.sleep(2)
+        except Exception as e:
+            _PT_STATS["error"] = str(e)[:120]
+        time.sleep(1200)
+
+
+threading.Thread(target=_pt_loop, daemon=True).start()
+
+_pt_prev_get = Handler.do_GET
+
+
+def _pt_do_GET(self):
+    if self.path.split("?")[0] != "/predict_stats":
+        return _pt_prev_get(self)
+    try:
+        m = _pred_model()
+        res = {"typing": dict(_PF_STATS), "trends": dict(_PT_STATS), "next_question_model": bool(m),
+               "model_classes": (m or {}).get("classes")}
+    except Exception as e:
+        res = {"error": str(e)[:120]}
+    data = json.dumps(res).encode("utf-8")
+    self.send_response(200)
+    self.send_header("Content-Type", "application/json")
+    self.send_header("Content-Length", str(len(data)))
+    self.end_headers()
+    self.wfile.write(data)
+
+
+Handler.do_GET = _pt_do_GET
 
 
 def main():

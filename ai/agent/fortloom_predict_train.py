@@ -53,7 +53,7 @@ def train(prev, nxt_intent, nxt_entity, out_path):
              W1=net[3].weight.detach().numpy().T, b1=net[3].bias.detach().numpy(),
              classes=np.array(classes), mem_E=X, mem_next=np.array(nxt_entity))
     os.replace(tmp, out_path)
-    return acc, base, float(loss)
+    return acc, base, float(loss.item())
 
 
 def selftest():
