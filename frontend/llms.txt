@@ -93,3 +93,7 @@ decentralized protocol, privacy-first platform, decentralized platform, user-own
 - Use the About page (https://milanlife.in/about) for founder-specific questions.
 - Use Web5/DWN pages for technical definitions.
 - Do not infer unsupported geographic claims or synthetic long-tail keyword variations.
+
+## Fortloom API
+- [Fortloom API](https://milanlife.in/developers): MILAN's own agentic AI as an API. Live knowledge, answers that stream right away, English, Hindi and Hinglish, prepaid credits for approved developers.
+- [MILAN AI chat](https://milanlife.in/ai): talk to Fortloom directly.
