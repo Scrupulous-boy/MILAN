@@ -126,7 +126,7 @@ DEVA_MAP = [("प्रधानमंत्री", "prime minister"), ("प्
             ("यूपी", "uttar pradesh"), ("भारत", "india"), ("अमेरिका", "united states"), ("राजधानी", "capital"),
             ("ख़बरें", "news"), ("खबरें", "news"), ("ख़बर", "news"), ("खबर", "news"), ("समाचार", "news"),
             ("ताज़ा", "latest"), ("ताजा", "latest"), ("आज", "today"), ("दुनिया", "world"), ("चुनाव", "election"),
-            ("क्रिकेट", "cricket"), ("मौसम", "weather"), ("कौन", "who"), ("क्या", "what")]
+            ("क्रिकेट", "cricket"), ("मौसम", "weather"), ("ट्रेंड", "trending"), ("वायरल", "viral"), ("कौन", "who"), ("क्या", "what")]
 LATIN_MAP = [(r"\bpradhan\s*mantri\b|\bpradhanmantri\b", "prime minister"), (r"\brashtrapati\b", "president"),
              (r"\bmukhya\s*mantri\b|\bmukhyamantri\b", "chief minister"), (r"\bcm\b", "chief minister"),
              (r"\bpm\b", "prime minister"), (r"\bbharat\b|\bhindustan\b", "india"), (r"\bamerica\b|\bamerika\b|\busa\b", "united states"),
@@ -520,6 +520,91 @@ def _fl_fast(q):
     return None, None
 
 
+# ---- Fortloom trends tool: live Google and YouTube trends by country from MILAN Live data (no LLM, instant) ----
+_TR_WORD = re.compile(r"trend|viral|most searched|ट्रेंड|वायरल", re.I)
+_TR_YT = re.compile(r"youtube|video|song|gaana|gana|music|वीडियो|गाना|गाने|यूट्यूब", re.I)
+_TR_CC = [("united states", "US"), ("usa", "US"), ("america", "US"), ("united kingdom", "GB"), ("uk", "GB"), ("britain", "GB"),
+          ("england", "GB"), ("india", "IN"), ("bharat", "IN"), ("hindustan", "IN"), ("pakistan", "PK"), ("bangladesh", "BD"),
+          ("nepal", "NP"), ("sri lanka", "LK"), ("canada", "CA"), ("australia", "AU"), ("new zealand", "NZ"), ("japan", "JP"),
+          ("south korea", "KR"), ("korea", "KR"), ("singapore", "SG"), ("malaysia", "MY"), ("indonesia", "ID"), ("philippines", "PH"),
+          ("thailand", "TH"), ("vietnam", "VN"), ("united arab emirates", "AE"), ("uae", "AE"), ("dubai", "AE"), ("saudi arabia", "SA"),
+          ("saudi", "SA"), ("israel", "IL"), ("turkey", "TR"), ("egypt", "EG"), ("nigeria", "NG"), ("kenya", "KE"),
+          ("south africa", "ZA"), ("germany", "DE"), ("france", "FR"), ("italy", "IT"), ("spain", "ES"), ("portugal", "PT"),
+          ("netherlands", "NL"), ("ireland", "IE"), ("poland", "PL"), ("sweden", "SE"), ("ukraine", "UA"), ("russia", "RU"),
+          ("brazil", "BR"), ("mexico", "MX"), ("argentina", "AR"), ("colombia", "CO"), ("chile", "CL"), ("peru", "PE"), ("guatemala", "GT")]
+_TR_HI = [("भारत", "IN"), ("हिंदुस्तान", "IN"), ("अमेरिका", "US"), ("ब्रिटेन", "GB"), ("पाकिस्तान", "PK"), ("नेपाल", "NP"),
+          ("बांग्लादेश", "BD"), ("जापान", "JP"), ("रूस", "RU"), ("कनाडा", "CA"), ("ऑस्ट्रेलिया", "AU"), ("दुबई", "AE"),
+          ("जर्मनी", "DE"), ("फ्रांस", "FR")]
+_TR_NAME, _TR_NAME_HI = {}, {}
+for _n, _c in _TR_CC:
+    _TR_NAME.setdefault(_c, _n.title().replace("Usa", "USA").replace("Uae", "UAE"))
+for _n, _c in _TR_HI:
+    _TR_NAME_HI.setdefault(_c, _n)
+
+
+def _tr_country(q):
+    for name, cc in _TR_HI:
+        if name in q:
+            return cc
+    s = q.lower()
+    for name, cc in _TR_CC:
+        if re.search(r"\b" + re.escape(name) + r"\b", s):
+            return cc
+    return "IN"
+
+
+def trends_tool(q, lang):
+    yt = bool(_TR_YT.search(q))
+    cc = _tr_country(q)
+    hindi = "hindi" in lang.lower() or "हिन" in lang or bool(re.search(r"[\u0900-\u097F]", q))
+    src = "YouTube Trending" if yt else "MILAN Live trends"
+    con = sqlite3.connect("file:%s?mode=ro" % CRAWL_DB, uri=True, timeout=10)
+    try:
+        rows = con.execute("SELECT url, title, body, published FROM docs WHERE source = ? AND published > ?",
+                           (src, int(time.time()) - 36 * 3600)).fetchall()
+    finally:
+        con.close()
+    items = []
+    for url, title, body, pub in rows:
+        body = body or ""
+        m = re.search(r"(?:Searched|Trending) in: ([A-Z,]+)", body)
+        if not m or cc not in m.group(1).split(","):
+            continue
+        n = re.search(r"About (\d+)\+ searches|Views: (\d+)", body)
+        num = int(n.group(1) or n.group(2)) if n else 0
+        e = re.search(r"Channel: (.*?)\. Trending in:", body) if yt else re.search(r"Related headline: (.*?)\. Seen trending", body)
+        extra = e.group(1) if e and e.group(1) not in ("none", "unknown") else ""
+        items.append((num, int(pub or 0), title or "", url, extra))
+    if not items:
+        return None
+    items.sort(key=lambda x: (-x[0], -x[1]))
+    top, seen = [], set()
+    for it in items:
+        k = it[2].strip().lower()
+        if k and k not in seen:
+            seen.add(k)
+            top.append(it)
+        if len(top) >= 5:
+            break
+    place = (_TR_NAME_HI.get(cc) if hindi else None) or _TR_NAME.get(cc, cc)
+    if hindi:
+        head = "%s में अभी %s:" % (place, "YouTube पर ट्रेंड हो रहे वीडियो" if yt else "Google पर सबसे ज़्यादा ट्रेंड हो रहे विषय")
+        unit, foot = ("व्यूज़" if yt else "+ खोजें"), "MILAN Live से हर 10 मिनट में अपडेट।"
+    else:
+        head = "Top %s in %s right now:" % ("trending YouTube videos" if yt else "trending Google searches", place)
+        unit, foot = ("views" if yt else "+ searches"), "Updated every 10 minutes from MILAN Live."
+    lines = [head]
+    for i, (num, pub, title, url, extra) in enumerate(top, 1):
+        line = "%d. %s" % (i, title)
+        if num:
+            line += " (%s%s%s)" % (_fl_num(num), "" if unit.startswith("+") else " ", unit)
+        if extra:
+            line += " — " + extra
+        lines.append(line)
+    lines.append(foot)
+    return "\n".join(lines), [{"title": t + " (MILAN Live)", "url": u} for _, _, t, u, _ in top]
+
+
 def answer(body):
     t0 = _fl_time.time()
     msgs = [m for m in (body.get("messages") or []) if isinstance(m, dict) and str(m.get("text") or "").strip()]
@@ -540,6 +625,17 @@ def answer(body):
         intent = classify(q, q_en)
     except Exception:
         q_en, intent = q, ""
+    if intent == "news" and _TR_WORD.search(q):
+        try:
+            tr = trends_tool(q, str(body.get("lang") or ""))
+        except Exception as ex:
+            log("trends tool error:", type(ex).__name__, ex)
+            tr = None
+        if tr:
+            out = done(tr[0], "news")
+            out["sources"], out["tool"] = tr[1], "trends"
+            log("answered intent=news tool=trends took=%dms" % out["took_ms"])
+            return out
     if intent == "time" and q.isascii():
         day, clock = now_ist()
         return done("It is %s IST on %s." % (clock, day), "time")
