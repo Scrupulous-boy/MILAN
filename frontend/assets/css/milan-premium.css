@@ -29,3 +29,8 @@ html:root body #milanOmniHome{gap:6px!important}
 
 /* OMNI-ICON-2: the icon is a real SVG now; switch off the CSS mask version */
 html:root body:not(.zz):not(#zz):not(#zy):not(#zx) #milanOmniHome button.mohLink.mohLink::after,html:root body:not(.zz):not(#zz):not(#zy):not(#zx) #milanOmniHome button.mohLink.mohLink::before{content:none!important;display:none!important}
+
+/* COMPOSER-ALIGN: tools row starts under the text box, not under the avatar */
+html:root body .composer .composer-row{display:flex!important;align-items:flex-start!important;gap:12px!important}
+html:root body .composer .composer-row>#postText{margin-left:6px!important;min-width:0!important;flex:1 1 auto!important}
+html:root body .composer .composer-bottom{padding-left:58px!important;box-sizing:border-box!important}
