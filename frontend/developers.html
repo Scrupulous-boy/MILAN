@@ -102,7 +102,7 @@ body footer{max-width:1180px;margin:0 auto;padding:28px 24px 40px;border-top:1px
 </style>
 </head>
 <body>
-<header class="dv-top"><div class="dv-in"><a class="dv-brand" href="/"><img src="/assets/milan-logo-circle-216.webp" alt="MILAN" width="30" height="30"><span>MILAN</span><em>Developers</em></a><nav class="dv-nav"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#docs">Docs</a><a href="#access">Account</a><a href="/ai">Try Fortloom</a></nav><a class="dv-cta" href="#access">Get API key</a></div></header>
+<header class="dv-top"><div class="dv-in"><a class="dv-brand" href="/"><img src="/assets/milan-logo-circle-216.webp" alt="MILAN" width="30" height="30"><span>MILAN</span><em>Developers</em></a><nav class="dv-nav"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#cli">CLI</a><a href="#docs">Docs</a><a href="#access">Account</a><a href="/ai">Try Fortloom</a></nav><a class="dv-cta" href="#access">Get API key</a></div></header>
 <main>
 <section class="hero">
   <div class="eyebrow">MILAN Developers</div>
@@ -139,6 +139,16 @@ body footer{max-width:1180px;margin:0 auto;padding:28px 24px 40px;border-top:1px
 <section id="access">
   <h2>Your developer account</h2>
   <div id="fl-app"><div class="card center muted">Loading...</div></div>
+</section>
+
+<section id="cli">
+  <h2>Fortloom in your terminal</h2>
+  <p class="muted">Install once, type <code>fortloom</code>, sign in with your MILAN account in the browser and paste your API key. Answers stream right inside the command prompt.</p>
+  <div class="grid g3" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+    <div class="card"><b>Windows (PowerShell)</b><pre style="white-space:pre-wrap;word-break:break-all;margin-top:10px">irm https://milanlife.in/fortloom/install.ps1 | iex</pre></div>
+    <div class="card"><b>Linux, macOS and WSL</b><pre style="white-space:pre-wrap;word-break:break-all;margin-top:10px">curl -fsSL https://milanlife.in/fortloom/install.sh | sh</pre></div>
+  </div>
+  <p class="muted" style="margin-top:14px">Then open a new terminal and type <code>fortloom</code>. Inside a chat: /balance, /clear, /login, /logout, /exit. Ask once: <code>fortloom "your question"</code></p>
 </section>
 
 <section id="docs">
