@@ -30,9 +30,19 @@
     var l = root.querySelectorAll ? root.querySelectorAll(SEL) : [];
     for (var i = 0; i < l.length; i++) fix(l[i]);
   }
+  function omni() {
+    var b = document.querySelector("#milanOmniHome button.mohLink");
+    if (!b || b.getAttribute("data-si")) return;
+    b.setAttribute("data-si", "1");
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:block;width:20px;height:20px;pointer-events:none"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>';
+    var s = b.style;
+    [["width", "38px"], ["min-width", "38px"], ["max-width", "38px"], ["height", "38px"], ["min-height", "38px"], ["padding", "0"], ["border-radius", "50%"], ["display", "grid"], ["place-items", "center"], ["flex", "none"], ["font-size", "0"], ["line-height", "0"], ["letter-spacing", "0"]].forEach(function (p) { s.setProperty(p[0], p[1], "important"); });
+    b.setAttribute("aria-label", "Search"); b.title = "Search";
+  }
   function run() {
-    scan(document.body);
+    scan(document.body); omni();
     new MutationObserver(function (recs) {
+      omni();
       for (var i = 0; i < recs.length; i++) {
         var r = recs[i];
         if (r.target && r.target.nodeType === 1 && r.target.matches && r.target.matches(SEL)) fix(r.target);
