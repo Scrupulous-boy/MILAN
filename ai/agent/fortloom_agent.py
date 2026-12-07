@@ -1151,6 +1151,81 @@ def wiki_lookup(name):
     return w
 
 
+# ---- Predictive engine v1: guess the question while it is typed, warm knowledge before Enter (no LLM) ----
+_PF_LOCK = threading.Lock()
+_PF_BUSY = set()
+_PF_STATS = {"calls": 0, "warmed": 0, "already": 0}
+
+
+def _pf_cached(name):
+    k = (name or "").strip().lower()
+    with _WK_LOCK:
+        hit = _WK.get(k)
+    return bool(hit and hit[0] > time.time())
+
+
+def _pf_warm(name):
+    k = name.strip().lower()
+    with _PF_LOCK:
+        if k in _PF_BUSY or len(_PF_BUSY) > 4:
+            return
+        _PF_BUSY.add(k)
+    try:
+        wiki_lookup(name)
+        _PF_STATS["warmed"] += 1
+    except Exception:
+        pass
+    finally:
+        with _PF_LOCK:
+            _PF_BUSY.discard(k)
+
+
+def predict_prefetch(text):
+    text = str(text or "")[:300].strip()
+    if len(text) < 4:
+        return {"intent": None, "entity": None, "cached": False, "warming": False}
+    _PF_STATS["calls"] += 1
+    p_en = normalize(text)
+    try:
+        intent = classify(text, p_en)
+    except Exception:
+        intent = "chat"
+    name = ""
+    if intent in ("fact", "news") or (intent == "chat" and _AG_WHO.search(text)):
+        name = (entity(p_en) or "").strip()
+    if len(name) < 3:
+        return {"intent": intent, "entity": None, "cached": False, "warming": False}
+    if _pf_cached(name):
+        _PF_STATS["already"] += 1
+        return {"intent": intent, "entity": name, "cached": True, "warming": False}
+    threading.Thread(target=_pf_warm, args=(name,), daemon=True).start()
+    return {"intent": intent, "entity": name, "cached": False, "warming": True}
+
+
+_pf_prev_post = Handler.do_POST
+
+
+def _pf_do_POST(self):
+    if self.path.split("?")[0] != "/prefetch":
+        return _pf_prev_post(self)
+    try:
+        n = int(self.headers.get("Content-Length") or 0)
+        body = json.loads(self.rfile.read(min(n, 4096)) or b"{}")
+        res, code = predict_prefetch(body.get("text")), 200
+        res["stats"] = dict(_PF_STATS)
+    except Exception as e:
+        res, code = {"error": str(e)[:120]}, 400
+    data = json.dumps(res).encode("utf-8")
+    self.send_response(code)
+    self.send_header("Content-Type", "application/json")
+    self.send_header("Content-Length", str(len(data)))
+    self.end_headers()
+    self.wfile.write(data)
+
+
+Handler.do_POST = _pf_do_POST
+
+
 def main():
     NEWS.refresh()
     threading.Thread(target=background, daemon=True).start()
