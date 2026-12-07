@@ -1057,7 +1057,7 @@ def _answer_core(body):
               "- Be clear and brief: at most 4 sentences, or up to 5 short bullet points for news.\n"
               "- Do not add a sources list or links; the app shows sources.\n"
               "- Reply only in the language named below.\n") + extra + (
-              "\nToday is %s and the time is %s IST. Reply language: %s.\n\nCONTEXT:\n%s" % (day, clock, lang, context))
+              "\nCONTEXT:\n%s\n\nToday is %s and the time is %s IST. Reply language: %s." % (context, day, clock, lang))
     chat = [{"role": "system", "content": system}]
     for m in msgs[-5:-1]:
         chat.append({"role": "assistant" if m.get("role") == "assistant" else "user", "content": str(m["text"])[:500]})
@@ -1388,6 +1388,81 @@ def _pt_do_GET(self):
 
 
 Handler.do_GET = _pt_do_GET
+
+
+# ---- Predictive engine v4: predictive prefill. While the user pauses typing, the LLM reads the prompt in advance
+#      (KV cache, 1 token), so after Enter only the new tail is processed and the first word comes sooner ----
+_PP = {"seq": 0, "last": ("", 0.0), "enabled": True}
+_PP_ONE = threading.Lock()
+_PF_STATS.update(prefill_runs=0, prefill_skipped=0)
+_pp_prev_post_json = post_json
+
+
+def post_json(url, payload, timeout):
+    if url == LLM_URL and getattr(_FL_TLS, "prefill", False):
+        p = dict(payload)
+        p["max_tokens"] = 1
+        p.pop("stream", None)
+        return _pp_prev_post_json(url, p, timeout)
+    return _pp_prev_post_json(url, payload, timeout)
+
+
+def _pp_run(text, seq):
+    time.sleep(0.6)
+    if _PP["seq"] != seq or LLM_LOCK.locked():
+        _PF_STATS["prefill_skipped"] += 1
+        return
+    lt, lts = _PP["last"]
+    if lt == text and time.time() - lts < 60:
+        return
+    if not _PP_ONE.acquire(blocking=False):
+        _PF_STATS["prefill_skipped"] += 1
+        return
+    try:
+        _FL_TLS.prefill = True
+        _FL_TLS.sink = None
+        _FL_TLS.status = None
+        _PP["last"] = (text, time.time())
+        _answer_core({"messages": [{"role": "user", "text": text}], "nolog": True})
+        _PF_STATS["prefill_runs"] += 1
+    except Exception as e:
+        _PF_STATS["prefill_error"] = str(e)[:120]
+    finally:
+        _FL_TLS.prefill = False
+        _PP_ONE.release()
+
+
+_pp_prev_predict = predict_prefetch
+
+
+def predict_prefetch(text):
+    r = _pp_prev_predict(text)
+    t = str(text or "")[:300].strip()
+    if _PP["enabled"] and r.get("intent") in ("fact", "chat", "news") and len(t) >= 10:
+        _PP["seq"] += 1
+        threading.Thread(target=_pp_run, args=(t, _PP["seq"]), daemon=True).start()
+        r["prefill"] = True
+    return r
+
+
+_pp_prev_post = Handler.do_POST
+
+
+def _pp_do_POST(self):
+    if self.path.split("?")[0] != "/prefill_mode":
+        return _pp_prev_post(self)
+    n = int(self.headers.get("Content-Length") or 0)
+    body = json.loads(self.rfile.read(min(n, 200)) or b"{}")
+    _PP["enabled"] = bool(body.get("on", True))
+    data = json.dumps({"prefill": _PP["enabled"]}).encode()
+    self.send_response(200)
+    self.send_header("Content-Type", "application/json")
+    self.send_header("Content-Length", str(len(data)))
+    self.end_headers()
+    self.wfile.write(data)
+
+
+Handler.do_POST = _pp_do_POST
 
 
 def main():
