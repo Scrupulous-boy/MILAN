@@ -106,6 +106,26 @@ RE_TIME = re.compile(r"\b(what time|time now|kitne baje|today'?s date|date today
 RE_NEWS = re.compile(r"\b(news|latest|breaking|headlines?|khabar|khabren|taza|happening|updates?|trend(?:s|ing)?|viral|most searched)\b|ख़बर|खबर|समाचार|ताज़ा|ताजा|ट्रेंड|वायरल", re.I)
 
 
+# ---- deep-learning router: small neural network on bge embeddings, trained by fortloom_router_train.py (PyTorch), run here with numpy ----
+_RT = {"mt": None}
+
+
+def _router_probs(text):
+    p = os.path.join(DATA, "fortloom_router.npz")
+    try:
+        mt = os.path.getmtime(p)
+    except OSError:
+        return None
+    if mt != _RT["mt"]:
+        z = np.load(p, allow_pickle=False)
+        _RT.update(mt=mt, W1=z["W1"], b1=z["b1"], W2=z["W2"], b2=z["b2"], classes=[str(c) for c in z["classes"]])
+    v = np.asarray(embed([text])[0], dtype=np.float32)
+    h = np.maximum(0.0, v @ _RT["W1"] + _RT["b1"])
+    o = h @ _RT["W2"] + _RT["b2"]
+    e = np.exp(o - o.max())
+    return dict(zip(_RT["classes"], e / e.sum()))
+
+
 def classify(q, q_en):
     if RE_TIME.search(q):
         return "time"
@@ -113,8 +133,15 @@ def classify(q, q_en):
         return "math"
     if RE_MILAN.search(q) or re.search(r"\bDID\b", q):
         return "milan"
-    probs = INTENT.predict_proba([q_en + " " + q.lower()])[0]
-    label = INTENT.classes_[int(np.argmax(probs))]
+    text = q_en + " " + q.lower()
+    comb = dict(zip(INTENT.classes_, INTENT.predict_proba([text])[0]))
+    try:
+        rp = _router_probs(text)
+    except Exception:
+        rp = None
+    if rp:
+        comb = {c: 0.5 * comb.get(c, 0.0) + 0.5 * rp.get(c, 0.0) for c in set(comb) | set(rp)}
+    label = max(comb, key=comb.get)
     if RE_NEWS.search(q) and label in ("chat", "fact"):
         label = "news"
     return label
