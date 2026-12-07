@@ -101,3 +101,4 @@ decentralized protocol, privacy-first platform, decentralized platform, user-own
 - [Hindi AI Chatbot](https://milanlife.in/hindi-ai-chatbot)
 - [AI API for India](https://milanlife.in/ai-api-india)
 - [Fortloom CLI](https://milanlife.in/fortloom-cli)
+- [Fortloom predictive AI](https://milanlife.in/fortloom-ai#predictive): predicts the question while it is typed, reads the prompt ahead so the first word can arrive in about 0.2 seconds after a pause, prepares rising trends, and learns follow-up patterns with a PyTorch model.
