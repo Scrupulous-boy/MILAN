@@ -34,3 +34,8 @@ html:root body:not(.zz):not(#zz):not(#zy):not(#zx) #milanOmniHome button.mohLink
 html:root body .composer .composer-row{display:flex!important;align-items:flex-start!important;gap:12px!important}
 html:root body .composer .composer-row>#postText{margin-left:6px!important;min-width:0!important;flex:1 1 auto!important}
 html:root body .composer .composer-bottom{padding-left:58px!important;box-sizing:border-box!important}
+
+/* COMPOSER-ALIGN-2: icons centered in their slots, equal space left and right (replaces the 58px shift) */
+html:root body:not(#zz) .composer .composer-bottom{padding-left:0!important}
+html:root body:not(#zz) .composer .composer-tools{width:100%!important;box-sizing:border-box!important;justify-content:space-between!important;justify-items:center!important;align-items:center!important}
+html:root body:not(#zz) .composer .composer-tools>.tool{justify-self:center!important;margin-left:0!important;margin-right:0!important}
