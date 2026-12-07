@@ -1039,7 +1039,7 @@ def _answer_core(body):
         took = int((time.time() - t0) * 1000)
         tools = [t for s in trace for t in s["tools"]] + ["instant"]
         log("answered brain=instant intent=%s tools=%s took=%dms" % (intent, ",".join(tools), took))
-        turn = _ag_learn((int(time.time()), q[:300], lang[:40], intent, json.dumps(plan, ensure_ascii=False)[:400], ",".join(tools)[:300], len(ctx), 1.0, took, inst[:400]))
+        turn = None if body.get("nolog") else _ag_learn((int(time.time()), q[:300], lang[:40], intent, json.dumps(plan, ensure_ascii=False)[:400], ",".join(tools)[:300], len(ctx), 1.0, took, inst[:400]))
         return {"reply": inst, "sources": sources[:4], "intent": intent, "cacheable": False, "usage": {"prompt_tokens": 0, "completion_tokens": 0},
                 "took_ms": took, "plan": plan, "agent": trace, "grounded": 1.0, "turn": turn, "brain": "instant"}
     context = "\n\n".join("[%d] %s" % (i + 1, c) for i, c in enumerate(ctx)) if ctx else "(none)"
@@ -1079,7 +1079,7 @@ def _answer_core(body):
     grounded = _ag_grounded(reply, context) if ctx else None
     tools = [t for s in trace for t in s["tools"]]
     log("answered intent=%s plan=%d tools=%s context=%d grounded=%s took=%dms" % (intent, len(plan), ",".join(tools) or "-", len(ctx), grounded, took))
-    turn = _ag_learn((int(time.time()), q[:300], lang[:40], intent, json.dumps(plan, ensure_ascii=False)[:400], ",".join(tools)[:300], len(ctx), grounded, took, reply[:400]))
+    turn = None if body.get("nolog") else _ag_learn((int(time.time()), q[:300], lang[:40], intent, json.dumps(plan, ensure_ascii=False)[:400], ",".join(tools)[:300], len(ctx), grounded, took, reply[:400]))
     return {"reply": reply, "sources": sources[:4], "intent": intent, "cacheable": intent in ("milan", "math", "chat") and len(plan) == 1,
             "usage": {"prompt_tokens": u.get("prompt_tokens", 0), "completion_tokens": u.get("completion_tokens", 0)},
             "took_ms": took, "plan": plan, "agent": trace, "grounded": grounded, "turn": turn}

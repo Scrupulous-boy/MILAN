@@ -1092,6 +1092,7 @@ function pushNotify(toDid, kind, fromDid, url) {
   }).catch(function (e) { console.error("pushNotify", e && e.message); });
 }
 require("./milan_billing.js")(app, pool, jwt, JWT_SECRET, fs, path);
+try { require("./fortloom_api.js")(app, pool, jwt, JWT_SECRET); } catch (e) { console.error("Fortloom API disabled:", e && e.message); }
 require("./milan_vitals.js")(app, pool, jwt, JWT_SECRET);
 require("./milan_wallet.js")(app, pool, jwt, JWT_SECRET);
 require("./milan_live.js")(app, pool, jwt, JWT_SECRET);
