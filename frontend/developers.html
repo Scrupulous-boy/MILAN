@@ -142,13 +142,86 @@ body footer{max-width:1180px;margin:0 auto;padding:28px 24px 40px;border-top:1px
 </section>
 
 <section id="cli">
+<style>
+#cli .cli-lead{color:#a9a2c2;max-width:720px;line-height:1.65;margin:0 0 18px}
+#cli .cli-tabs{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);margin:4px 0 14px}
+#cli .cli-tab{background:transparent;border:0;color:#b9b3cf;font-family:inherit;font-weight:600;font-size:14px;padding:10px 16px;border-radius:9px;cursor:pointer;transition:.15s}
+#cli .cli-tab.on{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;box-shadow:0 6px 18px -8px rgba(139,92,246,.8)}
+#cli .cli-steps{display:grid;gap:14px;counter-reset:st}
+#cli .cli-step{position:relative;padding:22px 22px 22px 68px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015))}
+#cli .cli-step::before{counter-increment:st;content:counter(st);position:absolute;left:22px;top:22px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:#fff;background:linear-gradient(135deg,#8b5cf6,#22d3ee)}
+#cli .cli-step h3{margin:3px 0 6px;font-size:17px;color:#fff}
+#cli .cli-step p{margin:0 0 10px;color:#a9a2c2;line-height:1.6}
+#cli .cli-step a{color:#c4b5fd}
+#cli .cli-code{display:flex;align-items:center;gap:10px;background:#0c0a16;border:1px solid rgba(167,139,250,.22);border-radius:12px;padding:9px 9px 9px 16px;margin-top:8px}
+#cli .cli-code code{flex:1;min-width:0;font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#ece9f7;white-space:pre-wrap;word-break:break-all;background:none;border:0;padding:0}
+#cli .cli-code[data-sh="unix"] code::before{content:"$ ";color:#6f6889}
+#cli .cli-code[data-sh="ps"] code::before{content:"PS> ";color:#6f6889}
+#cli .cli-copy{flex:none;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;font-family:inherit;font-weight:600;font-size:12.5px;padding:9px 13px;border-radius:9px;cursor:pointer;transition:.15s;min-width:72px}
+#cli .cli-copy:hover{background:rgba(139,92,246,.4);border-color:rgba(167,139,250,.6)}
+#cli .cli-copy.ok{background:#16a34a;border-color:#16a34a}
+#cli .cli-alt{font-size:13px;color:#7d7696;margin:14px 0 0}
+#cli .cli-desc{display:block;font-size:12.5px;color:#7d7696;margin:5px 0 4px 4px}
+#cli .cli-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:4px 16px}
+@media(max-width:600px){#cli .cli-step{padding:18px 14px}#cli .cli-step::before{position:static;margin-bottom:10px}#cli .cli-tabs{display:flex}#cli .cli-tab{flex:1;padding:10px 8px}}
+</style>
   <h2>Fortloom in your terminal</h2>
-  <p class="muted">Install once, type <code>fortloom</code>, sign in with your MILAN account in the browser and paste your API key. Answers stream right inside the command prompt.</p>
-  <div class="grid g3" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
-    <div class="card"><b>Windows (PowerShell)</b><pre style="white-space:pre-wrap;word-break:break-all;margin-top:10px">irm https://milanlife.in/fortloom/install.ps1 | iex</pre></div>
-    <div class="card"><b>Linux, macOS and WSL</b><pre style="white-space:pre-wrap;word-break:break-all;margin-top:10px">curl -fsSL https://milanlife.in/fortloom/install.sh | sh</pre></div>
+  <p class="cli-lead">Copy one line, paste it in your terminal, and Fortloom is ready. Type <code>fortloom</code>, sign in with your MILAN account and ask anything. Answers stream right inside the command prompt.</p>
+  <div class="cli-tabs" role="tablist"><button class="cli-tab on" type="button" data-os="win">Windows</button><button class="cli-tab" type="button" data-os="unix">macOS, Linux, WSL</button></div>
+  <div class="cli-steps">
+    <div class="cli-step"><h3>Install Fortloom</h3>
+      <div class="cli-pane" data-os="win"><p>Open <b>PowerShell</b> (press Start, type PowerShell) and paste:</p>
+        <div class="cli-code" data-sh="ps"><code>iex (New-Object Net.WebClient).DownloadString('https://milanlife.in/fortloom/install.ps1')</code><button class="cli-copy" type="button">Copy</button></div>
+        <p class="cli-alt">Shorter version for newer PowerShell:</p>
+        <div class="cli-code" data-sh="ps"><code>irm https://milanlife.in/fortloom/install.ps1 | iex</code><button class="cli-copy" type="button">Copy</button></div>
+      </div>
+      <div class="cli-pane" data-os="unix" hidden><p>Open <b>Terminal</b> and paste (needs python3, already on macOS and most Linux):</p>
+        <div class="cli-code" data-sh="unix"><code>curl -fsSL https://milanlife.in/fortloom/install.sh | sh</code><button class="cli-copy" type="button">Copy</button></div>
+        <p class="cli-alt">If your terminal says fortloom is not found, run this once and open a new terminal:</p>
+        <div class="cli-code" data-sh="unix"><code>echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc</code><button class="cli-copy" type="button">Copy</button></div>
+      </div>
+    </div>
+    <div class="cli-step"><h3>Open a new terminal and start</h3>
+      <p>Close the old window, open a new one, and type:</p>
+      <div class="cli-code" data-sh="unix"><code>fortloom</code><button class="cli-copy" type="button">Copy</button></div>
+    </div>
+    <div class="cli-step"><h3>Sign in and paste your API key</h3>
+      <p>Your browser opens this page. Sign in with your MILAN account, copy a key from <a href="#access">Your developer account</a> and paste it in the terminal. Fortloom saves it, so you do this only once. API keys are created after your first recharge.</p>
+    </div>
+    <div class="cli-step"><h3>Useful commands</h3>
+      <div class="cli-grid">
+        <div><div class="cli-code" data-sh="unix"><code>fortloom &quot;What is the capital of India?&quot;</code><button class="cli-copy" type="button">Copy</button></div><span class="cli-desc">Ask once and get the answer</span></div>
+        <div><div class="cli-code" data-sh="unix"><code>fortloom balance</code><button class="cli-copy" type="button">Copy</button></div><span class="cli-desc">See your remaining credits</span></div>
+        <div><div class="cli-code" data-sh="unix"><code>fortloom login</code><button class="cli-copy" type="button">Copy</button></div><span class="cli-desc">Switch to a different API key</span></div>
+        <div><div class="cli-code" data-sh="unix"><code>fortloom logout</code><button class="cli-copy" type="button">Copy</button></div><span class="cli-desc">Remove the saved key from this computer</span></div>
+      </div>
+      <p class="cli-alt">Inside a chat: /balance, /clear for a new conversation, /help, /exit to quit.</p>
+    </div>
   </div>
-  <p class="muted" style="margin-top:14px">Then open a new terminal and type <code>fortloom</code>. Inside a chat: /balance, /clear, /login, /logout, /exit. Ask once: <code>fortloom "your question"</code></p>
+<script>
+(function () {
+  var s = document.getElementById("cli"); if (!s) return;
+  function fallback(t) { var x = document.createElement("textarea"); x.value = t; x.style.position = "fixed"; x.style.opacity = "0"; document.body.appendChild(x); x.select(); try { document.execCommand("copy"); } catch (e) {} document.body.removeChild(x); }
+  function flash(b) { b.textContent = "Copied"; b.classList.add("ok"); setTimeout(function () { b.textContent = "Copy"; b.classList.remove("ok"); }, 1600); }
+  s.addEventListener("click", function (e) {
+    var b = e.target.closest(".cli-copy");
+    if (b) {
+      var t = b.parentNode.querySelector("code").textContent;
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(function () { flash(b); }, function () { fallback(t); flash(b); });
+      else { fallback(t); flash(b); }
+      return;
+    }
+    var tb = e.target.closest(".cli-tab");
+    if (tb) {
+      var k = tb.getAttribute("data-os");
+      Array.prototype.forEach.call(s.querySelectorAll(".cli-tab"), function (x) { x.classList.toggle("on", x === tb); });
+      Array.prototype.forEach.call(s.querySelectorAll(".cli-pane"), function (p) { p.hidden = p.getAttribute("data-os") !== k; });
+    }
+  });
+  var win = /Win/i.test(navigator.platform || navigator.userAgent || "");
+  var first = s.querySelector('.cli-tab[data-os="' + (win ? "win" : "unix") + '"]'); if (first) first.click();
+})();
+</script>
 </section>
 
 <section id="docs">
