@@ -65,13 +65,13 @@ TRAIN = {
              "aaj ki taza khabar", "aaj kya hua", "latest cricket news", "breaking news", "stock market news today",
              "what is happening in the world", "आज की ख़बरें", "ताज़ा समाचार", "duniya mein kya ho raha hai",
              "latest election results", "sensex today", "top headlines", "what is going on in bihar",
-             "latest update on the war", "india news today", "tech news today"],
+             "latest update on the war", "india news today", "tech news today", "what is trending today", "trending topics in india", "top trending searches", "what is viral right now", "trending on youtube", "most popular videos today", "aaj kya trend ho raha hai", "viral khabar", "आज क्या ट्रेंड हो रहा है", "ट्रेंडिंग वीडियो", "what are people searching for", "hot topics today", "latest viral video", "trending songs this week", "what is happening in sports today", "match result today", "gold price today", "weather news today", "petrol price today", "trending in the world"],
     "fact": ["who is the prime minister of india", "who is the president of india", "who is the chief minister of uttar pradesh",
              "pradhan mantri kaun hai", "bharat ke rashtrapati kaun hai", "भारत के प्रधानमंत्री कौन हैं", "capital of france",
              "who is the ceo of google", "who is narendra modi", "population of india", "who won the world cup",
              "who is the governor of rbi", "who is elon musk", "tell me about the taj mahal", "what is the capital of japan",
              "who founded tesla", "up ke cm kaun hai", "who is the us president", "where is mount everest",
-             "who is the chief justice of india"],
+             "who is the chief justice of india", "who is the defence minister of india", "who is the cm of maharashtra", "what is the currency of japan", "who discovered gravity", "who is virat kohli", "how many states in india", "rbi ka governor kaun hai", "who is the president of france", "what is the tallest building in the world", "bharat ka grih mantri kaun hai"],
     "milan": ["what is milan", "what is a dwn", "what is a decentralized identifier", "how much do storage plans cost",
               "is my data private on milan", "how do i upgrade storage", "milan kya hai", "mera data safe hai kya",
               "how to post on milan", "what is chameleon browser", "how does milan chat work", "who founded milan",
@@ -84,7 +84,7 @@ TRAIN = {
     "chat": ["hi", "hello", "how are you", "thank you", "good morning", "tell me a joke", "write a poem about rain",
              "namaste", "kaise ho", "who are you", "what can you do", "help me write an email", "give me motivation",
              "shukriya", "bye", "explain machine learning simply", "what is photosynthesis", "how to learn coding",
-             "suggest a movie", "write a short story"],
+             "suggest a movie", "write a short story", "hey", "good night", "what's up", "i am bored", "write a song about friendship", "teach me english", "how to be productive", "kya haal hai", "make me laugh", "explain gravity like i am five"],
 }
 
 
@@ -103,7 +103,7 @@ INTENT = build_intent_model()
 RE_MATH = re.compile(r"\d+(\.\d+)?\s*([+\-*/x×÷^%]|times|plus|minus|divided by|into|to the power)\s*\d+|square root|\d+\s*ka\s+square", re.I)
 RE_MILAN = re.compile(r"\b(milan|dwn|web5|chameleon|fortloom|milanlife)\b|मिलान", re.I)
 RE_TIME = re.compile(r"\b(what time|time now|kitne baje|today'?s date|date today|aaj ki tar[ie]e?kh|aaj kaun sa din|what day is it)\b|आज की तारीख|कितने बजे", re.I)
-RE_NEWS = re.compile(r"\b(news|latest|breaking|headlines?|khabar|khabren|taza|happening|updates?)\b|ख़बर|खबर|समाचार|ताज़ा|ताजा", re.I)
+RE_NEWS = re.compile(r"\b(news|latest|breaking|headlines?|khabar|khabren|taza|happening|updates?|trend(?:s|ing)?|viral|most searched)\b|ख़बर|खबर|समाचार|ताज़ा|ताजा|ट्रेंड|वायरल", re.I)
 
 
 def classify(q, q_en):
