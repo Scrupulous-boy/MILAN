@@ -789,6 +789,231 @@ def _fl_do_POST(self):
 Handler.do_POST = _fl_do_POST
 
 
+
+# ---------------- Fortloom agentic core v3 (2026-12-07): plan -> tools -> check -> retry -> answer ----------------
+LEARN_DB = os.path.join(DATA, "fortloom_learn.db")
+_AG_QW = re.compile(r"\b(what|who|whom|whose|when|where|why|how|which|kya|kaun|kab|kahan|kaha|kyun|kaise|kitna|kitne|kitni|konsa|kaunsa)\b|क्या|कौन|कब|कहाँ|कहां|क्यों|कैसे|कितन", re.I)
+_AG_STRONG = re.compile(r"\?\s+(?=\S)|;\s*|\s+(?:and also|also tell me|and then|saath hi)\s+|\s+साथ ही\s+", re.I)
+_AG_AND = re.compile(r"\s+(?:and|aur|tatha)\s+|\s+(?:और|तथा)\s+", re.I)
+_AG_FOLLOW = re.compile(r"\b(it|its|he|she|him|her|they|them|that|this|uska|uski|uske|iska|iski|iske|unka|unki|unke|inka|inki|wo|woh|more|detail|details)\b|उसका|उसकी|उसके|इसका|इसकी|इसके|उनका|उनकी|उनके", re.I)
+_AG_WHO = re.compile(r"\b(who|whom|whose|what is|what are|what was|kaun|kya hai|kya tha|kya hota)\b|कौन|क्या है|क्या था", re.I)
+_AG_SMALL = re.compile(r"\b(how are you|kaise ho|kya haal|kya chal|hello|hi|hey|thanks|thank you|shukriya|good (morning|night|evening)|your name|tum kaun|aap kaun|who are you)\b", re.I)
+
+
+def _ag_plan(q):
+    parts = []
+    for p in _AG_STRONG.split(q):
+        p = p.strip(" ?.,!")
+        if not p:
+            continue
+        sub = [s.strip(" ?.,!") for s in _AG_AND.split(p)]
+        if len(sub) > 1 and all(len(s.split()) >= 2 and _AG_QW.search(s) for s in sub):
+            parts.extend(sub)
+        else:
+            parts.append(p)
+    parts = [p for p in parts if len(p) >= 2]
+    return parts[:3] if len(parts) > 1 else [q]
+
+
+def _ag_prev_question(msgs, q):
+    users = [str(m.get("text") or "") for m in msgs[:-1] if m.get("role") != "assistant"]
+    if users and (len(q.split()) <= 5 or _AG_FOLLOW.search(q)):
+        return users[-1][:300]
+    return ""
+
+
+def _ag_wiki_ctx(w):
+    box = [l for l in (w.get("infobox") or []) if len(l) > 3][:7]
+    return "Wikipedia article '%s' (read %s):\n%s\n%s" % (w.get("title"), fmt_date(w.get("fetched")), "\n".join(box), (w.get("lead") or "")[:420])
+
+
+def _ag_tools(part, lang, prev, milan, add_ctx, add_src):
+    p_en = normalize(part)
+    s_en = (normalize(prev) + " " + p_en).strip() if prev else p_en
+    try:
+        intent = classify(part, p_en)
+    except Exception:
+        intent = "chat"
+    step = {"q": part[:90], "intent": intent, "tools": [], "found": False}
+
+    def use(name, ok):
+        step["tools"].append(name + (":ok" if ok else ":miss"))
+        if ok:
+            step["found"] = True
+
+    if intent == "time":
+        day, clock = now_ist()
+        add_ctx("Current date and time in India (IST): %s, %s." % (day, clock))
+        use("clock", True)
+        return step
+    if intent == "math":
+        expr, val = safe_math(part)
+        if expr is not None:
+            add_ctx("Calculator (exact result): %s = %s" % (expr, val))
+        use("calculator", expr is not None)
+        return step
+    if intent == "milan":
+        n = 0
+        for m in milan[:2]:
+            add_ctx("MILAN page '%s':\n%s" % (m.get("title", ""), str(m["text"])[:700]))
+            add_src(m.get("title") or "MILAN", m.get("url"))
+            n += 1
+        use("milan_pages", n > 0)
+        return step
+    if intent == "news" and _TR_WORD.search(part):
+        try:
+            tr = trends_tool(part, lang)
+        except Exception:
+            tr = None
+        if tr:
+            add_ctx("Live trends right now:\n" + str(tr[0])[:700])
+            for s in (tr[1] or [])[:2]:
+                if isinstance(s, dict):
+                    add_src(s.get("title") or "Trends", s.get("url"))
+        use("trends", bool(tr))
+    if intent == "fact" or (intent == "chat" and _AG_WHO.search(part) and not _AG_SMALL.search(part)):
+        names = []
+        for n in (entity(s_en), entity(p_en)):
+            n = (n or "").strip()
+            if len(n) >= 3 and n not in names:
+                names.append(n)
+        ok = False
+        for n in names[:2]:
+            w = wiki_lookup(n)
+            if w:
+                add_ctx(_ag_wiki_ctx(w))
+                add_src(str(w.get("title")) + " - Wikipedia", w.get("url"))
+                ok = True
+                break
+        use("wikipedia", ok)
+    if intent == "news" or (intent == "fact" and not step["found"]):
+        k = 4 if intent == "news" else 2
+        hits, best = NEWS.search(s_en, k=k)
+        if not hits or best < 1.0:
+            kw = " ".join(t for t in TOKEN.findall(p_en.lower()) if t not in STOP and t not in GENERIC)
+            if kw and kw != s_en:
+                h2, b2 = NEWS.search(kw, k=k)
+                step["tools"].append("news_retry")
+                if h2 and b2 > best:
+                    hits, best = h2, b2
+        ok = bool(hits) and (intent == "news" or best > 2.0)
+        if ok:
+            for d in hits[:k]:
+                add_ctx("News from %s, %s: %s. %s" % (d["source"], fmt_date(d["published"]), d["title"], d["body"][:160]))
+                add_src(d["title"] + " (" + d["source"] + ")", d["url"])
+        use("news", ok)
+    return step
+
+
+def _ag_grounded(reply, context):
+    toks = set(re.findall(r"\d[\d,.]*\d|\d{2,}", reply)) | set(re.findall(r"\b[A-Z][a-zA-Z]{3,}\b", reply))
+    toks = {t for t in toks if t.lower() not in ("this", "that", "there", "these", "they", "today", "here", "milan", "fortloom")}
+    if not toks:
+        return None
+    low = context.lower()
+    return round(sum(1 for t in toks if t.lower() in low) / float(len(toks)), 2)
+
+
+def _ag_learn(row):
+    try:
+        import sqlite3
+        c = sqlite3.connect(LEARN_DB, timeout=5)
+        c.execute("create table if not exists turns (ts integer, q text, lang text, intent text, plan text, tools text, n_ctx integer, grounded real, took_ms integer, reply text, feedback integer)")
+        c.execute("insert into turns values (?,?,?,?,?,?,?,?,?,?,NULL)", row)
+        c.execute("delete from turns where ts < ?", (int(time.time()) - 30 * 86400,))
+        c.commit()
+        c.close()
+    except Exception as ex:
+        log("learn log failed:", type(ex).__name__, ex)
+
+
+def _answer_core(body):
+    t0 = time.time()
+    msgs = [m for m in (body.get("messages") or []) if isinstance(m, dict) and str(m.get("text") or "").strip()]
+    if not msgs:
+        raise ValueError("no message")
+    q = str(msgs[-1]["text"]).strip()[:1000]
+    lang = str(body.get("lang") or "the same language as the user")[:80]
+    day, clock = now_ist()
+    milan = [m for m in (body.get("milan") or []) if isinstance(m, dict) and m.get("text")]
+    ctx, sources, trace = [], [], []
+
+    def add_ctx(c):
+        if c and c not in ctx and len(ctx) < 9:
+            ctx.append(c)
+
+    def add_src(title, url):
+        if url and not any(s["url"] == url for s in sources):
+            sources.append({"title": title, "url": url})
+
+    plan = _ag_plan(q)
+    prev = _ag_prev_question(msgs, q) if len(plan) == 1 else ""
+    for part in plan:
+        try:
+            trace.append(_ag_tools(part, lang, prev, milan, add_ctx, add_src))
+        except Exception as ex:
+            log("agent step failed:", type(ex).__name__, str(ex)[:120])
+            trace.append({"q": part[:90], "intent": "chat", "tools": ["error"], "found": False})
+    intents = [s["intent"] for s in trace]
+    intent = "news" if "news" in intents else (intents[0] if intents else "chat")
+    context = "\n\n".join("[%d] %s" % (i + 1, c) for i, c in enumerate(ctx)) if ctx else "(none)"
+    extra = ""
+    if len(plan) > 1:
+        extra += "- The user asked %d things. Answer each one in order as a short numbered list:\n%s\n" % (len(plan), "\n".join("  %d. %s" % (i + 1, p) for i, p in enumerate(plan)))
+    miss = [s["q"] for s in trace if s["intent"] in ("fact", "news") and not s["found"]]
+    if miss:
+        extra += "- CONTEXT has nothing about: %s. For that part, say plainly that you could not find it yet; do not guess.\n" % "; ".join(miss)
+    if prev:
+        extra += "- This is a follow-up to the user's earlier question: %s\n" % prev[:200]
+    system = ("You are Fortloom, the AI assistant built into MILAN (milanlife.in), a privacy-first decentralized social network from India.\n"
+              "Rules:\n"
+              "- For news, current events, numbers and who holds an office now, use only the facts in CONTEXT. If CONTEXT does not contain the answer, say you do not have that information yet. Never invent names, dates or numbers.\n"
+              "- Be clear and brief: at most 4 sentences, or up to 5 short bullet points for news.\n"
+              "- Do not add a sources list or links; the app shows sources.\n"
+              "- Reply only in the language named below.\n") + extra + (
+              "\nToday is %s and the time is %s IST. Reply language: %s.\n\nCONTEXT:\n%s" % (day, clock, lang, context))
+    chat = [{"role": "system", "content": system}]
+    for m in msgs[-5:-1]:
+        chat.append({"role": "assistant" if m.get("role") == "assistant" else "user", "content": str(m["text"])[:500]})
+    chat.append({"role": "user", "content": q})
+    if not LLM_LOCK.acquire(timeout=100):
+        return {"reply": "Fortloom is busy right now. Please try again in a moment.", "sources": [], "intent": intent,
+                "cacheable": False, "usage": {}, "took_ms": int((time.time() - t0) * 1000)}
+    try:
+        temp = max(0.0, min(0.6, float(body.get("temperature") or 0.3)))
+        mt = 340 if len(plan) > 1 else (280 if intent in ("news", "chat", "milan") else 160)
+        r = post_json(LLM_URL, {"model": "fortloom", "messages": chat, "max_tokens": mt, "temperature": temp,
+                                "top_p": 0.9, "repeat_penalty": 1.1, "cache_prompt": True}, 150)
+    finally:
+        LLM_LOCK.release()
+    reply = ((r.get("choices") or [{}])[0].get("message") or {}).get("content", "").strip()
+    reply = re.split(r"\n\s*(?:sources?|स्रोत)\s*:", reply, flags=re.I)[0].strip()
+    u = r.get("usage") or {}
+    took = int((time.time() - t0) * 1000)
+    grounded = _ag_grounded(reply, context) if ctx else None
+    tools = [t for s in trace for t in s["tools"]]
+    log("answered intent=%s plan=%d tools=%s context=%d grounded=%s took=%dms" % (intent, len(plan), ",".join(tools) or "-", len(ctx), grounded, took))
+    _ag_learn((int(time.time()), q[:300], lang[:40], intent, json.dumps(plan, ensure_ascii=False)[:400], ",".join(tools)[:300], len(ctx), grounded, took, reply[:400]))
+    return {"reply": reply, "sources": sources[:4], "intent": intent, "cacheable": intent in ("milan", "math", "chat") and len(plan) == 1,
+            "usage": {"prompt_tokens": u.get("prompt_tokens", 0), "completion_tokens": u.get("completion_tokens", 0)},
+            "took_ms": took, "plan": plan, "agent": trace, "grounded": grounded}
+
+
+_ag_answer_plain = answer
+
+
+def answer(body):
+    try:
+        msgs = [m for m in (body.get("messages") or []) if isinstance(m, dict) and str(m.get("text") or "").strip()]
+        q = str(msgs[-1]["text"]).strip()[:1000] if msgs else ""
+        multi = bool(q) and len(_ag_plan(q)) > 1
+    except Exception:
+        multi = False
+    if multi:
+        return _answer_core(body)
+    return _ag_answer_plain(body)
+
+
 def main():
     NEWS.refresh()
     threading.Thread(target=background, daemon=True).start()
