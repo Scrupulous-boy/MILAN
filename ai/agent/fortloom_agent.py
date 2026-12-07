@@ -830,9 +830,15 @@ def _ag_prev_question(msgs, q):
     return ""
 
 
+def _ag_clean(t):
+    t = re.sub(r"\s*\(([^()]*)\)", lambda m: "" if (re.search(r"[^\x00-\x7f]", m.group(1)) or re.search(r"\b(ISO|IAST|lit\.|pronounced|listen|transl)", m.group(1))) else m.group(0), str(t or ""))
+    return re.sub(r"\s{2,}", " ", t).strip()
+
+
 def _ag_wiki_ctx(w):
-    box = [l for l in (w.get("infobox") or []) if len(l) > 3][:7]
-    return "Wikipedia article '%s' (read %s):\n%s\n%s" % (w.get("title"), fmt_date(w.get("fetched")), "\n".join(box), (w.get("lead") or "")[:320])
+    box = [_ag_clean(l) for l in (w.get("infobox") or []) if len(l) > 3][:7]
+    box = [l for l in box if len(l) > 3 and sum(ord(ch) > 127 for ch in l) <= len(l) * 0.3]
+    return "Wikipedia article '%s' (read %s):\n%s\n%s" % (w.get("title"), fmt_date(w.get("fetched")), "\n".join(box), _ag_clean(w.get("lead") or "")[:320])
 
 
 def _ag_tools(part, lang, prev, milan, add_ctx, add_src, status=None):
