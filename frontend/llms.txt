@@ -97,3 +97,7 @@ decentralized protocol, privacy-first platform, decentralized platform, user-own
 ## Fortloom API
 - [Fortloom API](https://milanlife.in/developers): MILAN's own agentic AI as an API. Live knowledge, answers that stream right away, English, Hindi and Hinglish, prepaid credits for approved developers.
 - [MILAN AI chat](https://milanlife.in/ai): talk to Fortloom directly.
+- [Fortloom AI](https://milanlife.in/fortloom-ai)
+- [Hindi AI Chatbot](https://milanlife.in/hindi-ai-chatbot)
+- [AI API for India](https://milanlife.in/ai-api-india)
+- [Fortloom CLI](https://milanlife.in/fortloom-cli)
