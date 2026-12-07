@@ -127,13 +127,28 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     const st = String(t.status || "").toLowerCase();
     if (st === "success") {
       if (Math.round(Number(t.amt || t.amount || 0) * 100) !== Number(o[0].amount_paise)) { console.error("fortloom payu: amount mismatch", txnid); return go("error"); }
-      const [up] = await pool.execute("UPDATE fl_orders SET status = 'paid', payu_id = ?, paid_at = NOW() WHERE txnid = ? AND status = 'created'", [String(t.mihpayid || "").slice(0, 40), txnid]);
+      const [up] = await pool.execute("UPDATE fl_orders SET status = 'paid', payu_id = ?, paid_at = NOW() WHERE txnid = ? AND status IN ('created', 'failed')", [String(t.mihpayid || "").slice(0, 40), txnid]);
       if (up.affectedRows === 1) await addCredits(o[0].user_id, Number(o[0].credits), "recharge", txnid);
       return go("success");
     }
     if (st === "failure" || st === "failed") { await pool.execute("UPDATE fl_orders SET status = 'failed' WHERE txnid = ? AND status = 'created'", [txnid]); return go("failed"); }
     return go("pending");
   }));
+  // Reconcile: honest customers whose payment was pending or reported late still get their credits, exactly once.
+  async function fl_reconcile() {
+    if (!payOn()) return;
+    const [rows] = await pool.execute("SELECT txnid, user_id, amount_paise, credits FROM fl_orders WHERE status IN ('created', 'failed') AND created_at > NOW() - INTERVAL 3 DAY AND created_at < NOW() - INTERVAL 5 MINUTE ORDER BY created_at DESC LIMIT 20");
+    for (const o of rows) {
+      let t; try { t = await payuVerify(o.txnid); } catch (e) { continue; }
+      if (String(t.status || "").toLowerCase() !== "success") continue;
+      if (Math.round(Number(t.amt || t.amount || 0) * 100) !== Number(o.amount_paise)) { console.error("fortloom reconcile: amount mismatch", o.txnid); continue; }
+      const [up] = await pool.execute("UPDATE fl_orders SET status = 'paid', payu_id = ?, paid_at = NOW() WHERE txnid = ? AND status IN ('created', 'failed')", [String(t.mihpayid || "").slice(0, 40), o.txnid]);
+      if (up.affectedRows === 1) { await addCredits(o.user_id, Number(o.credits), "recharge", o.txnid); console.log("fortloom reconcile: credited late payment", o.txnid); }
+    }
+    console.log("fortloom reconcile: checked", rows.length, "open orders");
+  }
+  setTimeout(() => fl_reconcile().catch(e => console.error("fortloom reconcile:", e.message)), 60 * 1000);
+  setInterval(() => fl_reconcile().catch(e => console.error("fortloom reconcile:", e.message)), 15 * 60 * 1000);
   app.get("/api/fortloom/admin/devs", wrap(async (req, res) => {
     const u = await me(req, res); if (!u) return; if (!isAdmin(u)) return res.status(403).json({ error: "Admins only." });
     const [r] = await pool.execute("SELECT d.user_id, d.status, d.company, d.website, d.use_case, d.created_at, u.name, u.email, COALESCE(c.balance,0) AS balance FROM fl_devs d JOIN users u ON u.id = d.user_id LEFT JOIN fl_credits c ON c.user_id = d.user_id ORDER BY FIELD(d.status,'pending','approved','rejected'), d.created_at DESC LIMIT 200");
