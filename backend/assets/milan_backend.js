@@ -1095,7 +1095,6 @@ require("./milan_billing.js")(app, pool, jwt, JWT_SECRET, fs, path);
 require("./milan_vitals.js")(app, pool, jwt, JWT_SECRET);
 require("./milan_wallet.js")(app, pool, jwt, JWT_SECRET);
 require("./milan_live.js")(app, pool, jwt, JWT_SECRET);
-try { require("./milan_tunes.js")(app, { pool, express, authFromReq, dwnSpaceDir, checkQuota, storageSummary }); } catch (e) { console.error("MILAN Music disabled:", e && e.message); }
 require("./milan_settings.js")(app, pool, jwt, JWT_SECRET, bcrypt);
 require("./milan_rag.js")(app); require("./milan_city.js")(app);
 app.all(/^\/api\//, function (req, res) { res.status(404).json({ error: "Not found" }); });
