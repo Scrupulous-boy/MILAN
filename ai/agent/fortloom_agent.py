@@ -574,18 +574,26 @@ def trends_tool(q, lang):
         num = int(n.group(1) or n.group(2)) if n else 0
         e = re.search(r"Channel: (.*?)\. Trending in:", body) if yt else re.search(r"Related headline: (.*?)\. Seen trending", body)
         extra = e.group(1) if e and e.group(1) not in ("none", "unknown") else ""
-        items.append((num, int(pub or 0), title or "", url, extra))
+        items.append((num, int(pub or 0), title or "", url, extra, len(m.group(1).split(","))))
     if not items:
         return None
-    items.sort(key=lambda x: (-x[0], -x[1]))
-    top, seen = [], set()
-    for it in items:
-        k = it[2].strip().lower()
-        if k and k not in seen:
-            seen.add(k)
-            top.append(it)
-        if len(top) >= 5:
-            break
+    def pick(pool, n, seen):
+        out = []
+        for it in pool:
+            k = it[2].strip().lower()
+            if k and k not in seen:
+                seen.add(k)
+                out.append(it)
+            if len(out) >= n:
+                break
+        return out
+    seen = set()
+    local = sorted([it for it in items if it[5] <= 2], key=lambda x: (-x[0], -x[1]))
+    wide = sorted([it for it in items if it[5] > 2], key=lambda x: (-x[0], -x[1]))
+    top = pick(local, 5, seen)
+    if len(top) < 5:
+        top += pick(wide, 5 - len(top), seen)
+    also = pick(wide, 2, seen)
     place = (_TR_NAME_HI.get(cc) if hindi else None) or _TR_NAME.get(cc, cc)
     if hindi:
         head = "%s में अभी %s:" % (place, "YouTube पर ट्रेंड हो रहे वीडियो" if yt else "Google पर सबसे ज़्यादा ट्रेंड हो रहे विषय")
@@ -594,15 +602,17 @@ def trends_tool(q, lang):
         head = "Top %s in %s right now:" % ("trending YouTube videos" if yt else "trending Google searches", place)
         unit, foot = ("views" if yt else "+ searches"), "Updated every 10 minutes from MILAN Live."
     lines = [head]
-    for i, (num, pub, title, url, extra) in enumerate(top, 1):
+    for i, (num, pub, title, url, extra, ncc) in enumerate(top, 1):
         line = "%d. %s" % (i, title)
         if num:
             line += " (%s%s%s)" % (_fl_num(num), "" if unit.startswith("+") else " ", unit)
         if extra:
             line += " — " + extra
         lines.append(line)
+    if also:
+        lines.append(("कई देशों में भी ट्रेंड: " if hindi else "Also trending across many countries: ") + ", ".join(it[2] for it in also))
     lines.append(foot)
-    return "\n".join(lines), [{"title": t + " (MILAN Live)", "url": u} for _, _, t, u, _ in top]
+    return "\n".join(lines), [{"title": t + " (MILAN Live)", "url": u} for _, _, t, u, _, _ in top]
 
 
 def answer(body):
