@@ -1082,7 +1082,6 @@ app.post(["/auth/reset-password", "/api/auth/reset-password"], async function (r
 
 var milanDwn = require("./milan_posts.js")(app, pool, dwnSpaceDir, path, fs, checkQuota);
 require("./milan_travel.js")(app, milanDwn);
-require("./milan_music.js")(app);
 var milanPush = require("./milan_push.js")(app, pool, spMe);
 function pushNotify(toDid, kind, fromDid, url) {
   if (!milanPush || !toDid || !fromDid) return;
