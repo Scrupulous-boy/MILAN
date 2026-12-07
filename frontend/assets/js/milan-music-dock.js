@@ -5,9 +5,17 @@
   if (window.__mmDock) return; window.__mmDock = 1;
   var ORIGIN = location.origin, inFrame = true, MUSIC = /^\/music(\.html)?\/?$/;
   try { inFrame = window.top !== window.self; } catch (e) {}
+  if (MUSIC.test(location.pathname)) noSideScroll();
   if (inFrame) { if (window.name === "mmDock") embed(); return; }
   if (MUSIC.test(location.pathname)) return;
   host();
+
+  function noSideScroll() {
+    var s = document.createElement("style"); s.id = "mm-noside";
+    s.textContent = "html,body{overflow-x:hidden!important;overflow-x:clip!important;max-width:100%!important;overscroll-behavior-x:none}" +
+      "html{scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0!important;height:0!important;display:none!important}";
+    (document.head || document.documentElement).appendChild(s);
+  }
 
   function embed() {
     try { var rs = history.replaceState.bind(history); history.pushState = function (s, t, u) { return rs(s, t, u); }; } catch (e) {}
