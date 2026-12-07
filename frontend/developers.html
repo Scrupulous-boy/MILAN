@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fortloom API by MILAN: agentic AI for developers</title>
+<meta name="description" content="Fortloom API gives developers MILAN's own agentic AI: live knowledge from Wikipedia, news and trends, streaming answers, and Hindi, Hinglish and English. Prepaid credits, pay with PayU.">
+<link rel="canonical" href="https://milanlife.in/developers">
+<meta property="og:title" content="Fortloom API by MILAN">
+<meta property="og:description" content="Build with MILAN's own agentic AI. Live knowledge, streaming answers, Indian languages.">
+<meta property="og:url" content="https://milanlife.in/developers">
+<meta name="theme-color" content="#0b0618">
+<style>
+:root{--bg:#0b0618;--card:rgba(255,255,255,.045);--line:rgba(167,139,250,.22);--ac:#7c3aed;--ac2:#a855f7;--tx:#f0e6ff;--mut:#b9a8e6;--ok:#86efac;--bad:#fca5a5;--warn:#fcd34d}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#c4b5fd}main{max-width:1080px;margin:0 auto;padding:28px 18px 80px}
+.hero{padding:36px 0 10px}.eyebrow{color:var(--mut);letter-spacing:.14em;text-transform:uppercase;font-size:12px;font-weight:700}
+h1{font-size:clamp(32px,6vw,54px);line-height:1.08;margin:10px 0 14px;background:linear-gradient(90deg,#fff,#c4b5fd 55%,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:clamp(24px,4vw,32px);margin:56px 0 10px}h3{margin:0 0 10px;font-size:19px}
+.lead{font-size:18px;color:#ddd2ff;max-width:760px}.muted{color:var(--mut)}small{color:var(--mut)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--tx)}.btn.sm{padding:7px 12px;font-size:13px;border-radius:10px}.btn.red{background:#7f1d1d}
+.btn:disabled{opacity:.55;cursor:default}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;gap:14px}.g4{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;min-width:0}.center{text-align:center}
+.feat b{display:block;font-size:16px;margin-bottom:4px}.feat p{margin:0;color:var(--mut);font-size:14.5px}
+.pack{position:relative}.pack .price{font-size:30px;font-weight:800}.pack .cr{color:#c4b5fd;font-weight:700}.pack .tag{position:absolute;top:14px;right:14px;font-size:11px;background:var(--ac);padding:3px 9px;border-radius:999px}
+.stat span{color:var(--mut);font-size:13px}.stat b{display:block;font-size:30px;margin:4px 0}
+input,textarea,select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(10,6,25,.7);color:var(--tx);font:inherit}
+textarea{min-height:110px;resize:vertical}label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid rgba(167,139,250,.12);vertical-align:top}th{color:var(--mut);font-weight:600}
+.tblwrap{overflow-x:auto}.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;background:rgba(124,58,237,.18)}
+.pill.paid,.pill.approved{background:rgba(34,197,94,.18);color:var(--ok)}.pill.failed,.pill.rejected{background:rgba(239,68,68,.18);color:var(--bad)}.pill.created,.pill.pending{color:var(--warn)}
+.fl-banner{padding:14px 16px;border-radius:14px;margin:10px 0 0;font-weight:600}.fl-banner.ok{background:rgba(34,197,94,.15);color:var(--ok)}.fl-banner.bad{background:rgba(239,68,68,.15);color:var(--bad)}.fl-banner.warn{background:rgba(234,179,8,.14);color:var(--warn)}
+.newkey{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.35);border-radius:14px;padding:14px;margin:0 0 14px}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}code.k{word-break:break-all;background:rgba(0,0,0,.35);padding:4px 8px;border-radius:8px;display:inline-block;margin:6px 0}
+pre{background:#07040f;border:1px solid var(--line);border-radius:14px;padding:16px;overflow-x:auto;font-size:13.5px;line-height:1.55;margin:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}.tab{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--tx);cursor:pointer;font-weight:600}.tab.on{background:var(--ac);border-color:var(--ac)}
+.codebox{position:relative}.copy{position:absolute;top:10px;right:10px}
+.packpick{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 4px}.packpick button{flex:1 1 150px;text-align:left;padding:12px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--tx);cursor:pointer}
+.packpick button.on{border-color:var(--ac2);background:rgba(124,58,237,.18)}.packpick b{display:block}
+.ep{display:inline-block;font-weight:700;background:rgba(34,211,238,.12);color:#67e8f9;padding:2px 8px;border-radius:8px;margin-right:6px}
+footer{margin-top:60px;color:var(--mut);font-size:13.5px;border-top:1px solid var(--line);padding-top:18px}
+</style>
+</head>
+<body>
+<main>
+<section class="hero">
+  <div class="eyebrow">MILAN Developers</div>
+  <h1>Fortloom API</h1>
+  <p class="lead">Build with MILAN's own agentic AI. Fortloom plans, searches live knowledge, checks what it found and answers, in English, Hindi and Hinglish. One simple API, answers that start streaming right away, and prepaid credits.</p>
+  <div class="row" style="margin-top:18px"><a class="btn" href="#access">Get API access</a><a class="btn ghost" href="#docs">Read the docs</a></div>
+  <div id="fl-banner" class="fl-banner" hidden></div>
+</section>
+
+<section>
+  <h2>What Fortloom does</h2>
+  <div class="grid g4">
+    <div class="card feat"><b>Agentic answers</b><p>Splits a question into parts, picks the right tools, retries when the first search is weak, and says plainly when it could not find something.</p></div>
+    <div class="card feat"><b>Live knowledge</b><p>Wikipedia, Indian and world news, and live trends, refreshed through the day. Office holders are answered instantly from Wikipedia.</p></div>
+    <div class="card feat"><b>Streaming</b><p>Your app sees what Fortloom is doing within a moment, then the answer word by word. Or ask for one complete JSON answer.</p></div>
+    <div class="card feat"><b>Indian languages</b><p>English, Hindi in Devanagari and Hinglish. Fortloom answers in the language of the question.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Pricing</h2>
+  <p class="muted" id="fl-pricenote">Prepaid credits. 1 credit covers up to 1,000 tokens of question and answer together. Instant answers cost 1 credit.</p>
+  <div class="grid g3" id="fl-pricing"><div class="card muted">Loading prices...</div></div>
+</section>
+
+<section id="access">
+  <h2>Your developer account</h2>
+  <div id="fl-app"><div class="card center muted">Loading...</div></div>
+</section>
+
+<section id="docs">
+  <h2>Docs</h2>
+  <div class="card">
+    <h3>Chat endpoint</h3>
+    <p><span class="ep">POST</span><code>https://milanlife.in/api/fortloom/v1/chat</code></p>
+    <p class="muted">Send your key in the header <code>Authorization: Bearer fl_live_...</code>. Keep keys on your server, never in a web page or a mobile app.</p>
+    <div class="tblwrap"><table>
+      <tr><th>Field</th><th>Type</th><th>What it does</th></tr>
+      <tr><td><code>messages</code></td><td>array</td><td>The conversation, oldest first. Each item is <code>{"role":"user"|"assistant","content":"..."}</code>. The last item must be from the user. Up to 8 are used.</td></tr>
+      <tr><td><code>stream</code></td><td>boolean</td><td>Optional. <code>true</code> sends newline-delimited JSON events while Fortloom works.</td></tr>
+      <tr><td><code>lang</code></td><td>string</td><td>Optional. For example <code>"English"</code> or <code>"Hindi in Devanagari script"</code>. By default Fortloom answers in the language of the question.</td></tr>
+      <tr><td><code>temperature</code></td><td>number</td><td>Optional, 0 to 1. Default 0.3.</td></tr>
+    </table></div>
+    <div class="tabs" id="fl-tabs"><button class="tab on" data-tab="curl">curl</button><button class="tab" data-tab="js">JavaScript</button><button class="tab" data-tab="py">Python</button><button class="tab" data-tab="stream">Streaming</button><button class="tab" data-tab="resp">Response</button></div>
+    <div class="codebox"><button class="btn sm ghost copy" id="fl-copycode">Copy</button>
+<pre data-code="curl">curl https://milanlife.in/api/fortloom/v1/chat \
+  -H "Authorization: Bearer $FORTLOOM_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"Who is the prime minister of India?"}]}'</pre>
+<pre data-code="js" hidden>// Node.js 18 or newer
+const r = await fetch("https://milanlife.in/api/fortloom/v1/chat", {
+  method: "POST",
+  headers: {
+    "Authorization": "Bearer " + process.env.FORTLOOM_API_KEY,
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify({ messages: [{ role: "user", content: "Aaj India mein kya trend kar raha hai?" }] })
+});
+const data = await r.json();
+console.log(data.reply, data.usage.credits, data.balance);</pre>
+<pre data-code="py" hidden>import os, requests
+
+r = requests.post(
+    "https://milanlife.in/api/fortloom/v1/chat",
+    headers={"Authorization": "Bearer " + os.environ["FORTLOOM_API_KEY"]},
+    json={"messages": [{"role": "user", "content": "Who is the president of India?"}]},
+    timeout=120,
+)
+print(r.json()["reply"])</pre>
+<pre data-code="stream" hidden>import os, json, requests
+
+with requests.post(
+    "https://milanlife.in/api/fortloom/v1/chat",
+    headers={"Authorization": "Bearer " + os.environ["FORTLOOM_API_KEY"]},
+    json={"messages": [{"role": "user", "content": "What is trending in India and what is the capital of Japan?"}], "stream": True},
+    stream=True, timeout=180,
+) as r:
+    for line in r.iter_lines():
+        if not line:
+            continue
+        ev = json.loads(line)
+        if ev["type"] == "status":
+            print("[" + ev["text"] + "]")
+        elif ev["type"] == "delta":
+            print(ev["text"], end="", flush=True)
+        elif ev["type"] == "done":
+            print("\ncredits used:", ev["usage"]["credits"], "| balance:", ev["balance"])</pre>
+<pre data-code="resp" hidden>{
+  "id": "flc_3f9a...",
+  "model": "fortloom-1",
+  "reply": "The Prime Minister of India is Narendra Modi, in office since 26 May 2014.",
+  "sources": [{ "title": "Prime Minister of India - Wikipedia", "url": "https://en.wikipedia.org/..." }],
+  "usage": { "prompt_tokens": 0, "completion_tokens": 0, "credits": 1 },
+  "balance": 99
+}
+
+Streaming events (one JSON object per line):
+{"type":"status","text":"Searching Wikipedia..."}
+{"type":"delta","text":"The capital"}
+{"type":"done","id":"flc_...","reply":"...","sources":[...],"usage":{...},"balance":98}</pre>
+    </div>
+    <h3 style="margin-top:22px">Balance</h3>
+    <p><span class="ep">GET</span><code>https://milanlife.in/api/fortloom/v1/balance</code> returns <code>{"balance": 98}</code> for the key you send.</p>
+    <h3 style="margin-top:22px">Errors and limits</h3>
+    <div class="tblwrap"><table>
+      <tr><th>Status</th><th>Meaning</th></tr>
+      <tr><td>400</td><td>The request is not valid, for example <code>messages</code> is missing.</td></tr>
+      <tr><td>401</td><td>The key is missing, wrong or revoked.</td></tr>
+      <tr><td>402</td><td>Your credits are used up. Add credits on this page.</td></tr>
+      <tr><td>403</td><td>Developer access for this account is not approved.</td></tr>
+      <tr><td>429</td><td>Too many requests: up to 20 per minute per key, one at a time.</td></tr>
+      <tr><td>503</td><td>Fortloom is busy. Retry after a few seconds.</td></tr>
+    </table></div>
+    <p class="muted">Errors look like <code>{"error":{"type":"no_credits","message":"..."}}</code>. Credits are only charged for successful answers.</p>
+  </div>
+</section>
+
+<footer>
+  <p>Fortloom runs on MILAN's own servers with its own models. No outside AI service sees your requests, and questions sent through the API are not used to train Fortloom.</p>
+  <p>Fortloom can make mistakes. Check important facts before you rely on them. Payments are processed securely by PayU.</p>
+  <p><a href="/">MILAN</a> &middot; <a href="/ai">MILAN AI</a></p>
+</footer>
+</main>
+<script id="fl-js">
+(function () {
+  "use strict";
+  var $ = function (s) { return document.querySelector(s); };
+  var ME = null, PACKS = [], FREE = 0, NEWKEY = "", PICK = "builder";
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function tok() { try { return localStorage.getItem("milan_token") || ""; } catch (e) { return ""; } }
+  function api(path, opt) {
+    opt = opt || {}; opt.headers = Object.assign({ "Content-Type": "application/json" }, opt.headers || {});
+    var t = tok(); if (t) opt.headers.Authorization = "Bearer " + t;
+    return fetch(path, opt).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error((j && (typeof j.error === "string" ? j.error : (j.error && j.error.message))) || ("Request failed (" + r.status + ")"));
+        return j;
+      });
+    });
+  }
+  function money(n) { return "\u20b9" + Number(n).toLocaleString("en-IN"); }
+  function num(n) { return Number(n || 0).toLocaleString("en-IN"); }
+  function when(s) { try { return new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }); } catch (e) { return esc(s); } }
+  var result = new URLSearchParams(location.search).get("result");
+  if (result) {
+    var msg = { success: ["ok", "Payment successful. Your credits have been added."], failed: ["bad", "The payment did not go through. Please try again."],
+      pending: ["warn", "Your payment is still being confirmed. Your credits will appear shortly, so please refresh in a minute."],
+      error: ["bad", "We could not confirm this payment. If money was taken, contact us with your transaction ID."] }[result];
+    if (msg) { var bn = $("#fl-banner"); bn.className = "fl-banner " + msg[0]; bn.textContent = msg[1]; bn.hidden = false; }
+    try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
+  }
+  function renderPricing() {
+    var box = $("#fl-pricing");
+    if (!PACKS.length) { box.innerHTML = '<div class="card muted">Prices could not be loaded. Please refresh.</div>'; return; }
+    var best = PACKS.reduce(function (a, p) { return (!a || p.credits / p.price > a.credits / a.price) ? p : a; }, null);
+    box.innerHTML = PACKS.map(function (p) {
+      return '<div class="card pack">' + (best && p.id === best.id ? '<span class="tag">Best value</span>' : "") + '<h3>' + esc(p.name) + '</h3><div class="price">' + money(p.price) + '</div><div class="cr">' + num(p.credits) + ' credits</div><small>' + money((p.price / p.credits * 1000).toFixed(0)) + ' per 1,000 credits</small></div>';
+    }).join("");
+    if (FREE) $("#fl-pricenote").textContent = "Prepaid credits. 1 credit covers up to 1,000 tokens of question and answer together. Instant answers cost 1 credit. Every approved developer gets " + num(FREE) + " free credits to start.";
+  }
+  function render() {
+    var box = $("#fl-app");
+    if (!tok()) { box.innerHTML = '<div class="card center"><h3>Log in to get started</h3><p class="muted">Fortloom API access is linked to your MILAN account.</p><a class="btn" href="/">Log in to MILAN</a></div>'; return; }
+    api("/api/fortloom/me").then(function (me) { ME = me; draw(); }).catch(function (e) {
+      box.innerHTML = '<div class="card center"><p>' + esc(e.message) + '</p><a class="btn" href="/">Log in to MILAN</a></div>';
+    });
+  }
+  function draw() {
+    var me = ME, box = $("#fl-app");
+    if (!me.isAdmin && (me.status === "none" || me.status === "rejected")) {
+      box.innerHTML = '<form class="card" id="fl-apply"><h3>Apply for API access</h3>' +
+        (me.status === "rejected" ? '<p class="fl-banner bad">Your last application was not approved. You can apply again with more detail.</p>' : '<p class="muted">We approve developers one by one so that Fortloom stays fast for everyone. You will get ' + num(FREE) + ' free credits when approved.</p>') +
+        '<label for="fl-co">Company or project name</label><input id="fl-co" maxlength="120" placeholder="For example: Lucknow Travel App">' +
+        '<label for="fl-web">Website (optional)</label><input id="fl-web" maxlength="200" placeholder="https://">' +
+        '<label for="fl-use">What will you build with Fortloom?</label><textarea id="fl-use" maxlength="1500" placeholder="A few lines about your app, who will use it and roughly how many questions a day."></textarea>' +
+        '<div class="row" style="margin-top:14px"><button class="btn" type="submit">Send application</button><small id="fl-applymsg"></small></div></form>';
+      $("#fl-apply").addEventListener("submit", function (e) {
+        e.preventDefault(); var m = $("#fl-applymsg"); m.textContent = "Sending...";
+        api("/api/fortloom/apply", { method: "POST", body: JSON.stringify({ company: $("#fl-co").value, website: $("#fl-web").value, use_case: $("#fl-use").value }) })
+          .then(render).catch(function (er) { m.textContent = er.message; });
+      });
+      return;
+    }
+    if (!me.isAdmin && me.status === "pending") {
+      box.innerHTML = '<div class="card center"><h3>Your application is under review</h3><p class="muted">We will look at it soon. Come back to this page to see when you are approved.</p></div>'; return;
+    }
+    var u = me.usage30d || { calls: 0, credits: 0 };
+    var keys = (me.keys || []).map(function (k) {
+      return '<tr><td>' + esc(k.name) + '</td><td><code>' + esc(k.prefix) + '...</code></td><td>' + when(k.created_at) + '</td><td>' + (k.last_used ? when(k.last_used) : '<span class="muted">Never</span>') + '</td><td><button class="btn sm red" data-revoke="' + Number(k.id) + '">Revoke</button></td></tr>';
+    }).join("") || '<tr><td colspan="5" class="muted">No keys yet. Create your first key above.</td></tr>';
+    var packs = PACKS.slice(); if (me.testPack) packs.push(me.testPack);
+    if (!packs.some(function (p) { return p.id === PICK; })) PICK = packs.length ? packs[0].id : "";
+    var orders = (me.orders || []).map(function (o) { return '<tr><td>' + when(o.created_at) + '</td><td>' + esc(o.pack) + '</td><td>' + money(o.amount) + '</td><td>' + num(o.credits) + '</td><td><span class="pill ' + esc(o.status) + '">' + esc(o.status) + '</span></td><td><code>' + esc(o.txnid) + '</code></td></tr>'; }).join("") || '<tr><td colspan="6" class="muted">No payments yet.</td></tr>';
+    var ledger = (me.ledger || []).map(function (l) { return '<tr><td>' + when(l.created_at) + '</td><td>' + esc({ welcome: "Welcome credits", recharge: "Recharge", api: "API call" }[l.reason] || l.reason) + '</td><td style="color:' + (l.delta < 0 ? "var(--bad)" : "var(--ok)") + '">' + (l.delta > 0 ? "+" : "") + num(l.delta) + '</td></tr>'; }).join("") || '<tr><td colspan="3" class="muted">Nothing yet.</td></tr>';
+    box.innerHTML =
+      '<div class="grid g3"><div class="card stat"><span>Credit balance</span><b>' + num(me.balance) + '</b><small>credits</small></div>' +
+      '<div class="card stat"><span>Last 30 days</span><b>' + num(u.calls) + '</b><small>API calls, ' + num(u.credits) + ' credits used</small></div>' +
+      '<div class="card stat"><span>Account</span><b style="font-size:20px">' + (me.isAdmin ? "Admin" : "Approved") + '</b><small>' + esc(me.user && me.user.email) + '</small></div></div>' +
+      '<div class="card" style="margin-top:14px"><h3>API keys</h3>' +
+      (NEWKEY ? '<div class="newkey"><b>Your new key. Copy it now, it will not be shown again.</b><br><code class="k" id="fl-keyval">' + esc(NEWKEY) + '</code><div class="row"><button class="btn sm" id="fl-copykey" type="button">Copy key</button></div></div>' : "") +
+      '<form class="row" id="fl-keyform"><input id="fl-keyname" maxlength="60" placeholder="Key name, for example: My app server" style="flex:1 1 260px"><button class="btn" type="submit">Create key</button></form>' +
+      '<div class="tblwrap" style="margin-top:12px"><table><tr><th>Name</th><th>Key</th><th>Created</th><th>Last used</th><th></th></tr>' + keys + '</table></div></div>' +
+      '<div class="card" style="margin-top:14px"><h3>Add credits</h3>' + (me.payments ? "" : '<p class="fl-banner warn">Payments are not open yet.</p>') +
+      '<div class="packpick" id="fl-packs">' + packs.map(function (p) { return '<button type="button" data-pack="' + esc(p.id) + '" class="' + (p.id === PICK ? "on" : "") + '"><b>' + esc(p.name) + '</b>' + money(p.price) + ' for ' + num(p.credits) + ' credits</button>'; }).join("") + '</div>' +
+      '<label for="fl-phone">Mobile number (for PayU)</label><input id="fl-phone" inputmode="tel" maxlength="15" placeholder="10-digit mobile number">' +
+      '<div class="row" style="margin-top:12px"><button class="btn" id="fl-pay" type="button"' + (me.payments ? "" : " disabled") + '>Pay securely with PayU</button><small id="fl-paymsg"></small></div></div>' +
+      '<div class="card" style="margin-top:14px"><h3>Payments</h3><div class="tblwrap"><table><tr><th>Date</th><th>Pack</th><th>Amount</th><th>Credits</th><th>Status</th><th>Transaction</th></tr>' + orders + '</table></div></div>' +
+      '<div class="card" style="margin-top:14px"><h3>Credit history</h3><div class="tblwrap"><table><tr><th>Date</th><th>What</th><th>Credits</th></tr>' + ledger + '</table></div></div>' +
+      (me.isAdmin ? '<div class="card" style="margin-top:14px"><h3>Admin: developer applications</h3><div id="fl-admin" class="muted">Loading...</div></div>' : "");
+    $("#fl-keyform").addEventListener("submit", function (e) {
+      e.preventDefault();
+      api("/api/fortloom/keys", { method: "POST", body: JSON.stringify({ name: $("#fl-keyname").value }) }).then(function (j) { NEWKEY = j.key; render(); }).catch(function (er) { alert(er.message); });
+    });
+    var ck = $("#fl-copykey"); if (ck) ck.addEventListener("click", function () { copy(NEWKEY, ck); });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-revoke]"), function (b) {
+      b.addEventListener("click", function () {
+        if (!confirm("Revoke this key? Apps using it will stop working.")) return;
+        api("/api/fortloom/keys/" + b.getAttribute("data-revoke"), { method: "DELETE" }).then(function () { NEWKEY = ""; render(); }).catch(function (er) { alert(er.message); });
+      });
+    });
+    $("#fl-packs").addEventListener("click", function (e) { var b = e.target.closest("[data-pack]"); if (!b) return; PICK = b.getAttribute("data-pack");
+      Array.prototype.forEach.call(this.querySelectorAll("[data-pack]"), function (x) { x.classList.toggle("on", x === b); }); });
+    $("#fl-pay").addEventListener("click", function () {
+      var m = $("#fl-paymsg"), btn = this; btn.disabled = true; m.textContent = "Opening PayU...";
+      api("/api/fortloom/recharge", { method: "POST", body: JSON.stringify({ pack: PICK, phone: $("#fl-phone").value }) }).then(function (j) {
+        var f = document.createElement("form"); f.method = "POST"; f.action = j.action; f.style.display = "none";
+        Object.keys(j.fields).forEach(function (k) { var i = document.createElement("input"); i.type = "hidden"; i.name = k; i.value = j.fields[k]; f.appendChild(i); });
+        document.body.appendChild(f); f.submit();
+      }).catch(function (er) { m.textContent = er.message; btn.disabled = false; });
+    });
+    if (me.isAdmin) loadAdmin();
+  }
+  function loadAdmin() {
+    api("/api/fortloom/admin/devs").then(function (j) {
+      var rows = (j.devs || []).map(function (d) {
+        return '<tr><td><b>' + esc(d.name) + '</b><br><small>' + esc(d.email) + '</small></td><td>' + esc(d.company) + (d.website ? '<br><small>' + esc(d.website) + '</small>' : "") + '</td><td style="max-width:360px">' + esc(d.use_case) + '</td><td><span class="pill ' + esc(d.status) + '">' + esc(d.status) + '</span><br><small>' + num(d.balance) + ' credits</small></td><td>' +
+          (d.status !== "approved" ? '<button class="btn sm" data-dev="' + Number(d.user_id) + '" data-act="approve">Approve</button> ' : "") + (d.status !== "rejected" ? '<button class="btn sm red" data-dev="' + Number(d.user_id) + '" data-act="reject">Reject</button>' : "") + '</td></tr>';
+      }).join("") || '<tr><td colspan="5" class="muted">No applications yet.</td></tr>';
+      var box = $("#fl-admin"); box.className = "tblwrap";
+      box.innerHTML = '<table><tr><th>Developer</th><th>Project</th><th>Use</th><th>Status</th><th></th></tr>' + rows + '</table>';
+      Array.prototype.forEach.call(box.querySelectorAll("[data-dev]"), function (b) {
+        b.addEventListener("click", function () {
+          api("/api/fortloom/admin/devs/" + b.getAttribute("data-dev"), { method: "POST", body: JSON.stringify({ action: b.getAttribute("data-act") }) }).then(loadAdmin).catch(function (er) { alert(er.message); });
+        });
+      });
+    }).catch(function (er) { $("#fl-admin").textContent = er.message; });
+  }
+  function copy(text, btn) {
+    var done = function () { var t = btn.textContent; btn.textContent = "Copied"; setTimeout(function () { btn.textContent = t; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { prompt("Copy this:", text); });
+    else prompt("Copy this:", text);
+  }
+  $("#fl-tabs").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-tab]"); if (!b) return; var t = b.getAttribute("data-tab");
+    Array.prototype.forEach.call(this.querySelectorAll(".tab"), function (x) { x.classList.toggle("on", x === b); });
+    Array.prototype.forEach.call(document.querySelectorAll("pre[data-code]"), function (p) { p.hidden = p.getAttribute("data-code") !== t; });
+  });
+  $("#fl-copycode").addEventListener("click", function () { var p = document.querySelector("pre[data-code]:not([hidden])"); if (p) copy(p.textContent, this); });
+  fetch("/api/fortloom/packs").then(function (r) { return r.json(); }).then(function (j) { PACKS = j.packs || []; FREE = j.freeCredits || 0; renderPricing(); render(); })
+    .catch(function () { renderPricing(); render(); });
+})();
+</script>
+<script src="/milan-nav.js?v=20261206live1" defer></script>
+</body>
+</html>
