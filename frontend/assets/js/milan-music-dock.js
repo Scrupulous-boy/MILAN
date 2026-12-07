@@ -12,7 +12,8 @@
 
   function noSideScroll() {
     var s = document.createElement("style"); s.id = "mm-noside";
-    s.textContent = "html,body{overflow-x:hidden!important;overflow-x:clip!important;max-width:100%!important;overscroll-behavior-x:none}" +
+    s.textContent = "html:root:root:root:root,html:root body:not(#mmw){width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;background-color:#07040f!important}" +
+      "html,body{overflow-x:hidden!important;overflow-x:clip!important;max-width:100%!important;overscroll-behavior-x:none}" +
       "html{scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0!important;height:0!important;display:none!important}";
     (document.head || document.documentElement).appendChild(s);
   }
@@ -61,7 +62,8 @@
     function build() {
       var s = document.createElement("style"); s.id = "mmd-css";
       s.textContent = ".mmd{position:fixed;z-index:2147483000;display:none;font-family:inherit}" +
-        ".mmd.full{display:flex;flex-direction:column;left:0;top:0;right:0;bottom:0;background:#0b0618}" +
+        ".mmd.full{display:flex;flex-direction:column;left:0;top:0;right:0;bottom:0;width:100vw;height:100vh;height:100dvh;background:#07040f}" +
+        "html.mmd-open,html.mmd-open body{background:#07040f!important}html.mmd-open body > *:not(.mmd){visibility:hidden!important}" +
         ".mmd.mini{display:flex;flex-direction:column;width:200px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));border-radius:14px;overflow:hidden;background:#0b0618;box-shadow:0 12px 36px rgba(0,0,0,.55);border:1px solid rgba(167,139,250,.35)}" +
         ".mmd-view{position:relative;flex:1;min-height:0;background:#000}.mmd.mini .mmd-view{flex:none;height:200px}" +
         ".mmd-view iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0;background:#000}" +
@@ -97,15 +99,16 @@
     }
     function lock(on) { document.documentElement.style.overflow = on ? "hidden" : ""; }
     function full() {
-      if (!root) build(); ensureFrame(); mode = "full"; root.className = "mmd full"; root.removeAttribute("style"); lock(true); send({ mm: "full" });
+      if (!root) build(); ensureFrame(); mode = "full"; root.className = "mmd full"; document.documentElement.classList.add("mmd-open"); root.removeAttribute("style"); lock(true); send({ mm: "full" });
       if (!pushed) push();
     }
     function mini() {
-      if (!root || !frame) return; mode = "mini"; root.className = "mmd mini"; lock(false); send({ mm: "mini" });
+      if (!root || !frame) return; mode = "mini"; root.className = "mmd mini"; document.documentElement.classList.remove("mmd-open"); lock(false); send({ mm: "mini" });
       if (pos) { root.style.left = pos.x + "px"; root.style.top = pos.y + "px"; root.style.right = "auto"; root.style.bottom = "auto"; }
     }
     function close() {
       mode = "closed";
+      document.documentElement.classList.remove("mmd-open");
       if (frame) { try { frame.src = "about:blank"; } catch (e) {} frame.parentNode.removeChild(frame); frame = null; }
       if (root) { root.className = "mmd"; root.removeAttribute("style"); } lock(false);
     }
