@@ -93,6 +93,51 @@ def generate():
         out[k] = clean
     return out
 GEN = generate()
+# ---- learn from MILAN AI users: thumbs-up answers become training data, some go to a live held-out set ----
+LEARN = os.path.join(DATA, 'fortloom_learn.db'); HELD_LIVE = os.path.join(DATA, 'fortloom_heldout_live.json'); REPORT = os.path.join(DATA, 'fortloom_feedback_report.txt')
+USER, _rows, _low = {}, [], []
+try:
+    import sqlite3, hashlib
+    _c = sqlite3.connect('file:%s?mode=ro' % LEARN, uri=True)
+    _rows = _c.execute("select q, intent, plan, tools, grounded, feedback, reply from turns where feedback is not null").fetchall()
+    _low = _c.execute("select q, intent, tools, grounded, reply from turns where ts > ? and grounded is not null order by grounded asc limit 10", (int(time.time()) - 86400,)).fetchall()
+    _c.close()
+except Exception as _e:
+    print('no feedback data yet (%s)' % type(_e).__name__)
+try:
+    held_live = [tuple(x) for x in json.load(open(HELD_LIVE, encoding='utf-8'))]
+except Exception:
+    held_live = []
+hl_set = {q.strip().lower() for q, _ in held_live}
+up = dn = 0; bad = []
+for q, intent, plan, tools, grounded, fb, reply in _rows:
+    try:
+        parts = json.loads(plan or '[]')
+    except Exception:
+        parts = []
+    if fb == 1:
+        up += 1
+        k = (q or '').strip().lower()
+        if len(parts) == 1 and intent in TRAIN and 3 <= len(k) <= 200 and k not in held_set and k not in hl_set:
+            if int(hashlib.md5(k.encode('utf-8')).hexdigest(), 16) % 5 == 0:
+                held_live.append((q.strip(), intent)); hl_set.add(k)
+            else:
+                USER.setdefault(intent, []).append(q.strip())
+    elif fb == -1:
+        dn += 1; bad.append((q, intent, tools, grounded, (reply or '')[:160]))
+json.dump([list(x) for x in held_live], open(HELD_LIVE, 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+for k, v in USER.items():
+    for q in v:
+        GEN.setdefault(k, []).extend([q] * 3)
+held = held + [x for x in held_live if x[0].strip().lower() not in held_set]
+with open(REPORT, 'w', encoding='utf-8') as f:
+    f.write('Fortloom feedback report %s\nthumbs up: %d | thumbs down: %d | new training questions: %d | live held-out size: %d\n\n' % (time.strftime('%Y-%m-%d %H:%M'), up, dn, sum(len(v) for v in USER.values()), len(held_live)))
+    for q, intent, tools, g, rep in bad[-50:]:
+        f.write('DOWN | intent=%s | tools=%s | grounded=%s\n  Q: %s\n  A: %s\n\n' % (intent, tools, g, (q or '')[:160], rep))
+    f.write('--- lowest grounded answers in the last 24h ---\n')
+    for q, intent, tools, g, rep in _low:
+        f.write('LOW %s | intent=%s | tools=%s\n  Q: %s\n  A: %s\n\n' % (g, intent, tools, (q or '')[:160], (rep or '')[:160]))
+print('user feedback: %d up, %d down -> %d new training questions, live held-out %d (report: %s)' % (up, dn, sum(len(v) for v in USER.values()), len(held_live), REPORT))
 classes = sorted(TRAIN)
 def to_xy(rows_by_class):
     T, Y = [], []
