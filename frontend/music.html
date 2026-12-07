@@ -1,2 +1,89 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>MILAN</title><meta name="robots" content="noindex"><link rel="canonical" href="https://milanlife.in/"><meta http-equiv="refresh" content="0; url=/"><script>location.replace("/")</script></head><body><a href="/">Go to MILAN</a></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MILAN Music</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#07060d">
+<link rel="icon" href="/favicon.ico">
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;min-height:100%;background:#07060d;color:#ece9f7;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+body{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.top{position:sticky;top:0;z-index:5;background:rgba(7,6,13,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);padding:calc(12px + env(safe-area-inset-top)) 14px 10px;border-bottom:1px solid rgba(255,255,255,.06)}
+.row{display:flex;align-items:center;gap:10px}
+.back{color:#c4b5fd;font-size:20px;width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:rgba(255,255,255,.06);border:0;cursor:pointer}
+h1{margin:0;font-size:20px;letter-spacing:-.01em;background:linear-gradient(90deg,#fff,#c4b5fd);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:12px;color:#8f88a8}.sub a{color:#a78bfa}
+.search{margin-top:10px;width:100%;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:#fff;font-size:16px;outline:0}
+.search:focus{border-color:#8b5cf6}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#cfc9e6;font-size:14px;cursor:pointer}
+.chip.on{background:linear-gradient(135deg,#8b5cf6,#6d28d9);border-color:transparent;color:#fff}
+.list{padding:6px 8px}
+.tr{display:flex;align-items:center;gap:12px;padding:8px;border-radius:12px;cursor:pointer}
+.tr:active,.tr:hover{background:rgba(255,255,255,.05)}.tr.on{background:rgba(139,92,246,.18)}
+.tr img,.ph{width:52px;height:52px;border-radius:10px;object-fit:cover;flex:none;background:#1b1530}
+.ti{flex:1;min-width:0}.ti b{display:block;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ti span{display:block;font-size:13px;color:#9a93b5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.du{font-size:12px;color:#7d7696}
+.msg{padding:40px 20px;text-align:center;color:#8f88a8}
+.pl{position:fixed;left:0;right:0;bottom:0;z-index:10;background:linear-gradient(180deg,rgba(22,17,40,.97),rgba(10,8,20,.99));border-top:1px solid rgba(167,139,250,.25);padding:8px 12px calc(10px + env(safe-area-inset-bottom));display:none}
+.pl.show{display:block}
+.pr{width:100%;height:4px;-webkit-appearance:none;appearance:none;background:rgba(255,255,255,.14);border-radius:4px;outline:0;margin:0 0 8px}
+.pr::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#a78bfa}
+.pi{display:flex;align-items:center;gap:10px}
+.pi img{width:46px;height:46px;border-radius:9px;object-fit:cover;background:#1b1530}
+.pt{flex:1;min-width:0}.pt b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pt a{font-size:12px;color:#a78bfa;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.cb{flex:none;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:#fff;font-size:15px;cursor:pointer}
+.cb.main{width:50px;height:50px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);font-size:17px}
+</style>
+</head>
+<body>
+<div class="top">
+ <div class="row"><button class="back" id="back" aria-label="Back">&larr;</button><div style="flex:1;min-width:0"><h1>MILAN Music</h1><div class="sub">Music by independent artists on <a href="https://audius.co" target="_blank" rel="noopener">Audius</a></div></div></div>
+ <input class="search" id="q" type="search" placeholder="Search songs or artists" autocomplete="off">
+ <div class="chips" id="chips"></div>
+</div>
+<div class="list" id="list"><div class="msg">Loading music...</div></div>
+<div class="pl" id="pl">
+ <input class="pr" id="pr" type="range" min="0" max="1000" value="0" aria-label="Seek">
+ <div class="pi"><img id="part" alt=""><div class="pt"><b id="ptitle"></b><a id="partist" target="_blank" rel="noopener"></a></div>
+ <button class="cb" id="prev" aria-label="Previous">&#9664;&#9664;</button><button class="cb main" id="play" aria-label="Play">&#9654;</button><button class="cb" id="next" aria-label="Next">&#9654;&#9654;</button></div>
+</div>
+<audio id="au" preload="none"></audio>
+<script>
+(function(){
+var EMBED=/[?&]embed=1/.test(location.search)&&window.parent!==window;
+var $=function(i){return document.getElementById(i)},au=$("au"),list=[],idx=-1,fell={};
+var GENRES=[["Trending",""],["Lo-Fi","Lo-Fi"],["Electronic","Electronic"],["Hip-Hop","Hip-Hop/Rap"],["Pop","Pop"],["Ambient","Ambient"],["Acoustic","Acoustic"],["Desi","q:desi"]];
+function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function fmt(s){s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+":"+("0"+s%60).slice(-2)}
+function render(){if(!list.length){$("list").innerHTML='<div class="msg">No songs found.</div>';return}
+$("list").innerHTML=list.map(function(t,i){return '<div class="tr'+(i===idx?' on':'')+'" data-i="'+i+'">'+(t.art?'<img loading="lazy" src="'+esc(t.art)+'" alt="">':'<div class="ph"></div>')+'<div class="ti"><b>'+esc(t.title)+'</b><span>'+esc(t.artist)+'</span></div><div class="du">'+fmt(t.duration)+'</div></div>'}).join("")}
+function load(url){$("list").innerHTML='<div class="msg">Loading music...</div>';fetch(url).then(function(r){return r.json()}).then(function(d){list=d.tracks||[];idx=-1;render();if(d.error&&!list.length)$("list").innerHTML='<div class="msg">'+esc(d.error)+'</div>'}).catch(function(){$("list").innerHTML='<div class="msg">Music is not reachable right now.</div>'})}
+$("chips").innerHTML=GENRES.map(function(g,i){return '<button class="chip'+(i===0?' on':'')+'" data-g="'+esc(g[1])+'">'+esc(g[0])+'</button>'}).join("");
+$("chips").addEventListener("click",function(e){var b=e.target.closest(".chip");if(!b)return;[].forEach.call($("chips").children,function(c){c.classList.toggle("on",c===b)});var g=b.getAttribute("data-g");$("q").value="";load(g.indexOf("q:")===0?"/api/music/search?q="+encodeURIComponent(g.slice(2)):"/api/music/trending"+(g?"?genre="+encodeURIComponent(g):""))});
+var tm;$("q").addEventListener("input",function(){clearTimeout(tm);var v=this.value.trim();tm=setTimeout(function(){if(v.length>=2)load("/api/music/search?q="+encodeURIComponent(v));else if(!v)load("/api/music/trending")},350)});
+$("list").addEventListener("click",function(e){var r=e.target.closest(".tr");if(r)play(+r.getAttribute("data-i"))});
+function post(){if(!EMBED)return;var t=list[idx]||{};try{parent.postMessage({mm:"np",title:t.title||"",artist:t.artist||"",playing:!au.paused},"*")}catch(e){}}
+var cur=null;
+function play(i){if(i<0||i>=list.length)return;idx=i;var t=list[i];cur=t;au.src="/api/music/stream/"+encodeURIComponent(t.id);au.play().catch(function(){});
+$("pl").classList.add("show");$("part").src=t.art||"";$("ptitle").textContent=t.title;$("partist").textContent=t.artist+" on Audius";$("partist").href=t.link||"https://audius.co";render();
+if("mediaSession" in navigator&&window.MediaMetadata){try{navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:"MILAN Music",artwork:t.art?[{src:t.art,sizes:"480x480",type:"image/jpeg"}]:[]})}catch(e){}}post()}
+au.addEventListener("error",function(){var t=cur;if(!t||fell[t.id])return;fell[t.id]=1;au.src="/api/music/audio/"+encodeURIComponent(t.id);au.play().catch(function(){})});
+au.addEventListener("play",function(){$("play").innerHTML="&#10074;&#10074;";post()});
+au.addEventListener("pause",function(){$("play").innerHTML="&#9654;";post()});
+au.addEventListener("ended",function(){if(list.length)play(idx+1<list.length?idx+1:0)});
+au.addEventListener("timeupdate",function(){if(au.duration)$("pr").value=Math.round(au.currentTime/au.duration*1000)});
+$("pr").addEventListener("input",function(){if(au.duration)au.currentTime=this.value/1000*au.duration});
+$("play").addEventListener("click",function(){if(!cur)return play(0);au.paused?au.play():au.pause()});
+$("next").addEventListener("click",function(){if(list.length)play(idx+1<list.length?idx+1:0)});
+$("prev").addEventListener("click",function(){if(au.currentTime>3)au.currentTime=0;else if(list.length)play(idx>0?idx-1:0)});
+if("mediaSession" in navigator){var ms=navigator.mediaSession;try{ms.setActionHandler("play",function(){au.play()});ms.setActionHandler("pause",function(){au.pause()});ms.setActionHandler("nexttrack",function(){$("next").click()});ms.setActionHandler("previoustrack",function(){$("prev").click()});ms.setActionHandler("seekto",function(d){if(d&&d.seekTime!=null)au.currentTime=d.seekTime})}catch(e){}}
+$("back").addEventListener("click",function(){if(EMBED){try{parent.postMessage({mm:"min"},"*")}catch(e){}}else location.href="/app"});
+window.addEventListener("message",function(e){if(e.source!==parent||!e.data)return;if(e.data.mm==="toggle"&&cur){au.paused?au.play():au.pause()}if(e.data.mm==="stop")au.pause()});
+load("/api/music/trending");
+})();
+</script>
+</body>
+</html>
