@@ -830,14 +830,42 @@ def _ag_prev_question(msgs, q):
     return ""
 
 
+_AG_PAST = re.compile(r"\b(first|former|previous|last|earlier|was|were|history|list|all|pehle|pehla|purane|1947)\b|पहले|पूर्व", re.I)
+_AG_IAST = re.compile(r"[āīūṛṝḷṅṭḍṇśṣṃḥēō]")
+
+
+def _ag_instant(part, p_en, w, lang):
+    """Answer 'who holds office X now' straight from the Wikipedia infobox, without the LLM."""
+    mo = re.search(OFFICES, p_en, re.I)
+    if _AG_PAST.search(part) or not mo:
+        return None
+    title = _ag_clean(w.get("title") or "")
+    if mo.group(1).lower() not in title.lower():
+        return None
+    for l in (w.get("infobox") or [])[:12]:
+        m = re.match(r"\s*Incumbent\s+(.+?)\s+since\s+(.+?)\s*$", str(l))
+        if m:
+            name, since = _ag_clean(m.group(1)), _ag_clean(m.group(2))
+            if not (2 < len(name) < 60) or _AG_IAST.search(name) or not since:
+                return None
+            lg = (lang or "").lower()
+            if lg.startswith("hinglish"):
+                return "%s abhi %s hain, %s se." % (title, name, since)
+            if lg.startswith("hindi"):
+                return "%s इस समय %s हैं (%s से)।" % (title, name, since)
+            return "The %s is %s, in office since %s." % (title, name, since)
+    return None
+
+
 def _ag_clean(t):
     t = re.sub(r"\s*\(([^()]*)\)", lambda m: "" if (re.search(r"[^\x00-\x7f]", m.group(1)) or re.search(r"\b(ISO|IAST|lit\.|pronounced|listen|transl)", m.group(1))) else m.group(0), str(t or ""))
+    t = re.sub(r"\S*[āīūṛṝḷṅṭḍṇśṣṃḥēō]\S*", "", t)
     return re.sub(r"\s{2,}", " ", t).strip()
 
 
 def _ag_wiki_ctx(w):
     box = [_ag_clean(l) for l in (w.get("infobox") or []) if len(l) > 3][:7]
-    box = [l for l in box if len(l) > 3 and sum(ord(ch) > 127 for ch in l) <= len(l) * 0.3]
+    box = [l for l in box if len(l) > 3 and sum(ord(ch) > 127 for ch in l) <= len(l) * 0.3 and not l.lower().startswith(("logo", "flag", "emblem", "seal"))]
     return "Wikipedia article '%s' (read %s):\n%s\n%s" % (w.get("title"), fmt_date(w.get("fetched")), "\n".join(box), _ag_clean(w.get("lead") or "")[:320])
 
 
@@ -901,6 +929,9 @@ def _ag_tools(part, lang, prev, milan, add_ctx, add_src, status=None):
             w = wiki_lookup(n)
             if w:
                 add_ctx(_ag_wiki_ctx(w))
+                inst = _ag_instant(part, p_en, w, lang)
+                if inst:
+                    step["instant"] = inst
                 add_src(str(w.get("title")) + " - Wikipedia", w.get("url"))
                 ok = True
                 break
@@ -997,6 +1028,20 @@ def _answer_core(body):
     status("Writing the answer...")
     intents = [s["intent"] for s in trace]
     intent = "news" if "news" in intents else (intents[0] if intents else "chat")
+    inst = trace[0].get("instant") if (len(plan) == 1 and trace and not prev) else None
+    if inst:
+        sink = getattr(_FL_TLS, "sink", None)
+        if sink:
+            try:
+                sink(inst)
+            except Exception:
+                pass
+        took = int((time.time() - t0) * 1000)
+        tools = [t for s in trace for t in s["tools"]] + ["instant"]
+        log("answered brain=instant intent=%s tools=%s took=%dms" % (intent, ",".join(tools), took))
+        turn = _ag_learn((int(time.time()), q[:300], lang[:40], intent, json.dumps(plan, ensure_ascii=False)[:400], ",".join(tools)[:300], len(ctx), 1.0, took, inst[:400]))
+        return {"reply": inst, "sources": sources[:4], "intent": intent, "cacheable": False, "usage": {"prompt_tokens": 0, "completion_tokens": 0},
+                "took_ms": took, "plan": plan, "agent": trace, "grounded": 1.0, "turn": turn, "brain": "instant"}
     context = "\n\n".join("[%d] %s" % (i + 1, c) for i, c in enumerate(ctx)) if ctx else "(none)"
     extra = ""
     if len(plan) > 1:
