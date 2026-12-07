@@ -169,7 +169,7 @@ module.exports = function (app) {
         if (s && s.url && !seen.has(s.url)) { seen.add(s.url); sources.push({ title: s.title, url: s.url }); }
       }
       const reply = String(fin.reply || fin.answer || fin.text || "").replace(/\n*Sources:[^\n]*$/i, "").trim();
-      const final = { success: true, reply, sources: sources.slice(0, 4), model: MODEL };
+      const final = { success: true, reply, sources: sources.slice(0, 4), model: MODEL, turn: Number(fin.turn) || null };
       if (ckey && fin.cacheable !== false && reply) cacheSet(ckey, final);
       emit(Object.assign({ t: "done" }, final));
       res.end();
@@ -178,6 +178,21 @@ module.exports = function (app) {
       emit({ t: "error", error: "MILAN AI can't answer right now." });
       res.end();
     }
+  });
+
+  const fbHits = new Map();
+  app.post("/api/ai/feedback", async (req, res) => {
+    const b = req.body || {};
+    const turn = Number(b.turn), vote = Number(b.vote);
+    if (!Number.isInteger(turn) || turn <= 0 || (vote !== 1 && vote !== -1)) return res.status(400).json({ success: false });
+    const ip = ipOf(req), now = Date.now(), arr = (fbHits.get(ip) || []).filter(t => now - t < 3600e3);
+    if (arr.length >= 60) return res.status(429).json({ success: false });
+    arr.push(now); fbHits.set(ip, arr); if (fbHits.size > 5000) fbHits.clear();
+    try {
+      const r = await fetch("http://127.0.0.1:7314/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ turn, vote }), signal: AbortSignal.timeout(5000) });
+      const j = await r.json().catch(() => ({}));
+      res.json({ success: !!j.ok });
+    } catch (e) { res.json({ success: false }); }
   });
 
   app.get("/api/ai/rag-status", (req, res) => {

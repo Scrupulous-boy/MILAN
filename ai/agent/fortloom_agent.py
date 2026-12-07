@@ -921,10 +921,12 @@ def _ag_learn(row):
         import sqlite3
         c = sqlite3.connect(LEARN_DB, timeout=5)
         c.execute("create table if not exists turns (ts integer, q text, lang text, intent text, plan text, tools text, n_ctx integer, grounded real, took_ms integer, reply text, feedback integer)")
-        c.execute("insert into turns values (?,?,?,?,?,?,?,?,?,?,NULL)", row)
+        cur = c.execute("insert into turns values (?,?,?,?,?,?,?,?,?,?,NULL)", row)
+        rid = cur.lastrowid
         c.execute("delete from turns where ts < ?", (int(time.time()) - 30 * 86400,))
         c.commit()
         c.close()
+        return rid
     except Exception as ex:
         log("learn log failed:", type(ex).__name__, ex)
 
@@ -995,10 +997,10 @@ def _answer_core(body):
     grounded = _ag_grounded(reply, context) if ctx else None
     tools = [t for s in trace for t in s["tools"]]
     log("answered intent=%s plan=%d tools=%s context=%d grounded=%s took=%dms" % (intent, len(plan), ",".join(tools) or "-", len(ctx), grounded, took))
-    _ag_learn((int(time.time()), q[:300], lang[:40], intent, json.dumps(plan, ensure_ascii=False)[:400], ",".join(tools)[:300], len(ctx), grounded, took, reply[:400]))
+    turn = _ag_learn((int(time.time()), q[:300], lang[:40], intent, json.dumps(plan, ensure_ascii=False)[:400], ",".join(tools)[:300], len(ctx), grounded, took, reply[:400]))
     return {"reply": reply, "sources": sources[:4], "intent": intent, "cacheable": intent in ("milan", "math", "chat") and len(plan) == 1,
             "usage": {"prompt_tokens": u.get("prompt_tokens", 0), "completion_tokens": u.get("completion_tokens", 0)},
-            "took_ms": took, "plan": plan, "agent": trace, "grounded": grounded}
+            "took_ms": took, "plan": plan, "agent": trace, "grounded": grounded, "turn": turn}
 
 
 _ag_answer_plain = answer
@@ -1014,6 +1016,35 @@ def answer(body):
     if multi:
         return _answer_core(body)
     return _ag_answer_plain(body)
+
+
+
+# ---------------- Fortloom feedback: /feedback stores a user's thumbs up/down on an answer ----------------
+_fb_do_POST_prev = Handler.do_POST
+
+
+def _fb_do_POST(self):
+    if self.path.split("?")[0] != "/feedback":
+        return _fb_do_POST_prev(self)
+    try:
+        n = int(self.headers.get("Content-Length") or 0)
+        body = json.loads(self.rfile.read(min(max(n, 0), 2000)).decode("utf-8")) if n > 0 else {}
+        turn, vote = int(body.get("turn")), int(body.get("vote"))
+        if vote not in (1, -1) or turn <= 0:
+            raise ValueError("bad vote")
+        import sqlite3
+        c = sqlite3.connect(LEARN_DB, timeout=5)
+        cur = c.execute("update turns set feedback = ? where rowid = ?", (vote, turn))
+        ok = cur.rowcount == 1
+        c.commit()
+        c.close()
+        log("feedback turn=%d vote=%d ok=%s" % (turn, vote, ok))
+        return self.send_json(200, {"ok": ok})
+    except Exception:
+        return self.send_json(400, {"ok": False, "error": "bad feedback"})
+
+
+Handler.do_POST = _fb_do_POST
 
 
 def main():
