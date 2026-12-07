@@ -42,8 +42,67 @@ pre{background:#07040f;border:1px solid var(--line);border-radius:14px;padding:1
 .ep{display:inline-block;font-weight:700;background:rgba(34,211,238,.12);color:#67e8f9;padding:2px 8px;border-radius:8px;margin-right:6px}
 footer{margin-top:60px;color:var(--mut);font-size:13.5px;border-top:1px solid var(--line);padding-top:18px}
 </style>
+<style id="dev-premium">
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+html body{background:#07060d radial-gradient(900px 520px at 88% -8%,rgba(139,92,246,.24),transparent 60%) no-repeat;color:#e9e6f5;-webkit-font-smoothing:antialiased;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(640px 420px at -8% 18%,rgba(34,211,238,.09),transparent 60%)}
+.dv-top{position:sticky;top:0;z-index:50;background:rgba(7,6,13,.74);-webkit-backdrop-filter:saturate(160%) blur(14px);backdrop-filter:saturate(160%) blur(14px);border-bottom:1px solid rgba(255,255,255,.07)}
+.dv-in{max-width:1180px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:20px}
+.dv-brand{display:flex;align-items:center;gap:10px;color:#fff!important;text-decoration:none!important;font-weight:700;font-size:17px}
+.dv-brand img{border-radius:50%;display:block}
+.dv-brand em{font-style:normal;font-weight:600;font-size:11.5px;color:#c4b5fd;background:rgba(139,92,246,.14);border:1px solid rgba(167,139,250,.32);padding:3px 9px;border-radius:999px}
+.dv-nav{display:flex;gap:2px;margin-left:auto}
+.dv-nav a{color:#b9b3cf!important;text-decoration:none!important;font-size:14px;font-weight:500;padding:8px 12px;border-radius:9px;transition:.15s}
+.dv-nav a:hover{color:#fff!important;background:rgba(255,255,255,.06)}
+.dv-cta{color:#fff!important;text-decoration:none!important;font-size:14px;font-weight:600;padding:9px 16px;border-radius:10px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:0 6px 20px -8px rgba(139,92,246,.7)}
+html body main{max-width:1180px;margin:0 auto;padding:0 24px 24px}
+body main section{padding:64px 0;border-top:1px solid rgba(255,255,255,.06)}
+body main .hero{border-top:0;padding:72px 0 64px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,470px);column-gap:56px;align-items:center}
+body .hero>*{grid-column:1}
+body .hero .hero-code{grid-column:2;grid-row:1/span 6}
+body .hero .eyebrow{justify-self:start;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#c4b5fd;background:rgba(139,92,246,.12);border:1px solid rgba(167,139,250,.28);padding:6px 12px;border-radius:999px}
+body .hero h1{font-size:clamp(42px,6.2vw,72px);line-height:1.02;letter-spacing:-.035em;margin:18px 0 18px;background:linear-gradient(180deg,#fff 35%,#c4b5fd);-webkit-background-clip:text;background-clip:text;color:transparent}
+body .hero .lead{font-size:18px;line-height:1.65;color:#b9b3cf;max-width:560px}
+body .hero .btn{padding:13px 22px;font-size:15px;border-radius:12px}
+body .btn{border-radius:11px;font-weight:600;transition:transform .15s,box-shadow .15s,background .15s}
+body .btn:not(.ghost):not(.red){background:linear-gradient(135deg,#8b5cf6,#6d28d9);border-color:transparent;box-shadow:0 10px 26px -10px rgba(139,92,246,.75)}
+body .btn:not(:disabled):hover{transform:translateY(-1px)}
+body .btn.ghost{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.15)}
+.hero-code{background:linear-gradient(180deg,rgba(24,20,40,.96),rgba(11,9,20,.96));border:1px solid rgba(167,139,250,.24);border-radius:18px;box-shadow:0 34px 90px -34px rgba(139,92,246,.55),inset 0 1px 0 rgba(255,255,255,.05);overflow:hidden;font:13px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.hc-bar{display:flex;align-items:center;gap:6px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.07);color:#8f88a8;font-size:12px}
+.hc-bar i{width:10px;height:10px;border-radius:50%;background:#3a3550}
+.hc-bar i:first-child{background:#f87171}.hc-bar i:nth-child(2){background:#fbbf24}.hc-bar i:nth-child(3){background:#34d399}
+.hc-bar span{margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hc-body{padding:18px 20px;color:#d8d3ea;white-space:pre-wrap;word-break:break-word}
+.hc-k{color:#c4b5fd}.hc-s{color:#86efac}.hc-m{color:#7d7696}.hc-c{color:#67e8f9}
+.hc-cur{display:inline-block;width:7px;height:15px;background:#a78bfa;vertical-align:-2px;margin-left:2px;animation:hcb 1s steps(1) infinite}
+@keyframes hcb{50%{opacity:0}}
+body main h2{font-size:clamp(28px,3.4vw,38px);letter-spacing:-.025em;margin:0 0 22px}
+body .card{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.08);border-radius:16px;transition:border-color .2s,transform .2s,box-shadow .2s}
+body .card.feat{padding:22px}
+body .card.feat:hover{border-color:rgba(167,139,250,.42);transform:translateY(-3px);box-shadow:0 20px 50px -30px rgba(139,92,246,.6)}
+.fi{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;margin-bottom:14px;color:#ddd6fe;background:linear-gradient(135deg,rgba(139,92,246,.35),rgba(34,211,238,.15));border:1px solid rgba(167,139,250,.3)}
+.fi svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body .feat b{font-size:16.5px;color:#fff}
+body .feat p{color:#a9a2c2;line-height:1.6}
+body .pack{border-radius:18px;padding:26px}
+body #fl-pricing .pack:nth-child(2){border-color:rgba(167,139,250,.55);box-shadow:0 26px 70px -34px rgba(139,92,246,.8);background:linear-gradient(180deg,rgba(139,92,246,.14),rgba(255,255,255,.02))}
+body .pack .price{font-size:38px;font-weight:800;letter-spacing:-.03em;color:#fff}
+body input,body textarea,body select{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#fff;transition:border-color .15s,box-shadow .15s}
+body input:focus,body textarea:focus,body select:focus{outline:0;border-color:#8b5cf6;box-shadow:0 0 0 3px rgba(139,92,246,.25)}
+body .tblwrap{overflow-x:auto;border:1px solid rgba(255,255,255,.08);border-radius:14px}
+body th{color:#a9a2c2;font-weight:600}
+body .tabs{gap:4px;border-bottom:1px solid rgba(255,255,255,.08)}
+body .tab.on{color:#fff;border-color:#8b5cf6}
+body pre,body .codebox{border-radius:14px;border:1px solid rgba(255,255,255,.08);background:#0c0a16}
+body footer{max-width:1180px;margin:0 auto;padding:28px 24px 40px;border-top:1px solid rgba(255,255,255,.06);color:#7d7696;text-align:center}
+@media(max-width:1000px){body .g4{grid-template-columns:repeat(2,minmax(0,1fr))}body main .hero{grid-template-columns:1fr}body .hero .hero-code{grid-column:1;grid-row:auto;margin-top:36px}}
+@media(max-width:760px){.dv-nav{display:none}.dv-cta{margin-left:auto}.dv-in{padding:10px 16px}html body main{padding:0 16px 16px}body main section{padding:44px 0}body main .hero{padding:40px 0 44px}body .hero .lead{font-size:16px}body footer{padding:24px 16px 32px}}
+@media(max-width:600px){body .g4,body .g3{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
+<header class="dv-top"><div class="dv-in"><a class="dv-brand" href="/"><img src="/assets/milan-logo-circle-216.webp" alt="MILAN" width="30" height="30"><span>MILAN</span><em>Developers</em></a><nav class="dv-nav"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#docs">Docs</a><a href="#access">Account</a></nav><a class="dv-cta" href="#access">Get API key</a></div></header>
 <main>
 <section class="hero">
   <div class="eyebrow">MILAN Developers</div>
@@ -51,19 +110,27 @@ footer{margin-top:60px;color:var(--mut);font-size:13.5px;border-top:1px solid va
   <p class="lead">Build with MILAN's own agentic AI. Fortloom plans, searches live knowledge, checks what it found and answers, in English, Hindi and Hinglish. One simple API, answers that start streaming right away, and prepaid credits.</p>
   <div class="row" style="margin-top:18px"><a class="btn" href="#access">Get API access</a><a class="btn ghost" href="#docs">Read the docs</a></div>
   <div id="fl-banner" class="fl-banner" hidden></div>
+  <div class="hero-code" aria-hidden="true"><div class="hc-bar"><i></i><i></i><i></i><span>POST /api/fortloom/v1/chat &middot; stream</span></div><div class="hc-body"><span class="hc-m"># ask in English, Hindi or Hinglish</span>
+<span class="hc-k">ask</span>    "What is the capital of India?"
+
+<span class="hc-c">status</span> planning the answer
+<span class="hc-c">status</span> checking live knowledge
+<span class="hc-s">answer</span> New Delhi is the capital of India.<span class="hc-cur"></span>
+
+<span class="hc-m">done &middot; 1 credit</span></div></div>
 </section>
 
-<section>
+<section id="features">
   <h2>What Fortloom does</h2>
   <div class="grid g4">
-    <div class="card feat"><b>Agentic answers</b><p>Splits a question into parts, picks the right tools, retries when the first search is weak, and says plainly when it could not find something.</p></div>
-    <div class="card feat"><b>Live knowledge</b><p>Wikipedia, Indian and world news, and live trends, refreshed through the day. Office holders are answered instantly from Wikipedia.</p></div>
-    <div class="card feat"><b>Streaming</b><p>Your app sees what Fortloom is doing within a moment, then the answer word by word. Or ask for one complete JSON answer.</p></div>
-    <div class="card feat"><b>Indian languages</b><p>English, Hindi in Devanagari and Hinglish. Fortloom answers in the language of the question.</p></div>
+    <div class="card feat"><span class="fi"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg></span><b>Agentic answers</b><p>Splits a question into parts, picks the right tools, retries when the first search is weak, and says plainly when it could not find something.</p></div>
+    <div class="card feat"><span class="fi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><b>Live knowledge</b><p>Wikipedia, Indian and world news, and live trends, refreshed through the day. Office holders are answered instantly from Wikipedia.</p></div>
+    <div class="card feat"><span class="fi"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><b>Streaming</b><p>Your app sees what Fortloom is doing within a moment, then the answer word by word. Or ask for one complete JSON answer.</p></div>
+    <div class="card feat"><span class="fi"><svg viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M6 5c0 4 3 7 6 8M11 5c0 4-3 7-6 8"/><path d="m13 21 4-9 4 9M14.5 18h5"/></svg></span><b>Indian languages</b><p>English, Hindi in Devanagari and Hinglish. Fortloom answers in the language of the question.</p></div>
   </div>
 </section>
 
-<section>
+<section id="pricing">
   <h2>Pricing</h2>
   <p class="muted" id="fl-pricenote">Prepaid credits. 1 credit covers up to 1,000 tokens of question and answer together. Instant answers cost 1 credit.</p>
   <div class="grid g3" id="fl-pricing"><div class="card muted">Loading prices...</div></div>
@@ -306,6 +373,5 @@ Streaming events (one JSON object per line):
     .catch(function () { renderPricing(); render(); });
 })();
 </script>
-<script src="/milan-nav.js?v=nomusic" defer></script>
 </body>
 </html>
