@@ -1,0 +1,13 @@
+/* MILAN premium: clean outline icons and calmer sizes. Loaded last on /app. */
+.mi{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px;pointer-events:none;display:inline-block}
+.mi-x{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;pointer-events:none!important;margin:0!important;padding:0!important}
+.mi-txt>.mi{margin-right:12px}
+.mi-only>.mi{width:22px;height:22px;margin:0;vertical-align:middle}
+.mi-has{position:relative}
+html body header.topbar #milanHamburger{width:40px!important;height:40px!important;min-width:40px!important;display:inline-grid!important;place-items:center!important;padding:0!important}
+html body header.topbar #milanHamburger>.mi{width:24px;height:24px}
+html body .composer #composerAvatar.mini-avatar.mini-avatar,html body .composer .composer-row>#composerAvatar#composerAvatar{width:40px!important;height:40px!important;min-width:40px!important;font-size:16px!important}
+html body .mini-avatar:not(#composerAvatar){width:36px!important;height:36px!important;min-width:36px!important;font-size:14px!important}
+html body .brand-logo,html body .brand-logo-img{width:34px!important;height:34px!important;min-width:34px!important}
+html body .mtravel-icon{width:36px!important;height:36px!important;font-size:18px!important}
+html body .composer .tool.mi-only{width:38px!important;height:38px!important;min-width:38px!important;display:inline-grid!important;place-items:center!important;padding:0!important}
