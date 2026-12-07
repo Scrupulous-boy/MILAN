@@ -5,7 +5,7 @@ const express = require("express");
 module.exports = function (app, pool, jwt, JWT_SECRET) {
   const SITE = "https://milanlife.in", AGENT = "http://127.0.0.1:7314";
   const env = (k, d) => String(process.env[k] || d || "").trim();
-  const FREE = Math.max(0, parseInt(env("FORTLOOM_FREE_CREDITS", "100"), 10) || 0);
+  const FREE = Math.max(0, parseInt(env("FORTLOOM_FREE_CREDITS", "0"), 10) || 0);
   let PACKS = { starter: { id: "starter", name: "Starter", price: 199, credits: 2000 }, builder: { id: "builder", name: "Builder", price: 499, credits: 6000 }, pro: { id: "pro", name: "Pro", price: 1499, credits: 20000 } };
   try { const p = JSON.parse(env("FORTLOOM_PACKS", "")); if (p && typeof p === "object" && Object.keys(p).length) PACKS = p; } catch (e) {}
   const TEST_PACK = { id: "test", name: "Admin test", price: 1, credits: 10 };
@@ -76,6 +76,7 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
   app.post("/api/fortloom/keys", wrap(async (req, res) => {
     const u = await me(req, res); if (!u) return;
     if (!(await canUse(u))) return res.status(403).json({ error: "Your developer access is not approved yet." });
+    const [pd] = await pool.execute("SELECT 1 FROM fl_orders WHERE user_id = ? AND status = 'paid' LIMIT 1", [u.id]); if (!pd.length) return res.status(402).json({ error: "Recharge credits first. An API key is created only after your first successful payment.", need_payment: true });
     const [n] = await pool.execute("SELECT COUNT(*) AS n FROM fl_keys WHERE user_id = ? AND revoked_at IS NULL", [u.id]);
     if (n[0].n >= 5) return res.status(400).json({ error: "You can have up to 5 active keys. Revoke one first." });
     const key = "fl_live_" + crypto.randomBytes(24).toString("base64url"), name = clean((req.body || {}).name, 60) || "My key";
