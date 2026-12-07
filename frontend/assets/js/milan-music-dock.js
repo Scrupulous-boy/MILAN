@@ -1,0 +1,117 @@
+/* MILAN Music dock. Music opens on top of MILAN's home page and keeps playing in a small floating player
+   when you go back Home. It uses MILAN's existing music page inside a same-site frame. */
+(function () {
+  "use strict";
+  if (window.__mmDock) return; window.__mmDock = 1;
+  var ORIGIN = location.origin, inFrame = true, MUSIC = /^\/music(\.html)?\/?$/;
+  try { inFrame = window.top !== window.self; } catch (e) {}
+  if (inFrame) { if (window.name === "mmDock") embed(); return; }
+  if (MUSIC.test(location.pathname)) return;
+  host();
+
+  function embed() {
+    var st = document.createElement("style");
+    st.textContent = "html.mm-mini,html.mm-mini body{overflow:hidden!important}" +
+      "html.mm-mini #ytwrap{display:block!important;position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;margin:0!important;transform:none!important;z-index:2147483647!important;background:#000!important;visibility:visible!important;opacity:1!important;border-radius:0!important}" +
+      "html.mm-mini #ytwrap iframe{position:absolute!important;left:0!important;top:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important}" +
+      "html.mm-mini.mm-thumb #ytwrap{display:none!important}" +
+      "html.mm-mini.mm-thumb #thumb{display:block!important;position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;object-fit:cover;margin:0!important;border-radius:0!important;z-index:2147483647!important}";
+    (document.head || document.documentElement).appendChild(st);
+    var miniOn = false, last = "";
+    function post(m) { try { window.parent.postMessage(m, ORIGIN); } catch (e) {} }
+    function applyMini() {
+      var h = document.documentElement, w = document.getElementById("ytwrap");
+      h.classList.toggle("mm-mini", miniOn);
+      h.classList.toggle("mm-thumb", miniOn && (!w || w.style.display === "none") && !!document.getElementById("thumb"));
+    }
+    window.addEventListener("message", function (e) {
+      if (e.origin !== ORIGIN || !e.data || !e.data.mm) return;
+      if (e.data.mm === "mini" || e.data.mm === "full") { miniOn = e.data.mm === "mini"; applyMini(); }
+      else if (e.data.mm === "toggle") { var b = document.getElementById("playBtn"); if (b) b.click(); }
+    });
+    document.addEventListener("click", function (e) {
+      var a = e.target && e.target.closest ? e.target.closest("a[href]") : null; if (!a) return;
+      var u; try { u = new URL(a.getAttribute("href"), location.href); } catch (x) { return; }
+      if (!/^https?:$/.test(u.protocol) || (u.origin === ORIGIN && MUSIC.test(u.pathname))) return;
+      e.preventDefault(); e.stopPropagation();
+      if (u.origin !== ORIGIN) window.open(u.href, "_blank", "noopener"); else post({ mm: "go", href: u.href });
+    }, true);
+    setInterval(function () {
+      if (miniOn) applyMini();
+      var t = document.getElementById("npTitle"), b = document.getElementById("playBtn");
+      var m = { mm: "np", title: t ? (t.textContent || "").trim() : "", playing: !!b && /\u23F8/.test(b.textContent || "") };
+      var k = m.title + "|" + m.playing; if (k !== last) { last = k; post(m); }
+    }, 1000);
+    post({ mm: "ready" });
+  }
+
+  function host() {
+    var root = null, frame = null, titleEl = null, playEl = null, mode = "closed", pushed = false, pos = null;
+    function send(m) { try { if (frame && frame.contentWindow) frame.contentWindow.postMessage(m, ORIGIN); } catch (e) {} }
+    function build() {
+      var s = document.createElement("style"); s.id = "mmd-css";
+      s.textContent = ".mmd{position:fixed;z-index:2147483000;display:none;font-family:inherit}" +
+        ".mmd.full{display:flex;flex-direction:column;left:0;top:0;right:0;bottom:0;background:#0b0618}" +
+        ".mmd.mini{display:flex;flex-direction:column;width:200px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));border-radius:14px;overflow:hidden;background:#0b0618;box-shadow:0 12px 36px rgba(0,0,0,.55);border:1px solid rgba(167,139,250,.35)}" +
+        ".mmd-top{display:none}.mmd.full .mmd-top{display:flex;align-items:center;gap:10px;min-height:48px;padding:env(safe-area-inset-top,0px) 10px 0;background:#120a26;color:#f0e6ff;border-bottom:1px solid rgba(167,139,250,.2)}" +
+        ".mmd-sp{flex:1}.mmd-home{background:rgba(124,58,237,.18);border:1px solid rgba(167,139,250,.35);color:#f0e6ff;border-radius:10px;padding:7px 12px;font-weight:700;cursor:pointer;font-size:14px}" +
+        ".mmd-view{position:relative;flex:1;min-height:0;background:#000}.mmd.mini .mmd-view{flex:none;height:200px}" +
+        ".mmd-view iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0;background:#000}" +
+        ".mmd-tap{display:none}.mmd.mini .mmd-tap{display:block;position:absolute;left:0;top:0;right:0;bottom:0;z-index:2;cursor:pointer}" +
+        ".mmd-bar{display:none}.mmd.mini .mmd-bar{display:flex;align-items:center;gap:4px;height:44px;padding:0 4px 0 10px;background:#120a26;color:#f0e6ff;touch-action:none;cursor:grab}" +
+        ".mmd-t{flex:1;min-width:0;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+        ".mmd-b{background:transparent;border:0;color:#f0e6ff;font-size:15px;width:32px;height:32px;border-radius:8px;cursor:pointer;flex:none}";
+      document.head.appendChild(s);
+      root = document.createElement("div"); root.className = "mmd"; root.setAttribute("role", "dialog"); root.setAttribute("aria-label", "MILAN Music");
+      root.innerHTML = '<div class="mmd-top"><button type="button" class="mmd-home" data-a="home">\u2304 Home</button><b>Music</b><span class="mmd-sp"></span><button type="button" class="mmd-b" data-a="close" aria-label="Stop music and close">\u2715</button></div>' +
+        '<div class="mmd-view"><div class="mmd-tap" data-a="expand" aria-label="Open music"></div></div>' +
+        '<div class="mmd-bar"><span class="mmd-t">MILAN Music</span><button type="button" class="mmd-b" data-a="toggle" aria-label="Play or pause">\u25B6</button><button type="button" class="mmd-b" data-a="expand" aria-label="Open music">\u2922</button><button type="button" class="mmd-b" data-a="close" aria-label="Stop music">\u2715</button></div>';
+      document.body.appendChild(root);
+      titleEl = root.querySelector(".mmd-t"); playEl = root.querySelector('[data-a="toggle"]');
+      var bar = root.querySelector(".mmd-bar"), drag = null, moved = false;
+      root.addEventListener("pointerdown", function () { moved = false; }, true);
+      bar.addEventListener("pointerdown", function (e) { if (e.target.closest("button")) return; var r = root.getBoundingClientRect();
+        drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY }; try { bar.setPointerCapture(e.pointerId); } catch (x) {} });
+      bar.addEventListener("pointermove", function (e) { if (!drag) return;
+        if (Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) > 5) moved = true; if (!moved) return;
+        var w = root.offsetWidth, h = root.offsetHeight;
+        pos = { x: Math.max(4, Math.min(window.innerWidth - w - 4, e.clientX - drag.dx)), y: Math.max(4, Math.min(window.innerHeight - h - 4, e.clientY - drag.dy)) };
+        root.style.left = pos.x + "px"; root.style.top = pos.y + "px"; root.style.right = "auto"; root.style.bottom = "auto"; });
+      ["pointerup", "pointercancel"].forEach(function (n) { bar.addEventListener(n, function () { drag = null; }); });
+      root.addEventListener("click", function (e) { var b = e.target.closest("[data-a]"); if (!b || moved) return; var a = b.getAttribute("data-a");
+        if (a === "home") goHome(); else if (a === "close") close(); else if (a === "expand") full(); else if (a === "toggle") send({ mm: "toggle" }); });
+    }
+    function ensureFrame() {
+      if (frame) return;
+      frame = document.createElement("iframe"); frame.name = "mmDock"; frame.title = "MILAN Music";
+      frame.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen"); frame.src = "/music";
+      root.querySelector(".mmd-view").appendChild(frame);
+    }
+    function lock(on) { document.documentElement.style.overflow = on ? "hidden" : ""; }
+    function full() {
+      if (!root) build(); ensureFrame(); mode = "full"; root.className = "mmd full"; root.removeAttribute("style"); lock(true); send({ mm: "full" });
+      if (!pushed) { try { history.pushState({ mmDock: 1 }, ""); pushed = true; } catch (e) {} }
+    }
+    function mini() {
+      if (!root || !frame) return; mode = "mini"; root.className = "mmd mini"; lock(false); send({ mm: "mini" });
+      if (pos) { root.style.left = pos.x + "px"; root.style.top = pos.y + "px"; root.style.right = "auto"; root.style.bottom = "auto"; }
+    }
+    function goHome() { if (pushed) history.back(); else mini(); }
+    function close() {
+      var wasFull = mode === "full"; mode = "closed";
+      if (frame) { try { frame.src = "about:blank"; } catch (e) {} frame.parentNode.removeChild(frame); frame = null; }
+      if (root) { root.className = "mmd"; root.removeAttribute("style"); } lock(false);
+      if (pushed && wasFull) { pushed = false; try { history.back(); } catch (e) {} }
+    }
+    window.addEventListener("popstate", function () { if (pushed) { pushed = false; if (mode === "full") mini(); } });
+    window.addEventListener("message", function (e) {
+      if (!frame || e.source !== frame.contentWindow || e.origin !== ORIGIN || !e.data || !e.data.mm) return;
+      var d = e.data;
+      if (d.mm === "ready") send({ mm: mode === "mini" ? "mini" : "full" });
+      else if (d.mm === "np") { titleEl.textContent = d.title || "MILAN Music"; playEl.textContent = d.playing ? "\u275A\u275A" : "\u25B6"; }
+      else if (d.mm === "go") { var u; try { u = new URL(d.href); } catch (x) { return; } if (u.origin !== ORIGIN) return;
+        if (/^\/(app(\.html)?)?\/?$/.test(u.pathname) && !u.hash) goHome(); else location.href = u.href; }
+    });
+    window.MilanMusicDock = { open: function () { try { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); } catch (e) {} full(); return true; }, mini: mini, close: close };
+  }
+})();

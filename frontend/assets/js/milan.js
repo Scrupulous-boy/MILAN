@@ -746,7 +746,7 @@ var API_BASE = "/api";
               (i.preventDefault(), e("/app"));
           })),
           t('.icon-btn[title="Chat"]', () => e("/chat")),
-          t('.icon-btn[title="Music"]', () => e("/music")),
+          t('.icon-btn[title="Music"]', () => (window.MilanMusicDock ? window.MilanMusicDock.open() : e("/music"))),
           document
             .querySelectorAll(".nav button, .m8-nav button")
             .forEach((i) => {
@@ -757,7 +757,7 @@ var API_BASE = "/api";
                   i.addEventListener("click", () => e("/chat"))),
                 o.includes("Music") &&
                   ((i.dataset.navBound = "1"),
-                  i.addEventListener("click", () => e("/music"))));
+                  i.addEventListener("click", () => (window.MilanMusicDock ? window.MilanMusicDock.open() : e("/music")))));
             }));
       };
     document.readyState === "loading"

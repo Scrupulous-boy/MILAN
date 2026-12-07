@@ -400,7 +400,7 @@ window.milanOpenComposer=function(){
       if(txt.indexOf("Messages")>=0){var m=document.getElementById("messagesNavBtn"); if(m) m.click(); return;}
       if(txt.indexOf("Edit Profile")>=0){var e2=document.getElementById("editProfileBtn"); if(e2) e2.click(); return;}
       if(txt.indexOf("Travel")>=0){var tr=document.getElementById("milanTravelBtn"); if(tr) tr.click(); return;}
-      if(txt.indexOf("Music")>=0){window.location.href="/music.html";return;}
+      if(txt.indexOf("Music")>=0){(window.MilanMusicDock?window.MilanMusicDock.open():window.location.href="/music.html");return;}
       var btns=document.querySelectorAll(".leftRail .nav button");
       for(var i=0;i<btns.length;i++){ if(btns[i].textContent.trim()===txt){btns[i].click(); break;}}
     });
