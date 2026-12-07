@@ -16,3 +16,8 @@ html body .composer .tool.mi-only{width:38px!important;height:38px!important;min
 html body.map #map-bg .map-blob,html body.map #map-bg .map-grid,html body.map .brand-text-inner strong,html body .milan-avatar-upload:before,html body.map .milan-avatar-upload-icon,html body.map .nav button.accent,html body.map #milanHomeIntro .heroIntro:after,html body.map #milanHomeIntro .heroIntro h1,html body .right-card .empty:after,html body:before,html body.map:before,html body.app-ready:after,html body .brand img,html body .hero:before,html body .badge,html body .tag,html body .status,html body .pill,html body .milan-feed-header:after,html body .empty:after,html body .ma-fab,html body .mcm-fab,html body .mlz-fab,html body #milan-flow-btn,html body #milan-fab-top,html body .milan-container:before,html body .logo-center,::-webkit-scrollbar-thumb{animation:none!important}
 html body .card,html body .post,html body .composer,html body .milan-home-feed,html body #milanHomeFeed,html body .sidebar,html body .right-card,html body .quickCard,html body .rightBox,html body .postMetrics button,html body .m5-bridge,html body.map .card,html body.app-ready .card,html body.map #milanHomeIntro .heroIntro,html body .milan-container{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html body.map #map-bg{will-change:auto}
+
+/* Search box icon */
+html body .search{position:relative}
+html body .search>.si{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;opacity:.55;pointer-events:none;z-index:1}
+html body .search>#globalSearch{padding-left:36px!important}
