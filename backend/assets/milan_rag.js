@@ -159,6 +159,7 @@ module.exports = function (app) {
           let ev;
           try { ev = JSON.parse(line); } catch (e) { continue; }
           if (ev.t === "delta") emit({ t: "delta", text: String(ev.text || "") });
+          else if (ev.t === "status") emit({ t: "status", text: String(ev.text || "").slice(0, 120) });
           else if (ev.t === "done") fin = ev;
           else if (ev.t === "error") { emit({ t: "error", error: ev.error || "Fortloom could not answer right now." }); return res.end(); }
         }

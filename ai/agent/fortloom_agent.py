@@ -774,7 +774,14 @@ def _fl_do_POST(self):
             pass
 
     _FL_TLS.sink = lambda piece: emit({"t": "delta", "text": piece})
+    _st_lock = threading.Lock()
+
+    def _status(text):
+        with _st_lock:
+            emit({"t": "status", "text": str(text)[:120]})
+    _FL_TLS.status = _status
     try:
+        _status("Thinking...")
         out = answer(body)
         ev = {"t": "done"}
         ev.update(out if isinstance(out, dict) else {"reply": str(out)})
@@ -784,6 +791,7 @@ def _fl_do_POST(self):
         emit({"t": "error", "error": "Fortloom could not answer right now."})
     finally:
         _FL_TLS.sink = None
+        _FL_TLS.status = None
 
 
 Handler.do_POST = _fl_do_POST
@@ -827,7 +835,8 @@ def _ag_wiki_ctx(w):
     return "Wikipedia article '%s' (read %s):\n%s\n%s" % (w.get("title"), fmt_date(w.get("fetched")), "\n".join(box), (w.get("lead") or "")[:320])
 
 
-def _ag_tools(part, lang, prev, milan, add_ctx, add_src):
+def _ag_tools(part, lang, prev, milan, add_ctx, add_src, status=None):
+    status = status or (lambda text: None)
     p_en = normalize(part)
     s_en = (normalize(prev) + " " + p_en).strip() if prev else p_en
     try:
@@ -861,6 +870,7 @@ def _ag_tools(part, lang, prev, milan, add_ctx, add_src):
         use("milan_pages", n > 0)
         return step
     if intent == "news" and _TR_WORD.search(part):
+        status("Looking at live trends...")
         try:
             tr = trends_tool(part, lang)
         except Exception:
@@ -879,6 +889,7 @@ def _ag_tools(part, lang, prev, milan, add_ctx, add_src):
             n = (n or "").strip()
             if len(n) >= 3 and n not in names:
                 names.append(n)
+        status("Searching Wikipedia...")
         ok = False
         for n in names[:2]:
             w = wiki_lookup(n)
@@ -890,6 +901,7 @@ def _ag_tools(part, lang, prev, milan, add_ctx, add_src):
         use("wikipedia", ok)
     if intent == "news" or (intent == "fact" and not step["found"]):
         k = 3 if intent == "news" else 2
+        status("Checking the latest news...")
         hits, best = NEWS.search(s_en, k=k)
         if not hits or best < 1.0:
             kw = " ".join(t for t in TOKEN.findall(p_en.lower()) if t not in STOP and t not in GENERIC)
@@ -952,12 +964,31 @@ def _answer_core(body):
 
     plan = _ag_plan(q)
     prev = _ag_prev_question(msgs, q) if len(plan) == 1 else ""
-    for part in plan:
+    status = getattr(_FL_TLS, "status", None) or (lambda text: None)
+    if len(plan) > 1:
+        status("Breaking your question into %d parts..." % len(plan))
+
+    def run(part):
+        lc, ls = [], []
         try:
-            trace.append(_ag_tools(part, lang, prev, milan, add_ctx, add_src))
+            st = _ag_tools(part, lang, prev, milan, lc.append, lambda t, u: ls.append((t, u)), status)
         except Exception as ex:
             log("agent step failed:", type(ex).__name__, str(ex)[:120])
-            trace.append({"q": part[:90], "intent": "chat", "tools": ["error"], "found": False})
+            st = {"q": part[:90], "intent": "chat", "tools": ["error"], "found": False}
+        return st, lc, ls
+    if len(plan) > 1:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=len(plan)) as pool:
+            results = list(pool.map(run, plan))
+    else:
+        results = [run(plan[0])]
+    for st, lc, ls in results:
+        trace.append(st)
+        for c in lc:
+            add_ctx(c)
+        for t, u in ls:
+            add_src(t, u)
+    status("Writing the answer...")
     intents = [s["intent"] for s in trace]
     intent = "news" if "news" in intents else (intents[0] if intents else "chat")
     context = "\n\n".join("[%d] %s" % (i + 1, c) for i, c in enumerate(ctx)) if ctx else "(none)"
@@ -1045,6 +1076,28 @@ def _fb_do_POST(self):
 
 
 Handler.do_POST = _fb_do_POST
+
+
+
+# ---------------- Fortloom speed v4: cached Wikipedia lookups (6h) ----------------
+_wk_plain = wiki_lookup
+_WK = {}
+_WK_LOCK = threading.Lock()
+
+
+def wiki_lookup(name):
+    k = (name or "").strip().lower()
+    now = time.time()
+    with _WK_LOCK:
+        hit = _WK.get(k)
+    if hit and hit[0] > now:
+        return hit[1]
+    w = _wk_plain(name)
+    with _WK_LOCK:
+        if len(_WK) > 2000:
+            _WK.clear()
+        _WK[k] = (now + (21600 if w else 900), w)
+    return w
 
 
 def main():

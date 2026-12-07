@@ -297,6 +297,7 @@ addEventListener("load",set);addEventListener("resize",set);
     function onLine(ln){
       ln=String(ln||"").trim(); if(!ln) return;
       var ev; try{ ev=JSON.parse(ln); }catch(e){ return; }
+      if(ev.t==="status"){ if(!acc&&bubble&&!finished){ bubble.innerHTML='<span class="ai-status">'+String(ev.text||"").replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})+'</span>'; } return; }
       if(ev.t==="delta"){ acc+=String(ev.text||""); if(!pending){ pending=true; requestAnimationFrame(paint); } }
       else if(ev.t==="done"){ fin=ev; }
       else if(ev.t==="error"){ err=ev.error||"MILAN AI can't answer right now."; }
@@ -316,6 +317,6 @@ addEventListener("load",set);addEventListener("resize",set);
     return viaJson(messages);
   };
 })();
-</script><style id="ai-fb-css">.ai-fb{margin-top:8px;display:flex;gap:6px;align-items:center;font-size:12px;color:#a78bfa}.ai-fb button{background:rgba(124,58,237,.12);border:1px solid rgba(167,139,250,.3);border-radius:999px;padding:3px 10px;cursor:pointer;font-size:13px;color:inherit}.ai-fb button.on{background:#7c3aed;border-color:#7c3aed}.ai-fb button:disabled{cursor:default}</style>
+</script><style id="ai-fb-css">.ai-status{color:#a78bfa;font-size:13px;animation:aiPulse 1.2s ease-in-out infinite}@keyframes aiPulse{50%{opacity:.45}}.ai-fb{margin-top:8px;display:flex;gap:6px;align-items:center;font-size:12px;color:#a78bfa}.ai-fb button{background:rgba(124,58,237,.12);border:1px solid rgba(167,139,250,.3);border-radius:999px;padding:3px 10px;cursor:pointer;font-size:13px;color:inherit}.ai-fb button.on{background:#7c3aed;border-color:#7c3aed}.ai-fb button:disabled{cursor:default}</style>
 </body>
 </html>
