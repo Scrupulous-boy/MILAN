@@ -60,7 +60,7 @@ def correct(item, reply):
 def ask(q, mode, url):
     if mode == "raw":
         body = {"messages": [{"role": "system", "content": "You are Fortloom, a helpful assistant. Reply in the same language as the user. Be correct and brief."},
-                             {"role": "user", "content": q}], "max_tokens": 220, "temperature": 0.2, "chat_template_kwargs": {"enable_thinking": False}}
+                             {"role": "user", "content": q}], "model": "fortloom", "max_tokens": 220, "temperature": 0.2, "chat_template_kwargs": {"enable_thinking": False}}
     else:
         body = {"messages": [{"role": "user", "text": q}], "nolog": True}
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
