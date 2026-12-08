@@ -1,0 +1,200 @@
+{"id": "en-1", "lang": "en", "kind": "num", "q": "How many days are there in a week?", "ans": 7}
+{"id": "en-2", "lang": "en", "kind": "num", "q": "How many hours are there in a day?", "ans": 24}
+{"id": "en-3", "lang": "en", "kind": "num", "q": "How many minutes are there in an hour?", "ans": 60}
+{"id": "en-4", "lang": "en", "kind": "num", "q": "In which year did India become independent?", "ans": 1947}
+{"id": "en-5", "lang": "en", "kind": "num", "q": "How many legs does a spider have?", "ans": 8}
+{"id": "en-6", "lang": "en", "kind": "num", "q": "At what temperature in Celsius does water boil?", "ans": 100}
+{"id": "en-7", "lang": "en", "kind": "num", "q": "How many planets are there in our solar system?", "ans": 8}
+{"id": "en-8", "lang": "en", "kind": "num", "q": "In which year did humans first land on the Moon?", "ans": 1969}
+{"id": "en-9", "lang": "en", "kind": "num", "q": "What is 15 plus 27?", "ans": 42}
+{"id": "en-10", "lang": "en", "kind": "num", "q": "How many months are there in a year?", "ans": 12}
+{"id": "hinglish-1", "lang": "hinglish", "kind": "num", "q": "Ek hafte mein kitne din hote hain?", "ans": 7}
+{"id": "hinglish-2", "lang": "hinglish", "kind": "num", "q": "Ek din mein kitne ghante hote hain?", "ans": 24}
+{"id": "hinglish-3", "lang": "hinglish", "kind": "num", "q": "Ek ghante mein kitne minute hote hain?", "ans": 60}
+{"id": "hinglish-4", "lang": "hinglish", "kind": "num", "q": "Bharat kis saal azaad hua tha?", "ans": 1947}
+{"id": "hinglish-5", "lang": "hinglish", "kind": "num", "q": "Makdi ke kitne pair hote hain?", "ans": 8}
+{"id": "hinglish-6", "lang": "hinglish", "kind": "num", "q": "Paani kitne degree Celsius par ubalta hai?", "ans": 100}
+{"id": "hinglish-7", "lang": "hinglish", "kind": "num", "q": "Hamare saur mandal mein kitne grah hain?", "ans": 8}
+{"id": "hinglish-8", "lang": "hinglish", "kind": "num", "q": "Insaan pehli baar chand par kis saal utra tha?", "ans": 1969}
+{"id": "hinglish-9", "lang": "hinglish", "kind": "num", "q": "15 aur 27 ka jod kitna hota hai?", "ans": 42}
+{"id": "hinglish-10", "lang": "hinglish", "kind": "num", "q": "Ek saal mein kitne mahine hote hain?", "ans": 12}
+{"id": "hi-1", "lang": "hi", "kind": "num", "q": "एक सप्ताह में कितने दिन होते हैं?", "ans": 7}
+{"id": "hi-2", "lang": "hi", "kind": "num", "q": "एक दिन में कितने घंटे होते हैं?", "ans": 24}
+{"id": "hi-3", "lang": "hi", "kind": "num", "q": "एक घंटे में कितने मिनट होते हैं?", "ans": 60}
+{"id": "hi-4", "lang": "hi", "kind": "num", "q": "भारत किस वर्ष स्वतंत्र हुआ था?", "ans": 1947}
+{"id": "hi-5", "lang": "hi", "kind": "num", "q": "मकड़ी के कितने पैर होते हैं?", "ans": 8}
+{"id": "hi-6", "lang": "hi", "kind": "num", "q": "पानी कितने डिग्री सेल्सियस पर उबलता है?", "ans": 100}
+{"id": "hi-7", "lang": "hi", "kind": "num", "q": "हमारे सौरमंडल में कितने ग्रह हैं?", "ans": 8}
+{"id": "hi-8", "lang": "hi", "kind": "num", "q": "मनुष्य पहली बार चंद्रमा पर किस वर्ष उतरा था?", "ans": 1969}
+{"id": "hi-9", "lang": "hi", "kind": "num", "q": "15 और 27 का योग कितना है?", "ans": 42}
+{"id": "hi-10", "lang": "hi", "kind": "num", "q": "एक वर्ष में कितने महीने होते हैं?", "ans": 12}
+{"id": "bn-1", "lang": "bn", "kind": "num", "q": "এক সপ্তাহে কত দিন থাকে?", "ans": 7}
+{"id": "bn-2", "lang": "bn", "kind": "num", "q": "এক দিনে কত ঘণ্টা থাকে?", "ans": 24}
+{"id": "bn-3", "lang": "bn", "kind": "num", "q": "এক ঘণ্টায় কত মিনিট থাকে?", "ans": 60}
+{"id": "bn-4", "lang": "bn", "kind": "num", "q": "ভারত কোন সালে স্বাধীন হয়েছিল?", "ans": 1947}
+{"id": "bn-5", "lang": "bn", "kind": "num", "q": "মাকড়সার কয়টি পা থাকে?", "ans": 8}
+{"id": "bn-6", "lang": "bn", "kind": "num", "q": "জল কত ডিগ্রি সেলসিয়াসে ফোটে?", "ans": 100}
+{"id": "bn-7", "lang": "bn", "kind": "num", "q": "আমাদের সৌরজগতে কয়টি গ্রহ আছে?", "ans": 8}
+{"id": "bn-8", "lang": "bn", "kind": "num", "q": "মানুষ প্রথম কোন সালে চাঁদে অবতরণ করেছিল?", "ans": 1969}
+{"id": "bn-9", "lang": "bn", "kind": "num", "q": "15 আর 27 যোগ করলে কত হয়?", "ans": 42}
+{"id": "bn-10", "lang": "bn", "kind": "num", "q": "এক বছরে কয়টি মাস থাকে?", "ans": 12}
+{"id": "ta-1", "lang": "ta", "kind": "num", "q": "ஒரு வாரத்தில் எத்தனை நாட்கள் உள்ளன?", "ans": 7}
+{"id": "ta-2", "lang": "ta", "kind": "num", "q": "ஒரு நாளில் எத்தனை மணி நேரங்கள் உள்ளன?", "ans": 24}
+{"id": "ta-3", "lang": "ta", "kind": "num", "q": "ஒரு மணி நேரத்தில் எத்தனை நிமிடங்கள் உள்ளன?", "ans": 60}
+{"id": "ta-4", "lang": "ta", "kind": "num", "q": "இந்தியா எந்த ஆண்டு சுதந்திரம் பெற்றது?", "ans": 1947}
+{"id": "ta-5", "lang": "ta", "kind": "num", "q": "சிலந்திக்கு எத்தனை கால்கள் உள்ளன?", "ans": 8}
+{"id": "ta-6", "lang": "ta", "kind": "num", "q": "நீர் எத்தனை டிகிரி செல்சியஸில் கொதிக்கும்?", "ans": 100}
+{"id": "ta-7", "lang": "ta", "kind": "num", "q": "நமது சூரியக் குடும்பத்தில் எத்தனை கோள்கள் உள்ளன?", "ans": 8}
+{"id": "ta-8", "lang": "ta", "kind": "num", "q": "மனிதர்கள் முதன்முதலில் எந்த ஆண்டு நிலவில் இறங்கினர்?", "ans": 1969}
+{"id": "ta-9", "lang": "ta", "kind": "num", "q": "15 மற்றும் 27 இன் கூட்டுத்தொகை என்ன?", "ans": 42}
+{"id": "ta-10", "lang": "ta", "kind": "num", "q": "ஒரு ஆண்டில் எத்தனை மாதங்கள் உள்ளன?", "ans": 12}
+{"id": "te-1", "lang": "te", "kind": "num", "q": "ఒక వారంలో ఎన్ని రోజులు ఉంటాయి?", "ans": 7}
+{"id": "te-2", "lang": "te", "kind": "num", "q": "ఒక రోజులో ఎన్ని గంటలు ఉంటాయి?", "ans": 24}
+{"id": "te-3", "lang": "te", "kind": "num", "q": "ఒక గంటలో ఎన్ని నిమిషాలు ఉంటాయి?", "ans": 60}
+{"id": "te-4", "lang": "te", "kind": "num", "q": "భారతదేశం ఏ సంవత్సరంలో స్వాతంత్ర్యం పొందింది?", "ans": 1947}
+{"id": "te-5", "lang": "te", "kind": "num", "q": "సాలీడుకు ఎన్ని కాళ్ళు ఉంటాయి?", "ans": 8}
+{"id": "te-6", "lang": "te", "kind": "num", "q": "నీరు ఎన్ని డిగ్రీల సెల్సియస్ వద్ద మరుగుతుంది?", "ans": 100}
+{"id": "te-7", "lang": "te", "kind": "num", "q": "మన సౌర వ్యవస్థలో ఎన్ని గ్రహాలు ఉన్నాయి?", "ans": 8}
+{"id": "te-8", "lang": "te", "kind": "num", "q": "మానవులు మొదటిసారి ఏ సంవత్సరంలో చంద్రునిపై దిగారు?", "ans": 1969}
+{"id": "te-9", "lang": "te", "kind": "num", "q": "15 మరియు 27 ల మొత్తం ఎంత?", "ans": 42}
+{"id": "te-10", "lang": "te", "kind": "num", "q": "ఒక సంవత్సరంలో ఎన్ని నెలలు ఉంటాయి?", "ans": 12}
+{"id": "mr-1", "lang": "mr", "kind": "num", "q": "एका आठवड्यात किती दिवस असतात?", "ans": 7}
+{"id": "mr-2", "lang": "mr", "kind": "num", "q": "एका दिवसात किती तास असतात?", "ans": 24}
+{"id": "mr-3", "lang": "mr", "kind": "num", "q": "एका तासात किती मिनिटे असतात?", "ans": 60}
+{"id": "mr-4", "lang": "mr", "kind": "num", "q": "भारत कोणत्या वर्षी स्वतंत्र झाला?", "ans": 1947}
+{"id": "mr-5", "lang": "mr", "kind": "num", "q": "कोळ्याला किती पाय असतात?", "ans": 8}
+{"id": "mr-6", "lang": "mr", "kind": "num", "q": "पाणी किती डिग्री सेल्सिअसला उकळते?", "ans": 100}
+{"id": "mr-7", "lang": "mr", "kind": "num", "q": "आपल्या सूर्यमालेत किती ग्रह आहेत?", "ans": 8}
+{"id": "mr-8", "lang": "mr", "kind": "num", "q": "माणूस पहिल्यांदा चंद्रावर कोणत्या वर्षी उतरला?", "ans": 1969}
+{"id": "mr-9", "lang": "mr", "kind": "num", "q": "15 आणि 27 यांची बेरीज किती?", "ans": 42}
+{"id": "mr-10", "lang": "mr", "kind": "num", "q": "एका वर्षात किती महिने असतात?", "ans": 12}
+{"id": "gu-1", "lang": "gu", "kind": "num", "q": "એક અઠવાડિયામાં કેટલા દિવસ હોય છે?", "ans": 7}
+{"id": "gu-2", "lang": "gu", "kind": "num", "q": "એક દિવસમાં કેટલા કલાક હોય છે?", "ans": 24}
+{"id": "gu-3", "lang": "gu", "kind": "num", "q": "એક કલાકમાં કેટલી મિનિટ હોય છે?", "ans": 60}
+{"id": "gu-4", "lang": "gu", "kind": "num", "q": "ભારત કયા વર્ષે આઝાદ થયું?", "ans": 1947}
+{"id": "gu-5", "lang": "gu", "kind": "num", "q": "કરોળિયાને કેટલા પગ હોય છે?", "ans": 8}
+{"id": "gu-6", "lang": "gu", "kind": "num", "q": "પાણી કેટલા ડિગ્રી સેલ્સિયસે ઉકળે છે?", "ans": 100}
+{"id": "gu-7", "lang": "gu", "kind": "num", "q": "આપણા સૂર્યમંડળમાં કેટલા ગ્રહો છે?", "ans": 8}
+{"id": "gu-8", "lang": "gu", "kind": "num", "q": "માણસ પહેલી વાર ચંદ્ર પર કયા વર્ષે ઉતર્યો?", "ans": 1969}
+{"id": "gu-9", "lang": "gu", "kind": "num", "q": "15 અને 27 નો સરવાળો કેટલો થાય?", "ans": 42}
+{"id": "gu-10", "lang": "gu", "kind": "num", "q": "એક વર્ષમાં કેટલા મહિના હોય છે?", "ans": 12}
+{"id": "ur-1", "lang": "ur", "kind": "num", "q": "ایک ہفتے میں کتنے دن ہوتے ہیں؟", "ans": 7}
+{"id": "ur-2", "lang": "ur", "kind": "num", "q": "ایک دن میں کتنے گھنٹے ہوتے ہیں؟", "ans": 24}
+{"id": "ur-3", "lang": "ur", "kind": "num", "q": "ایک گھنٹے میں کتنے منٹ ہوتے ہیں؟", "ans": 60}
+{"id": "ur-4", "lang": "ur", "kind": "num", "q": "بھارت کس سال آزاد ہوا تھا؟", "ans": 1947}
+{"id": "ur-5", "lang": "ur", "kind": "num", "q": "مکڑی کی کتنی ٹانگیں ہوتی ہیں؟", "ans": 8}
+{"id": "ur-6", "lang": "ur", "kind": "num", "q": "پانی کتنے ڈگری سیلسیس پر ابلتا ہے؟", "ans": 100}
+{"id": "ur-7", "lang": "ur", "kind": "num", "q": "ہمارے نظام شمسی میں کتنے سیارے ہیں؟", "ans": 8}
+{"id": "ur-8", "lang": "ur", "kind": "num", "q": "انسان پہلی بار چاند پر کس سال اترا؟", "ans": 1969}
+{"id": "ur-9", "lang": "ur", "kind": "num", "q": "15 اور 27 کا مجموعہ کتنا ہے؟", "ans": 42}
+{"id": "ur-10", "lang": "ur", "kind": "num", "q": "ایک سال میں کتنے مہینے ہوتے ہیں؟", "ans": 12}
+{"id": "ar-1", "lang": "ar", "kind": "num", "q": "كم يومًا في الأسبوع؟", "ans": 7}
+{"id": "ar-2", "lang": "ar", "kind": "num", "q": "كم ساعة في اليوم؟", "ans": 24}
+{"id": "ar-3", "lang": "ar", "kind": "num", "q": "كم دقيقة في الساعة؟", "ans": 60}
+{"id": "ar-4", "lang": "ar", "kind": "num", "q": "في أي عام استقلت الهند؟", "ans": 1947}
+{"id": "ar-5", "lang": "ar", "kind": "num", "q": "كم عدد أرجل العنكبوت؟", "ans": 8}
+{"id": "ar-6", "lang": "ar", "kind": "num", "q": "عند أي درجة حرارة مئوية يغلي الماء؟", "ans": 100}
+{"id": "ar-7", "lang": "ar", "kind": "num", "q": "كم عدد الكواكب في نظامنا الشمسي؟", "ans": 8}
+{"id": "ar-8", "lang": "ar", "kind": "num", "q": "في أي عام هبط الإنسان على القمر لأول مرة؟", "ans": 1969}
+{"id": "ar-9", "lang": "ar", "kind": "num", "q": "كم يساوي 15 زائد 27؟", "ans": 42}
+{"id": "ar-10", "lang": "ar", "kind": "num", "q": "كم شهرًا في السنة؟", "ans": 12}
+{"id": "es-1", "lang": "es", "kind": "num", "q": "¿Cuántos días tiene una semana?", "ans": 7}
+{"id": "es-2", "lang": "es", "kind": "num", "q": "¿Cuántas horas tiene un día?", "ans": 24}
+{"id": "es-3", "lang": "es", "kind": "num", "q": "¿Cuántos minutos tiene una hora?", "ans": 60}
+{"id": "es-4", "lang": "es", "kind": "num", "q": "¿En qué año se independizó la India?", "ans": 1947}
+{"id": "es-5", "lang": "es", "kind": "num", "q": "¿Cuántas patas tiene una araña?", "ans": 8}
+{"id": "es-6", "lang": "es", "kind": "num", "q": "¿A qué temperatura en grados Celsius hierve el agua?", "ans": 100}
+{"id": "es-7", "lang": "es", "kind": "num", "q": "¿Cuántos planetas hay en nuestro sistema solar?", "ans": 8}
+{"id": "es-8", "lang": "es", "kind": "num", "q": "¿En qué año llegó el ser humano a la Luna por primera vez?", "ans": 1969}
+{"id": "es-9", "lang": "es", "kind": "num", "q": "¿Cuánto es 15 más 27?", "ans": 42}
+{"id": "es-10", "lang": "es", "kind": "num", "q": "¿Cuántos meses tiene un año?", "ans": 12}
+{"id": "fr-1", "lang": "fr", "kind": "num", "q": "Combien de jours y a-t-il dans une semaine ?", "ans": 7}
+{"id": "fr-2", "lang": "fr", "kind": "num", "q": "Combien d'heures y a-t-il dans une journée ?", "ans": 24}
+{"id": "fr-3", "lang": "fr", "kind": "num", "q": "Combien de minutes y a-t-il dans une heure ?", "ans": 60}
+{"id": "fr-4", "lang": "fr", "kind": "num", "q": "En quelle année l'Inde est-elle devenue indépendante ?", "ans": 1947}
+{"id": "fr-5", "lang": "fr", "kind": "num", "q": "Combien de pattes a une araignée ?", "ans": 8}
+{"id": "fr-6", "lang": "fr", "kind": "num", "q": "À quelle température en degrés Celsius l'eau bout-elle ?", "ans": 100}
+{"id": "fr-7", "lang": "fr", "kind": "num", "q": "Combien de planètes y a-t-il dans notre système solaire ?", "ans": 8}
+{"id": "fr-8", "lang": "fr", "kind": "num", "q": "En quelle année l'homme a-t-il marché sur la Lune pour la première fois ?", "ans": 1969}
+{"id": "fr-9", "lang": "fr", "kind": "num", "q": "Combien font 15 plus 27 ?", "ans": 42}
+{"id": "fr-10", "lang": "fr", "kind": "num", "q": "Combien de mois y a-t-il dans une année ?", "ans": 12}
+{"id": "de-1", "lang": "de", "kind": "num", "q": "Wie viele Tage hat eine Woche?", "ans": 7}
+{"id": "de-2", "lang": "de", "kind": "num", "q": "Wie viele Stunden hat ein Tag?", "ans": 24}
+{"id": "de-3", "lang": "de", "kind": "num", "q": "Wie viele Minuten hat eine Stunde?", "ans": 60}
+{"id": "de-4", "lang": "de", "kind": "num", "q": "In welchem Jahr wurde Indien unabhängig?", "ans": 1947}
+{"id": "de-5", "lang": "de", "kind": "num", "q": "Wie viele Beine hat eine Spinne?", "ans": 8}
+{"id": "de-6", "lang": "de", "kind": "num", "q": "Bei wie viel Grad Celsius kocht Wasser?", "ans": 100}
+{"id": "de-7", "lang": "de", "kind": "num", "q": "Wie viele Planeten gibt es in unserem Sonnensystem?", "ans": 8}
+{"id": "de-8", "lang": "de", "kind": "num", "q": "In welchem Jahr landeten Menschen zum ersten Mal auf dem Mond?", "ans": 1969}
+{"id": "de-9", "lang": "de", "kind": "num", "q": "Was ist 15 plus 27?", "ans": 42}
+{"id": "de-10", "lang": "de", "kind": "num", "q": "Wie viele Monate hat ein Jahr?", "ans": 12}
+{"id": "ja-1", "lang": "ja", "kind": "num", "q": "1週間は何日ですか？", "ans": 7}
+{"id": "ja-2", "lang": "ja", "kind": "num", "q": "1日は何時間ですか？", "ans": 24}
+{"id": "ja-3", "lang": "ja", "kind": "num", "q": "1時間は何分ですか？", "ans": 60}
+{"id": "ja-4", "lang": "ja", "kind": "num", "q": "インドは何年に独立しましたか？", "ans": 1947}
+{"id": "ja-5", "lang": "ja", "kind": "num", "q": "クモの脚は何本ですか？", "ans": 8}
+{"id": "ja-6", "lang": "ja", "kind": "num", "q": "水は摂氏何度で沸騰しますか？", "ans": 100}
+{"id": "ja-7", "lang": "ja", "kind": "num", "q": "太陽系にはいくつの惑星がありますか？", "ans": 8}
+{"id": "ja-8", "lang": "ja", "kind": "num", "q": "人類が初めて月に着陸したのは何年ですか？", "ans": 1969}
+{"id": "ja-9", "lang": "ja", "kind": "num", "q": "15足す27はいくつですか？", "ans": 42}
+{"id": "ja-10", "lang": "ja", "kind": "num", "q": "1年は何か月ですか？", "ans": 12}
+{"id": "zh-1", "lang": "zh", "kind": "num", "q": "一周有几天？", "ans": 7}
+{"id": "zh-2", "lang": "zh", "kind": "num", "q": "一天有多少个小时？", "ans": 24}
+{"id": "zh-3", "lang": "zh", "kind": "num", "q": "一小时有多少分钟？", "ans": 60}
+{"id": "zh-4", "lang": "zh", "kind": "num", "q": "印度是哪一年独立的？", "ans": 1947}
+{"id": "zh-5", "lang": "zh", "kind": "num", "q": "蜘蛛有几条腿？", "ans": 8}
+{"id": "zh-6", "lang": "zh", "kind": "num", "q": "水在摄氏多少度沸腾？", "ans": 100}
+{"id": "zh-7", "lang": "zh", "kind": "num", "q": "我们的太阳系有几颗行星？", "ans": 8}
+{"id": "zh-8", "lang": "zh", "kind": "num", "q": "人类第一次登上月球是在哪一年？", "ans": 1969}
+{"id": "zh-9", "lang": "zh", "kind": "num", "q": "15加27等于多少？", "ans": 42}
+{"id": "zh-10", "lang": "zh", "kind": "num", "q": "一年有几个月？", "ans": 12}
+{"id": "ru-1", "lang": "ru", "kind": "num", "q": "Сколько дней в неделе?", "ans": 7}
+{"id": "ru-2", "lang": "ru", "kind": "num", "q": "Сколько часов в сутках?", "ans": 24}
+{"id": "ru-3", "lang": "ru", "kind": "num", "q": "Сколько минут в часе?", "ans": 60}
+{"id": "ru-4", "lang": "ru", "kind": "num", "q": "В каком году Индия стала независимой?", "ans": 1947}
+{"id": "ru-5", "lang": "ru", "kind": "num", "q": "Сколько ног у паука?", "ans": 8}
+{"id": "ru-6", "lang": "ru", "kind": "num", "q": "При какой температуре по Цельсию кипит вода?", "ans": 100}
+{"id": "ru-7", "lang": "ru", "kind": "num", "q": "Сколько планет в нашей Солнечной системе?", "ans": 8}
+{"id": "ru-8", "lang": "ru", "kind": "num", "q": "В каком году человек впервые высадился на Луну?", "ans": 1969}
+{"id": "ru-9", "lang": "ru", "kind": "num", "q": "Сколько будет 15 плюс 27?", "ans": 42}
+{"id": "ru-10", "lang": "ru", "kind": "num", "q": "Сколько месяцев в году?", "ans": 12}
+{"id": "hgk-1", "lang": "hinglish", "kind": "kw", "q": "Bhai chai banane ka simple tarika 3 steps mein batao", "kw": ["milk|doodh|dudh", "patti|leaves|tea"]}
+{"id": "hgk-2", "lang": "hinglish", "kind": "kw", "q": "Python mein list ko reverse kaise karte hain?", "kw": ["reverse\\(|\\[::-1\\]|reversed"]}
+{"id": "hgk-3", "lang": "hinglish", "kind": "kw", "q": "Paani ka chemical formula kya hai?", "kw": ["H\\s*2\\s*O"]}
+{"id": "hgk-4", "lang": "hinglish", "kind": "kw", "q": "Bharat ke pehle pradhan mantri kaun the?", "kw": ["Nehru"]}
+{"id": "hgk-5", "lang": "hinglish", "kind": "kw", "q": "Suraj kis disha mein ugta hai?", "kw": ["east|purab|poorab|purv|poorv"]}
+{"id": "hgk-6", "lang": "hinglish", "kind": "kw", "q": "Duniya ka sabse bada mahadweep kaunsa hai?", "kw": ["Asia|Asiya|Eshiya"]}
+{"id": "hgk-7", "lang": "hinglish", "kind": "kw", "q": "Taj Mahal kis shahar mein hai?", "kw": ["Agra"]}
+{"id": "hgk-8", "lang": "hinglish", "kind": "kw", "q": "Roti banane ke liye kaunsa aata use hota hai?", "kw": ["gehu|gehoo|wheat|atta|aata"]}
+{"id": "hgk-9", "lang": "hinglish", "kind": "kw", "q": "Dil ka mukhya kaam kya hai?", "kw": ["blood|khoon|khun|rakt"]}
+{"id": "hgk-10", "lang": "hinglish", "kind": "kw", "q": "Python mein screen par text kaise print karte hain?", "kw": ["print\\s*\\("]}
+{"id": "hgk-11", "lang": "hinglish", "kind": "kw", "q": "Paudhe photosynthesis mein kaunsi gas chhodte hain?", "kw": ["oxygen|O2"]}
+{"id": "hgk-12", "lang": "hinglish", "kind": "kw", "q": "Chand par sabse pehle kaun insaan gaya tha?", "kw": ["Armstrong"]}
+{"id": "hgk-13", "lang": "hinglish", "kind": "kw", "q": "CPU ka full form kya hai?", "kw": ["Central\\s+Processing\\s+Unit"]}
+{"id": "hgk-14", "lang": "hinglish", "kind": "kw", "q": "Paani kitne degree Celsius par jam jaata hai?", "kw": ["(?<!\\d)0(?!\\d)|zero|shunya"]}
+{"id": "hgk-15", "lang": "hinglish", "kind": "kw", "q": "Bharat ka rashtriya pashu kaunsa hai?", "kw": ["tiger|ba+gh"]}
+{"id": "hgk-16", "lang": "hinglish", "kind": "kw", "q": "Duniya ki sabse lambi nadi kaunsi hai?", "kw": ["Nile|Neel"]}
+{"id": "hgk-17", "lang": "hinglish", "kind": "kw", "q": "Hindi kis lipi mein likhi jaati hai?", "kw": ["Devanagari|Devnagari"]}
+{"id": "hgk-18", "lang": "hinglish", "kind": "kw", "q": "Bharat ki rajdhani kya hai?", "kw": ["Delhi|Dilli"]}
+{"id": "hgk-19", "lang": "hinglish", "kind": "kw", "q": "Insaan ke sharir mein kitni haddiyan hoti hain?", "kw": ["206"]}
+{"id": "hgk-20", "lang": "hinglish", "kind": "kw", "q": "HTML ka full form kya hai?", "kw": ["Hyper\\s*Text\\s+Markup\\s+Language"]}
+{"id": "eng-1", "lang": "en", "kind": "kw", "q": "Write a Python function that checks if a number is even.", "kw": ["def\\s+\\w+", "%\\s*2"]}
+{"id": "eng-2", "lang": "en", "kind": "kw", "q": "How do you reverse a string in Python?", "kw": ["\\[::-1\\]|reversed"]}
+{"id": "eng-3", "lang": "en", "kind": "kw", "q": "What is the time complexity of binary search?", "kw": ["log"]}
+{"id": "eng-4", "lang": "en", "kind": "kw", "q": "How do you declare a constant in JavaScript?", "kw": ["\\bconst\\b"]}
+{"id": "eng-5", "lang": "en", "kind": "kw", "q": "What does HTML stand for?", "kw": ["Hyper\\s*Text\\s+Markup\\s+Language"]}
+{"id": "eng-6", "lang": "en", "kind": "kw", "q": "What is the chemical symbol for gold?", "kw": ["\\bAu\\b"]}
+{"id": "eng-7", "lang": "en", "kind": "kw", "q": "Who wrote Romeo and Juliet?", "kw": ["Shakespeare"]}
+{"id": "eng-8", "lang": "en", "kind": "kw", "q": "What is the largest ocean on Earth?", "kw": ["Pacific"]}
+{"id": "eng-9", "lang": "en", "kind": "kw", "q": "Which gas do humans breathe out?", "kw": ["carbon\\s+dioxide|CO2"]}
+{"id": "eng-10", "lang": "en", "kind": "kw", "q": "Which keyword defines a function in Python?", "kw": ["\\bdef\\b"]}
+{"id": "eng-11", "lang": "en", "kind": "kw", "q": "What is the capital of Japan?", "kw": ["Tokyo"]}
+{"id": "eng-12", "lang": "en", "kind": "kw", "q": "What is the square root of 144?", "kw": ["(?<!\\d)12(?!\\d)"]}
+{"id": "eng-13", "lang": "en", "kind": "kw", "q": "Which planet is known as the Red Planet?", "kw": ["Mars"]}
+{"id": "eng-14", "lang": "en", "kind": "kw", "q": "What is the main language spoken in Brazil?", "kw": ["Portuguese"]}
+{"id": "eng-15", "lang": "en", "kind": "kw", "q": "What is Git mainly used for?", "kw": ["version"]}
+{"id": "eng-16", "lang": "en", "kind": "kw", "q": "What does CSS stand for?", "kw": ["Cascading\\s+Style\\s+Sheets?"]}
+{"id": "eng-17", "lang": "en", "kind": "kw", "q": "What is the freezing point of water in Fahrenheit?", "kw": ["(?<!\\d)32(?!\\d)"]}
+{"id": "eng-18", "lang": "en", "kind": "kw", "q": "Which is the largest continent?", "kw": ["Asia"]}
+{"id": "eng-19", "lang": "en", "kind": "kw", "q": "In which direction does the sun rise?", "kw": ["east"]}
+{"id": "eng-20", "lang": "en", "kind": "kw", "q": "How do you install a package with pip?", "kw": ["pip\\s+install"]}
