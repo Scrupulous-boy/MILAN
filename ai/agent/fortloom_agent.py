@@ -1796,7 +1796,7 @@ def answer(body):
 
 # ---- PERMANENT-CACHE-1: answers saved on disk (survive restarts) and shared by all users; fresh data (weather, news, money, time) is never cached ----
 _PC_DB = os.path.join(DATA, "fortloom_cache.db")
-_PC_TTL = {"chat": 30 * 86400, "math": 30 * 86400, "fact": 7 * 86400, "milan": 86400}
+_PC_TTL = {"chat": 3 * 86400, "math": 3 * 86400, "fact": 2 * 86400, "milan": 86400}
 _PC_FRESH = re.compile(r"weather|currency|units|news|trends|time|calculator", re.I)
 _PC_BAD = re.compile(r"busy right now|try again in a moment|could not|do not have|don't have|nahi mili|not available", re.I)
 def _pc_model():
