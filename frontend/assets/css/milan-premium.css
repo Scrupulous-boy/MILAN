@@ -39,3 +39,8 @@ html:root body .composer .composer-bottom{padding-left:58px!important;box-sizing
 html:root body:not(#zz) .composer .composer-bottom{padding-left:0!important}
 html:root body:not(#zz) .composer .composer-tools{width:100%!important;box-sizing:border-box!important;justify-content:space-between!important;justify-items:center!important;align-items:center!important}
 html:root body:not(#zz) .composer .composer-tools>.tool{justify-self:center!important;margin-left:0!important;margin-right:0!important}
+
+/* PREMIUM-LOOK-1: flat, quiet surfaces. No glowing shadows; a hairline border and soft corners instead. */
+html:root body:not(#zz) .card,html:root body:not(#zz) .post,html:root body:not(#zz) .composer,html:root body:not(#zz) .milan-home-feed,html:root body:not(#zz) .right-card,html:root body:not(#zz) .sidebar{box-shadow:none!important;border:1px solid rgba(255,255,255,.07)!important;border-radius:16px!important}
+html:root body:not(#zz) .composer .tool,html:root body:not(#zz) .postMetrics button,html:root body:not(#zz) .composer-tools button{box-shadow:none!important}
+html:root body:not(#zz) #milanControlFab{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;box-shadow:0 4px 14px rgba(0,0,0,.35)!important}

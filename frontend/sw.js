@@ -1,5 +1,5 @@
 /* MILAN service worker v20261202one */
-var CACHE='milan-v20261207comp2',OFFLINE='/offline.html';
+var CACHE='milan-v20261208look1',OFFLINE='/offline.html';
 var PRECACHE=[OFFLINE,'/favicon.ico','/favicon.svg','/apple-touch-icon.png','/assets/favicon-192x192.png','/assets/favicon-512x512.png','/manifest.json'];
 var FRESH=/\/(logout|reset|verify|admin|milan-pay|pay|index)(\.html)?$|^\/$/i;
 self.addEventListener('install',function(e){e.waitUntil(caches.open(CACHE).then(function(c){return Promise.all(PRECACHE.map(function(u){return c.add(u).catch(function(){})}))}).then(function(){return self.skipWaiting()}))});
