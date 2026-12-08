@@ -339,13 +339,27 @@ module.exports = function (app, ...rest) {
         '<div class="ht">' + esc(h) + '<button id="cp" type="button" data-t="' + esc(h) + '">Copy</button></div>' +
         '<ol class="steps"><li><b>1</b>Create your free MILAN account.</li><li><b>2</b>Post with ' + esc(h) + ' so others following this topic find you.</li><li><b>3</b>Keep it friendly and respectful.</li></ol><a class="lv-btn big" href="/app">Start the discussion &rarr;</a></div></div>' +
         (others.length ? '<h2 class="sec">Also trending</h2><div class="more">' + others.map((o) => '<a href="/live/' + esc(encodeURIComponent(o.slug)) + '">' + esc(o.title) + "</a>").join("") + "</div>" : "");
-      res.set("Cache-Control", "public, max-age=300").type("html").send(shell({ title, desc, url: BASE + "/live/" + encodeURIComponent(slug), index: live, narrow: true, body, script: CLIENT_ROOM, ld: { "@context": "https://schema.org", "@graph": [{ "@type": "WebPage", name: t + ": live discussion", description: desc, url: BASE + "/live/" + encodeURIComponent(slug), inLanguage: "en", dateModified: new Date(r.last_seen).toISOString(), isPartOf: { "@type": "WebSite", name: "MILAN LIFE", url: BASE + "/" } }, crumbs([["MILAN LIFE", "/"], ["Trending now", "/live"], [t, "/live/" + encodeURIComponent(slug)]])] } }));
+      const gl = String(r.geos || "").split(",").filter(Boolean), rich = !!r.news_title || Number(r.traffic) >= 1000 || gl.length >= 2;
+      const hrs = Math.max(1, Math.round((new Date(r.last_seen).getTime() - new Date(r.first_seen).getTime()) / 3600e3));
+      const names = gl.map((g) => GEOS[g] || ALLC[g] || g);
+      const faq = [
+        ["Why is " + t + " trending?", r.news_title ? "The search spike follows news coverage: \u201c" + r.news_title + "\u201d" + (r.news_source ? " (" + r.news_source + ")" : "") + "." : "People in " + where(r.geos) + " started searching for " + t + " on " + day(r.first_seen) + ". Details are still coming in."],
+        ["Where is " + t + " trending?", names.length === 1 ? "In " + names[0] + "." : "In " + names.length + " countries: " + names.join(", ") + "."],
+        ["How popular is " + t + "?", "About " + fmt(r.traffic) + " searches at its peak, according to Google Trends. It was first seen on " + day(r.first_seen) + (hrs > 1 ? " and stayed in the trends for about " + hrs + " hours" : "") + "."]
+      ];
+      let more = [];
+      if (gl[0]) { try { more = (await trendsFor(gl[0], 9)).filter((o) => o.slug !== slug).slice(0, 8); } catch (e) {} }
+      const extra = CCSS + (gl.length ? '<h2 class="sec">Where ' + esc(t) + ' is trending</h2><div class="cgrid">' + gl.map((g) => '<a href="/live/country/' + cslug(ALLC[g] || g) + '">' + flagOf(g) + ' ' + esc(GEOS[g] || g) + '<small>See all trends</small></a>').join("") + '</div>' : "") +
+        '<h2 class="sec">Questions about ' + esc(t) + '</h2><div class="cfaq">' + faq.map((q) => '<h3>' + esc(q[0]) + '</h3><p>' + esc(q[1]) + '</p>').join("") + '</div>' +
+        (more.length ? '<h2 class="sec">More trending in ' + esc(GEOS[gl[0]] || gl[0]) + '</h2>' + tlist(more) + '<p><a href="/live/country/' + cslug(ALLC[gl[0]] || gl[0]) + '">All trends in ' + esc(GEOS[gl[0]] || gl[0]) + ' &rarr;</a></p>' : "");
+      const page = BASE + "/live/" + encodeURIComponent(slug);
+      res.set("Cache-Control", "public, max-age=300").type("html").send(shell({ title, desc, url: page, index: live && rich, narrow: true, body: body + extra, script: CLIENT_ROOM, ld: { "@context": "https://schema.org", "@graph": [{ "@type": "WebPage", name: t + ": live discussion", description: desc, url: page, inLanguage: "en", datePublished: new Date(r.first_seen).toISOString(), dateModified: new Date(r.last_seen).toISOString(), about: { "@type": "Thing", name: t }, isPartOf: { "@type": "WebSite", name: "MILAN LIFE", url: BASE + "/" } }, { "@type": "FAQPage", mainEntity: faq.map((q) => ({ "@type": "Question", name: q[0], acceptedAnswer: { "@type": "Answer", text: q[1] } })) }, crumbs([["MILAN LIFE", "/"], ["Trending now", "/live"], [t, "/live/" + encodeURIComponent(slug)]])] } }));
     } catch (e) { res.status(500).type("text").send("Temporarily unavailable"); }
   });
 
   app.get("/sitemap-live.xml", async (req, res) => {
     try {
-      const list = rows(await pool.query("SELECT slug,last_seen FROM live_rooms WHERE last_seen > NOW() - INTERVAL " + LIVE_HOURS + " HOUR ORDER BY last_seen DESC LIMIT 5000"));
+      const list = rows(await pool.query("SELECT slug,last_seen FROM live_rooms WHERE (news_title IS NOT NULL AND news_title<>'' OR traffic>=1000 OR geos LIKE '%,%') AND last_seen > NOW() - INTERVAL " + LIVE_HOURS + " HOUR ORDER BY last_seen DESC LIMIT 5000"));
       const today = new Date().toISOString().slice(0, 10);
       res.set("Cache-Control", "public, max-age=900").type("application/xml").send('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>' + BASE + '/live</loc><lastmod>' + today + '</lastmod></url>\n' + list.map((r) => "  <url><loc>" + BASE + "/live/" + esc(encodeURIComponent(r.slug)) + "</loc><lastmod>" + new Date(r.last_seen).toISOString().slice(0, 10) + "</lastmod></url>").join("\n") + "\n</urlset>\n");
     } catch (e) { res.status(500).type("text").send("Temporarily unavailable"); }
