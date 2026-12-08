@@ -1735,6 +1735,7 @@ def _i1_try(q, t0):
     e = re.sub(r"^(?:the|a|an)\s+", "", m.group("e").strip(), flags=re.I).strip(" .,'\"")
     words = [w for w in re.split(r"\s+", e.lower()) if w]
     if not words or len(words) > 6 or re.search(r"\d", e) or any(w in _I1_STOP for w in words): return None
+    if re.search(r"[\u0900-\u097f]", e) or (m.re is _I1_HG and any(w in ("ki", "ka", "ke", "mein", "me", "ko", "se", "ne", "aur") for w in words)): return None
     w = wiki_lookup(e)
     if not w: return None
     title, lead = _ag_clean(w.get("title") or ""), _ag_clean(w.get("lead") or "")
@@ -1851,6 +1852,72 @@ def answer(body):
     except Exception as ex:
         log("permanent cache write:", ex)
     return out
+
+
+# ---- TURBO-1: the writing step runs on Amazon Bedrock (Nova Lite, Sydney) for answers in about one to three seconds.
+#      All Fortloom rules, tools and context are applied first; any Bedrock problem falls back to the local model automatically.
+#      Kill switch: FORTLOOM_TURBO=0 in the service environment; model: FORTLOOM_TURBO_MODEL. ----
+_TB_MODEL = os.environ.get("FORTLOOM_TURBO_MODEL", "apac.amazon.nova-lite-v1:0")
+_TB_ON = os.environ.get("FORTLOOM_TURBO", "1") == "1"
+_TB_STATS = {"ok": 0, "fallback": 0}
+try:
+    import boto3 as _tb_boto3, botocore.config as _tb_bcfg
+except Exception as _e:
+    _TB_ON = False; log("turbo disabled (boto3 missing):", _e)
+_TB_CLIENT = None
+def _tb_client():
+    global _TB_CLIENT
+    if _TB_CLIENT is None:
+        _TB_CLIENT = _tb_boto3.client("bedrock-runtime", region_name="ap-southeast-2",
+                                      config=_tb_bcfg.Config(connect_timeout=3, read_timeout=25, retries={"max_attempts": 1}))
+    return _TB_CLIENT
+if _TB_ON:
+    try: _PC_MODEL = _PC_MODEL + "|turbo:" + _TB_MODEL
+    except NameError: pass
+_tb_local_post = _q35_prev_post
+def _tb_post(url, body, *a, **k):
+    if not (_TB_ON and url == LLM_URL and isinstance(body, dict) and isinstance(body.get("messages"), list) and body.get("max_tokens") != 1):
+        return _tb_local_post(url, body, *a, **k)
+    sent = []
+    try:
+        sys_txt = "\n".join(str(m.get("content")) for m in body["messages"] if m.get("role") == "system" and m.get("content"))
+        conv = []
+        for m in body["messages"]:
+            role, txt = m.get("role"), str(m.get("content") or "").strip()
+            if role not in ("user", "assistant") or not txt: continue
+            if conv and conv[-1]["role"] == role: conv[-1]["content"][0]["text"] += "\n" + txt
+            else: conv.append({"role": role, "content": [{"text": txt}]})
+        while conv and conv[0]["role"] != "user": conv.pop(0)
+        if not conv: raise ValueError("no user message")
+        cfg = {"maxTokens": max(16, min(int(body.get("max_tokens") or 400), 800)), "temperature": max(0.0, min(float(body.get("temperature") or 0.3), 1.0)), "topP": 0.9}
+        kw = dict(modelId=_TB_MODEL, messages=conv, inferenceConfig=cfg)
+        if sys_txt: kw["system"] = [{"text": sys_txt}]
+        sink = getattr(_FL_TLS, "sink", None)
+        usage = {}
+        if sink:
+            for ev in _tb_client().converse_stream(**kw)["stream"]:
+                d = ((ev.get("contentBlockDelta") or {}).get("delta") or {}).get("text")
+                if d:
+                    sent.append(d)
+                    try: sink(d)
+                    except Exception: pass
+                if "metadata" in ev:
+                    u = ev["metadata"].get("usage") or {}; usage = {"prompt_tokens": u.get("inputTokens", 0), "completion_tokens": u.get("outputTokens", 0)}
+            text = "".join(sent)
+        else:
+            r = _tb_client().converse(**kw)
+            text = "".join(c.get("text", "") for c in r["output"]["message"]["content"])
+            u = r.get("usage") or {}; usage = {"prompt_tokens": u.get("inputTokens", 0), "completion_tokens": u.get("outputTokens", 0)}
+        if not text.strip(): raise ValueError("empty reply")
+        _TB_STATS["ok"] += 1
+        return {"choices": [{"message": {"content": text}}], "usage": usage, "turbo": _TB_MODEL}
+    except Exception as ex:
+        _TB_STATS["fallback"] += 1
+        log("turbo -> local model:", type(ex).__name__, str(ex)[:160])
+        if sent:
+            return {"choices": [{"message": {"content": "".join(sent)}}], "usage": {}}
+        return _tb_local_post(url, body, *a, **k)
+_q35_prev_post = _tb_post
 
 
 def main():
