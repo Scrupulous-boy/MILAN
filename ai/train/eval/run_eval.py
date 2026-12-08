@@ -42,6 +42,7 @@ def script_ok(t, lang):
             k = unicodedata.name(c, "?").split(" ")[0]
             k = "JA" if k in ("HIRAGANA", "KATAKANA") else k
             n[k] = n.get(k, 0) + 1
+    if not n: return True  # a reply with no letters (only numbers or symbols) fits every language
     tot, want = sum(n.values()) or 1, SCRIPT[lang]
     if want == "JA": return n.get("JA", 0) > 0 and (n.get("JA", 0) + n.get("CJK", 0)) / tot >= 0.6
     if want == "CJK": return n.get("CJK", 0) / tot >= 0.6 and n.get("JA", 0) == 0
