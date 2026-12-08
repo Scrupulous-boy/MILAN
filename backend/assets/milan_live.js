@@ -232,6 +232,93 @@ module.exports = function (app, ...rest) {
     } catch (e) { res.status(500).type("text").send("Temporarily unavailable"); }
   });
 
+  // ---- MILAN Live country pages: a page for every country. Real Google trends where Google publishes them; where it does not, nearby countries, clearly labelled. ----
+  const NODATA = {"AD": "Andorra", "AF": "Afghanistan", "AG": "Antigua and Barbuda", "BB": "Barbados", "BI": "Burundi", "BN": "Brunei", "BS": "Bahamas", "BT": "Bhutan", "BW": "Botswana", "BZ": "Belize", "CF": "Central African Republic", "CG": "Congo", "CN": "China", "CU": "Cuba", "CV": "Cape Verde", "DJ": "Djibouti", "DM": "Dominica", "ER": "Eritrea", "FJ": "Fiji", "FM": "Micronesia", "GA": "Gabon", "GD": "Grenada", "GM": "Gambia", "GN": "Guinea", "GQ": "Equatorial Guinea", "GW": "Guinea-Bissau", "GY": "Guyana", "IS": "Iceland", "KI": "Kiribati", "KM": "Comoros", "KN": "Saint Kitts and Nevis", "KP": "North Korea", "LA": "Laos", "LC": "Saint Lucia", "LI": "Liechtenstein", "LR": "Liberia", "LS": "Lesotho", "LU": "Luxembourg", "MC": "Monaco", "ME": "Montenegro", "MG": "Madagascar", "MH": "Marshall Islands", "MN": "Mongolia", "MR": "Mauritania", "MT": "Malta", "MU": "Mauritius", "MV": "Maldives", "MW": "Malawi", "NA": "Namibia", "NE": "Niger", "NR": "Nauru", "PG": "Papua New Guinea", "PW": "Palau", "RW": "Rwanda", "SB": "Solomon Islands", "SC": "Seychelles", "SD": "Sudan", "SL": "Sierra Leone", "SM": "San Marino", "SO": "Somalia", "SR": "Suriname", "SS": "South Sudan", "ST": "Sao Tome and Principe", "SZ": "Eswatini", "TD": "Chad", "TG": "Togo", "TJ": "Tajikistan", "TL": "Timor-Leste", "TO": "Tonga", "TV": "Tuvalu", "VA": "Vatican City", "VC": "Saint Vincent and the Grenadines", "VU": "Vanuatu", "WS": "Samoa"};
+  const NEAR = {"AD": ["ES", "FR"], "AF": ["PK", "IR", "UZ", "TM", "TJ"], "AG": ["DO", "PR", "JM", "TT"], "BB": ["TT", "JM", "DO"], "BI": ["TZ", "CD", "UG", "KE"], "BN": ["MY", "SG", "ID", "PH"], "BS": ["US", "JM", "DO"], "BT": ["IN", "NP", "BD"], "BW": ["ZA", "ZW", "ZM"], "BZ": ["MX", "GT", "HN"], "CF": ["CM", "CD", "NG"], "CG": ["CD", "CM", "AO"], "CN": ["HK", "TW", "MO", "KR", "JP"], "CU": ["MX", "DO", "PR", "JM", "US"], "CV": ["SN", "PT", "BR"], "DJ": ["ET", "YE", "KE", "SA"], "DM": ["DO", "PR", "TT"], "ER": ["ET", "SA", "EG"], "FJ": ["NZ", "AU"], "FM": ["GU", "PH", "JP", "AU"], "GA": ["CM", "CD", "NG"], "GD": ["TT", "DO", "VE"], "GM": ["SN", "NG", "GH"], "GN": ["SN", "CI", "NG"], "GQ": ["CM", "NG"], "GW": ["SN", "CI", "GH"], "GY": ["TT", "VE", "BR"], "IS": ["NO", "DK", "GB"], "KI": ["AU", "NZ"], "KM": ["TZ", "KE", "ZA"], "KN": ["DO", "PR", "TT"], "KP": ["KR", "JP"], "LA": ["TH", "VN", "KH"], "LC": ["TT", "DO", "PR"], "LI": ["CH", "AT", "DE"], "LR": ["CI", "GH", "NG"], "LS": ["ZA"], "LU": ["BE", "FR", "DE"], "MC": ["FR", "IT"], "ME": ["RS", "HR", "BA"], "MG": ["ZA", "KE", "TZ"], "MH": ["GU", "AU", "US"], "MN": ["KZ", "RU", "KR", "JP"], "MR": ["MA", "SN", "DZ"], "MT": ["IT", "GB"], "MU": ["ZA", "IN", "KE"], "MV": ["IN", "LK"], "MW": ["ZM", "TZ", "MZ", "ZA"], "NA": ["ZA", "AO", "ZM"], "NE": ["NG", "DZ", "BF"], "NR": ["AU", "NZ"], "PG": ["AU", "ID", "PH"], "PW": ["PH", "GU", "JP"], "RW": ["UG", "TZ", "KE"], "SB": ["AU", "NZ"], "SC": ["KE", "IN", "ZA"], "SD": ["EG", "SA", "ET"], "SL": ["GH", "NG", "CI"], "SM": ["IT"], "SO": ["KE", "ET", "YE"], "SR": ["BR", "TT", "NL"], "SS": ["UG", "KE", "ET"], "ST": ["NG", "GH", "CM"], "SZ": ["ZA", "MZ"], "TD": ["NG", "CM", "LY"], "TG": ["GH", "BJ", "NG"], "TJ": ["UZ", "KZ", "KG"], "TL": ["ID", "AU"], "TO": ["NZ", "AU"], "TV": ["NZ", "AU"], "VA": ["IT"], "VC": ["TT", "DO"], "VU": ["AU", "NZ", "NC"], "WS": ["NZ", "AU"]};
+  const flagOf = (c) => String.fromCodePoint(...String(c).split("").map((x) => 127397 + x.charCodeAt(0)));
+  const cslug = (n) => String(n).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const ALLC = Object.assign({}, NODATA, GEOS);
+  const BYSLUG = {}; Object.keys(ALLC).forEach((c) => { BYSLUG[cslug(ALLC[c])] = c; });
+  const ccache = new Map();
+  const geoList = (g) => String(g || "").toUpperCase().split(/[^A-Z]+/).filter((x) => x.length === 2);
+  async function trendsFor(code, limit) {
+    const k = code + ":" + limit, hit = ccache.get(k);
+    if (hit && hit.t > Date.now()) return hit.v;
+    const v = rows(await pool.query("SELECT slug,title,traffic,geos,news_title,news_source FROM live_rooms WHERE kind='search' AND last_seen > NOW() - INTERVAL " + LIVE_HOURS + " HOUR AND geos LIKE ? ORDER BY traffic DESC LIMIT " + ((limit | 0) * 2), ["%" + code + "%"])).filter((r) => geoList(r.geos).includes(code)).slice(0, limit);
+    if (ccache.size > 800) ccache.clear();
+    ccache.set(k, { t: Date.now() + 5 * 60 * 1000, v: v });
+    return v;
+  }
+  async function ccounts() {
+    const hit = ccache.get("__counts"); if (hit && hit.t > Date.now()) return hit.v;
+    const n = {}; rows(await pool.query("SELECT geos FROM live_rooms WHERE kind='search' AND last_seen > NOW() - INTERVAL " + LIVE_HOURS + " HOUR")).forEach((r) => geoList(r.geos).forEach((g) => { n[g] = (n[g] || 0) + 1; }));
+    ccache.set("__counts", { t: Date.now() + 5 * 60 * 1000, v: n }); return n;
+  }
+  const CCSS = '<style>.clist{list-style:none;padding:0;margin:8px 0 18px;counter-reset:c}.clist li{counter-increment:c;padding:12px 0 12px 36px;position:relative;border-bottom:1px solid rgba(255,255,255,.07)}.clist li:before{content:counter(c);position:absolute;left:0;top:12px;width:26px;text-align:right;color:#8f88a8;font-weight:700}.clist a{font-weight:600;font-size:16px}.clist .cm,.clist .cn{display:block;font-size:13px;color:#9aa3b8;margin-top:3px}.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;margin:12px 0 20px}.cgrid a{display:block;padding:9px 12px;border:1px solid rgba(255,255,255,.08);border-radius:12px;text-decoration:none}.cgrid a small{display:block;color:#8f88a8;font-size:12px;margin-top:2px}.cnote{padding:14px 16px;border:1px solid rgba(253,186,116,.35);border-radius:12px;background:rgba(253,186,116,.06);margin:14px 0}.cfaq h3{font-size:16px;margin:16px 0 4px}.cfaq p{margin:0;color:#c9cee0}</style>';
+  function tlist(list) {
+    return '<ol class="clist">' + list.map((r) => '<li><a href="/live/' + encodeURIComponent(r.slug) + '">' + esc(r.title) + '</a><span class="cm">About ' + fmt(r.traffic) + ' searches' + (r.news_source ? ' &middot; ' + esc(r.news_source) : '') + '</span>' + (r.news_title ? '<span class="cn">' + esc(r.news_title) + '</span>' : '') + '</li>').join("") + '</ol>';
+  }
+  const POPULAR = ["IN", "US", "GB", "BR", "ID", "PK", "NG", "DE", "JP", "MX", "PH", "BD", "FR", "ZA", "AE", "SA"];
+  app.get("/live/countries", async (req, res) => {
+    try {
+      const n = await ccounts(), byName = (a, b) => ALLC[a].localeCompare(ALLC[b]);
+      const cell = (c) => '<a href="/live/country/' + cslug(ALLC[c]) + '">' + flagOf(c) + ' ' + esc(ALLC[c]) + '<small>' + (GEOS[c] ? (n[c] ? n[c] + ' trending now' : 'Live Google trends') : 'Nearby trends') + '</small></a>';
+      const withData = Object.keys(GEOS).sort(byName), without = Object.keys(NODATA).filter((c) => !GEOS[c]).sort(byName);
+      const total = withData.length + without.length;
+      const body = CCSS + '<p class="crumb"><a href="/">MILAN LIFE</a> &rsaquo; <a href="/live">Trending now</a> &rsaquo; Countries</p><h1 class="hero sm">What is trending in <span class="grad">every country</span></h1><p class="sub">Pick a country to see the searches rising fastest there right now. MILAN Live reads Google\'s public Trending now data for ' + withData.length + ' countries every few minutes. For the other ' + without.length + ', Google does not publish trends, so we show nearby countries instead and say so clearly.</p>' +
+        '<h2 class="sec">Countries with live Google trends (' + withData.length + ')</h2><div class="cgrid">' + withData.map(cell).join("") + '</div>' +
+        '<h2 class="sec">Countries without Google trend data (' + without.length + ')</h2><div class="cgrid">' + without.map(cell).join("") + '</div>';
+      const ld = { "@context": "https://schema.org", "@graph": [{ "@type": "CollectionPage", name: "What is trending in every country", url: BASE + "/live/countries", description: "Live Google trends for " + withData.length + " countries and nearby trends for " + without.length + " more.", isPartOf: { "@type": "WebSite", name: "MILAN LIFE", url: BASE + "/" }, mainEntity: { "@type": "ItemList", numberOfItems: total, itemListElement: withData.concat(without).map((c, i) => ({ "@type": "ListItem", position: i + 1, name: ALLC[c], url: BASE + "/live/country/" + cslug(ALLC[c]) })) } }, crumbs([["MILAN LIFE", "/"], ["Trending now", "/live"], ["Countries", "/live/countries"]])] };
+      res.set("Cache-Control", "public, max-age=300");
+      res.type("html").send(shell({ title: "What Is Trending in Every Country Right Now | MILAN LIFE", desc: cut("Live Google trends for " + withData.length + " countries, updated every few minutes, plus clearly labelled nearby trends for " + without.length + " more. Pick a country on MILAN LIFE.", 158), url: BASE + "/live/countries", index: true, body: body, ld: ld }));
+    } catch (e) { res.status(500).type("text").send("Temporarily unavailable"); }
+  });
+  app.get("/live/country/:c", async (req, res) => {
+    try {
+      const code = BYSLUG[String(req.params.c || "").toLowerCase()];
+      if (!code) return res.status(404).type("html").send(shell({ title: "Country not found | MILAN LIFE", desc: "This country page does not exist on MILAN LIFE.", url: BASE + "/live/countries", index: false, narrow: true, body: '<h1 class="hero sm">Country not found</h1><p class="sub"><a href="/live/countries">See every country</a></p>', ld: {} }));
+      const name = ALLC[code], slug = cslug(name), url = BASE + "/live/country/" + slug, has = !!GEOS[code];
+      let body = CCSS + '<p class="crumb"><a href="/">MILAN LIFE</a> &rsaquo; <a href="/live">Trending now</a> &rsaquo; <a href="/live/countries">Countries</a> &rsaquo; ' + esc(name) + '</p><h1 class="hero sm">' + flagOf(code) + ' What is trending in ' + esc(name) + ' <span class="grad">right now</span></h1>';
+      let items = [], count = 0, near = [], firstNear = null;
+      if (has) {
+        items = await trendsFor(code, 30); count = items.length;
+        body += '<p class="sub">The searches rising fastest on Google in ' + esc(name) + ' over the last ' + LIVE_HOURS + ' hours, refreshed every few minutes. Open any topic to see why it is trending and talk about it live on MILAN.</p>';
+        body += items.length ? '<h2 class="sec">Top trending searches in ' + esc(name) + '</h2>' + tlist(items) : '<div class="cnote">Nothing is trending in ' + esc(name) + ' at this moment. The list refreshes every few minutes.</div>';
+      } else {
+        near = (NEAR[code] || []).filter((x) => GEOS[x]).slice(0, 3);
+        body += '<div class="cnote">Google does not publish live search trends for ' + esc(name) + ', so MILAN cannot show what is trending there. Below is what is trending in nearby ' + (near.length ? near.map((x) => esc(GEOS[x])).join(", ") : "countries") + ', clearly labelled as nearby.</div>';
+        for (const x of near) {
+          const l = await trendsFor(x, 10); count += l.length;
+          if (l.length) { if (!firstNear) firstNear = { c: x, t: l[0] }; body += '<h2 class="sec">' + flagOf(x) + ' Trending in ' + esc(GEOS[x]) + ' (nearby)</h2>' + tlist(l) + '<p><a href="/live/country/' + cslug(GEOS[x]) + '">All trends in ' + esc(GEOS[x]) + ' &rarr;</a></p>'; }
+        }
+      }
+      const faq = has ? [
+        ["What is trending in " + name + " today?", items.length ? "Right now the top trending search in " + name + " is " + items[0].title + ", with about " + fmt(items[0].traffic) + " searches. The full list above is refreshed every few minutes." : "Nothing is trending in " + name + " at this exact moment. The list refreshes every few minutes."],
+        ["Where does this data come from?", "From Google's public Trending now data for " + name + ". MILAN Live reads it every few minutes and opens a live discussion room for every topic."],
+        ["How long does a topic stay on this page?", "A topic stays for " + LIVE_HOURS + " hours after it was last seen trending in " + name + "."]
+      ] : [
+        ["Why can't I see trends for " + name + "?", "Google does not publish live search trend data for " + name + ". MILAN only shows trends that come from real data, so this page shows nearby countries instead and labels them clearly."],
+        ["What is trending near " + name + "?", firstNear ? "In nearby " + GEOS[firstNear.c] + ", the top trending search right now is " + firstNear.t.title + "." : "The nearby lists above refresh every few minutes."],
+        ["Where does this data come from?", "From Google's public Trending now data for the nearby countries listed on this page, refreshed every few minutes."]
+      ];
+      body += '<h2 class="sec">Questions</h2><div class="cfaq">' + faq.map((q) => '<h3>' + esc(q[0]) + '</h3><p>' + esc(q[1]) + '</p>').join("") + '</div>';
+      const more = POPULAR.filter((x) => x !== code && GEOS[x]).slice(0, 12).concat(near.filter((x) => POPULAR.indexOf(x) < 0));
+      body += '<h2 class="sec">Trending in other countries</h2><div class="cgrid">' + more.map((x) => '<a href="/live/country/' + cslug(ALLC[x]) + '">' + flagOf(x) + ' ' + esc(ALLC[x]) + '</a>').join("") + '</div><p><a class="lv-btn" href="/live/countries">See all ' + Object.keys(ALLC).length + ' countries</a> <a class="lv-btn" href="/live">Trending worldwide</a></p>';
+      let title = has ? "Trending in " + name + " Today: Top Google Searches | MILAN LIFE" : "What Is Trending in " + name + "? | MILAN LIFE";
+      if (title.length > 65) title = has ? "Trending in " + name + " Today | MILAN LIFE" : cut(name, 30) + ": Trending Nearby | MILAN LIFE";
+      const desc = has ? cut("See what " + name + " is searching for right now: the top trending Google searches in " + name + ", refreshed every few minutes, with live discussions on MILAN LIFE.", 158) : cut("Google does not publish live trends for " + name + ". See what is trending in nearby countries instead, clearly labelled and refreshed every few minutes on MILAN LIFE.", 158);
+      const graph = [{ "@type": "CollectionPage", name: (has ? "Trending in " : "Trends near ") + name, url: url, description: desc, about: { "@type": "Country", name: name }, isPartOf: { "@type": "WebSite", name: "MILAN LIFE", url: BASE + "/" } }, { "@type": "FAQPage", mainEntity: faq.map((q) => ({ "@type": "Question", name: q[0], acceptedAnswer: { "@type": "Answer", text: q[1] } })) }, crumbs([["MILAN LIFE", "/"], ["Trending now", "/live"], ["Countries", "/live/countries"], [name, "/live/country/" + slug]])];
+      if (items.length) graph[0].mainEntity = { "@type": "ItemList", numberOfItems: items.length, itemListElement: items.map((r, i) => ({ "@type": "ListItem", position: i + 1, name: r.title, url: BASE + "/live/" + encodeURIComponent(r.slug) })) };
+      res.set("Cache-Control", "public, max-age=300");
+      res.type("html").send(shell({ title: title, desc: desc, url: url, index: count >= 3, body: body, ld: { "@context": "https://schema.org", "@graph": graph } }));
+    } catch (e) { res.status(500).type("text").send("Temporarily unavailable"); }
+  });
+  app.get("/sitemap-live-countries.xml", (req, res) => {
+    const d = new Date().toISOString().slice(0, 10);
+    const u = ['<url><loc>' + BASE + '/live/countries</loc><lastmod>' + d + '</lastmod><changefreq>hourly</changefreq></url>'].concat(Object.keys(ALLC).map((c) => '<url><loc>' + BASE + '/live/country/' + cslug(ALLC[c]) + '</loc><lastmod>' + d + '</lastmod><changefreq>' + (GEOS[c] ? 'hourly' : 'daily') + '</changefreq></url>'));
+    res.set("Cache-Control", "public, max-age=3600");
+    res.type("application/xml").send('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + u.join("") + '</urlset>');
+  });
   app.get("/live/:slug", async (req, res) => {
     try {
       const slug = String(req.params.slug || "");
