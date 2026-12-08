@@ -70,7 +70,7 @@ def main():
     ap.add_argument("--teacher", default="Qwen/Qwen2.5-7B-Instruct"); ap.add_argument("--per", type=int, default=8)
     a = ap.parse_args()
     banned = {key(json.loads(l)["q"]) for l in open(a.eval, encoding="utf-8") if l.strip()}
-    llm = LLM(model=a.teacher, dtype="bfloat16", max_model_len=4096, gpu_memory_utilization=0.90, enable_prefix_caching=True)
+    llm = LLM(model=a.teacher, dtype="auto", max_model_len=4096, gpu_memory_utilization=0.90, enable_prefix_caching=True)
     jobs, convs = [], []
     for code, (name, script, w) in LANGS.items():
         for ti, topic in enumerate(TOPICS):

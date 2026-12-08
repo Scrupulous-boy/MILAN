@@ -5,6 +5,7 @@ import argparse, json, os, random, time
 import torch, transformers
 from transformers import AutoTokenizer, Trainer, TrainingArguments, TrainerCallback
 from peft import LoraConfig, get_peft_model
+DT = torch.bfloat16
 
 
 class DS(torch.utils.data.Dataset):
@@ -26,7 +27,7 @@ def load_model(name):
         C = getattr(transformers, cls, None)
         if C is None: continue
         try:
-            m = C.from_pretrained(name, dtype=torch.bfloat16, device_map={"": 0})
+            m = C.from_pretrained(name, dtype=DT, device_map={"": 0})
             print("loaded with", cls, type(m).__name__, flush=True)
             return m
         except Exception as e:
@@ -37,8 +38,10 @@ def load_model(name):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="Qwen/Qwen3.5-2B"); ap.add_argument("--data", required=True); ap.add_argument("--out", required=True)
-    ap.add_argument("--epochs", type=float, default=2.0); ap.add_argument("--max-len", type=int, default=1024); ap.add_argument("--deadline", type=float, default=0)
+    ap.add_argument("--epochs", type=float, default=2.0); ap.add_argument("--max-len", type=int, default=1024); ap.add_argument("--deadline", type=float, default=0); ap.add_argument("--fp16", action="store_true")
     a = ap.parse_args()
+    global DT
+    DT = torch.float16 if a.fp16 else torch.bfloat16
     tok = AutoTokenizer.from_pretrained(a.base)
     pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
     end = tok("<|im_end|>\n", add_special_tokens=False)["input_ids"]
@@ -66,8 +69,11 @@ def main():
     model = get_peft_model(model, LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, target_modules="all-linear",
                                              exclude_modules=r".*(visual|vision|merger|mtp).*", task_type="CAUSAL_LM"))
     model.print_trainable_parameters()
+    if a.fp16:
+        for p_ in model.parameters():
+            if p_.requires_grad: p_.data = p_.data.float()
     args = TrainingArguments(output_dir=os.path.join(a.out, "ckpt"), per_device_train_batch_size=4, gradient_accumulation_steps=4, learning_rate=2e-4,
-                             num_train_epochs=a.epochs, warmup_steps=30, lr_scheduler_type="cosine", bf16=True, logging_steps=20, save_strategy="no",
+                             num_train_epochs=a.epochs, warmup_steps=30, lr_scheduler_type="cosine", bf16=not a.fp16, fp16=a.fp16, logging_steps=20, save_strategy="no",
                              report_to=[], gradient_checkpointing=True, gradient_checkpointing_kwargs={"use_reentrant": False},
                              remove_unused_columns=False, dataloader_num_workers=2)
     tr = Trainer(model=model, args=args, train_dataset=DS(rows), data_collator=collate, callbacks=[Deadline(a.deadline)] if a.deadline else [])

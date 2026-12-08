@@ -14,17 +14,19 @@ BOOT=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) ))
 
 step "1/6 setup"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || die "no GPU visible"
+GPUN=$(nvidia-smi --query-gpu=name --format=csv,noheader); GEN_X=""; TR_X=""
+case "$GPUN" in *T4*) GEN_X="--teacher Qwen/Qwen2.5-7B-Instruct-AWQ --per 6"; TR_X="--fp16"; echo "T4 mode: AWQ teacher, fp16 training";; esac
 python3 -m venv $W/env || die "venv"
 $W/env/bin/pip install -q -U pip && $W/env/bin/pip install -q vllm peft accelerate || die "pip install vllm/peft"
 $W/env/bin/pip install -q flash-linear-attention || echo "flash-linear-attention not installed (training slower)"
 
 step "2/6 teacher data (Qwen2.5-7B-Instruct)"
-$W/env/bin/python $T/gpu/gen_data.py --out $W/gen/train.jsonl --eval $T/eval/questions.jsonl || die "teacher data"
+$W/env/bin/python $T/gpu/gen_data.py --out $W/gen/train.jsonl --eval $T/eval/questions.jsonl $GEN_X || die "teacher data"
 N=$(wc -l < $W/gen/train.jsonl); echo "examples: $N"; [ "$N" -ge 3000 ] || die "too few examples ($N)"
 
 step "3/6 LoRA training (Qwen3.5-2B)"
 qcheck || $W/env/bin/pip install -q -U transformers; qcheck || die "transformers cannot read Qwen3.5-2B"
-$W/env/bin/python $T/gpu/train.py --data $W/gen/train.jsonl --out $W/out --deadline $((BOOT + 6*3600 + 1800)) || die "training"
+$W/env/bin/python $T/gpu/train.py --data $W/gen/train.jsonl --out $W/out --deadline $((BOOT + 6*3600 + 1800)) $TR_X || die "training"
 
 step "4/6 GGUF export (llama.cpp $(cut -c1-10 $T/llama_commit))"
 git clone -q https://github.com/ggml-org/llama.cpp $W/llama.cpp && git -C $W/llama.cpp checkout -q "$(cat $T/llama_commit)" || die "llama.cpp clone"

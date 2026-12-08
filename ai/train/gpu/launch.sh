@@ -4,7 +4,7 @@
 #   bash ai/train/gpu/launch.sh             start training: on-demand g5.xlarge (~$1.31/h), hard power-off + delete after 9 h
 #   bash ai/train/gpu/launch.sh --spot      cheaper spot machine (~$0.62/h) that AWS may stop early
 set -u
-R=ap-southeast-2; TYPES="${FL_TYPES:-g5.xlarge g6.xlarge}"; KEY=milan-2026-new; PEM=$HOME/.ssh/milan-2026-new.pem; SRV=ec2-user@52.62.44.225
+R=ap-southeast-2; TYPES="${FL_TYPES:-g5.xlarge g6.xlarge g4dn.xlarge}"; KEY=milan-2026-new; PEM=$HOME/.ssh/milan-2026-new.pem; SRV=ec2-user@52.62.44.225
 NAME=fortloom-gpu-train; STATE=$HOME/.fortloom-gpu; DRY=0; SPOT=0
 for x in "$@"; do case $x in --dry-run) DRY=1;; --spot) SPOT=1;; *) echo "unknown option $x"; exit 1;; esac; done
 cd "$(dirname "$0")/../../.." || exit 1
