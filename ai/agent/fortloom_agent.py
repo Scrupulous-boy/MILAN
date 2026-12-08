@@ -1510,6 +1510,152 @@ def post_json(url, body, *a, **k):
     return _lang_prev_post(url, body, *a, **k)
 
 
+# ---- Agentic tools v2: live weather, live currency, unit conversion, stricter time detection, better general-knowledge rules ----
+import urllib.parse as _t2_up
+_T2_CACHE = {}
+def _t2_fetch(url, ttl=600):
+    hit = _T2_CACHE.get(url)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Fortloom/1.0 (milanlife.in)"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            v = json.loads(r.read().decode("utf-8"))
+    except Exception:
+        return None
+    if len(_T2_CACHE) > 400:
+        _T2_CACHE.clear()
+    _T2_CACHE[url] = (time.time() + ttl, v)
+    return v
+
+RE_TIME = re.compile(r"\b(what\s+time|time\s+(?:kya|kitna|kitne|batao|bata|hua|ho\s*gaya)|kitne\s+baje|baje\s+(?:hai|hain)|(?:aaj|today)(?:'s)?\s+(?:ki\s+|ka\s+)?(?:date|tareekh|tarikh|tithi)|what\s+(?:day|date)\s+is|current\s+(?:time|date)|time\s+now|abhi\s+(?:kya|kitna)\s+time|kaun\s+sa\s+din|which\s+day\s+is\s+today|what'?s\s+the\s+(?:time|date))\b|समय\s+क्या|कितने\s+बजे|आज\s+की\s+तारीख|आज\s+कौन\s+सा\s+दिन|अभी\s+क्या\s+समय|तारीख\s+क्या", re.I)
+_t2_prev_classify = classify
+def classify(q, q_en):
+    lab = _t2_prev_classify(q, q_en)
+    if lab == "time" and not RE_TIME.search(q):
+        return "chat"
+    return lab
+
+_T2_WMO = {0: "clear sky", 1: "mainly clear", 2: "partly cloudy", 3: "overcast", 45: "fog", 48: "fog", 51: "light drizzle", 53: "drizzle", 55: "heavy drizzle", 56: "freezing drizzle", 57: "freezing drizzle", 61: "light rain", 63: "rain", 65: "heavy rain", 66: "freezing rain", 67: "freezing rain", 71: "light snow", 73: "snow", 75: "heavy snow", 77: "snow grains", 80: "rain showers", 81: "rain showers", 82: "heavy rain showers", 85: "snow showers", 86: "snow showers", 95: "thunderstorm", 96: "thunderstorm with hail", 99: "thunderstorm with hail"}
+_T2_WX = re.compile(r"\b(weather|forecast|temperature|mausam|mosam|barish|baarish|humidity)\b|मौसम|तापमान|बारिश", re.I)
+_T2_STOP = set("what whats what's is the a an in at of for today tomorrow now right current currently weather forecast temperature how hows will be like mausam mosam ka ki ke kaisa kaisi kaise hai hain rahega rahegi aaj kal abhi mein me barish baarish hoga hogi batao bataiye bata please tell me city humidity there".split())
+_T2_STOP_HI = ["मौसम", "तापमान", "बारिश", "कैसा", "कैसी", "रहेगा", "बताइए", "बताओ", "क्या", "अभी", "आज", "कल", "का", "की", "के", "है", "में"]
+def _t2_city(q):
+    t = re.sub(r"[?!.,।]", " ", q)
+    for w in _T2_STOP_HI:
+        t = re.sub(r"(^|\s)" + w + r"(?=\s|$)", " ", t)
+    words = [w for w in t.split() if w.lower() not in _T2_STOP and not w.isdigit()]
+    return " ".join(words[:3]).strip()
+def _t2_weather(q):
+    city = _t2_city(q)
+    if not city:
+        return None, None, "no_city"
+    res = []
+    for cand in dict.fromkeys([city, city.split()[0], city.split()[-1]]):
+        g = _t2_fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&name=" + _t2_up.quote(cand), 86400)
+        res = (g or {}).get("results") or []
+        if res:
+            break
+    if not res:
+        return None, None, "not_found"
+    p = res[0]
+    name = ", ".join(x for x in (p.get("name"), p.get("admin1"), p.get("country")) if x)
+    f = _t2_fetch("https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=3" % (p["latitude"], p["longitude"]), 900)
+    if not f or not f.get("current"):
+        return None, None, "forecast_failed"
+    c, d = f["current"], f.get("daily") or {}
+    lines = ["Live weather for %s (Open-Meteo, local time %s): %s, %s°C (feels like %s°C), humidity %s%%, wind %s km/h." % (name, str(c.get("time", "")).replace("T", " "), _T2_WMO.get(c.get("weather_code"), "mixed conditions"), c.get("temperature_2m"), c.get("apparent_temperature"), c.get("relative_humidity_2m"), c.get("wind_speed_10m"))]
+    for i, day in enumerate((d.get("time") or [])[:3]):
+        rain = (d.get("precipitation_probability_max") or [None, None, None])[i]
+        lines.append("%s (%s): %s, %s°C to %s°C, chance of rain %s%%." % (["Today", "Tomorrow", "Day after tomorrow"][i], day, _T2_WMO.get(d["weather_code"][i], "mixed"), d["temperature_2m_min"][i], d["temperature_2m_max"][i], rain))
+    return "\n".join(lines), ("Open-Meteo weather: " + name, "https://open-meteo.com/"), "ok"
+
+_T2_CUR = {"usd": "USD", "dollar": "USD", "dollars": "USD", "डॉलर": "USD", "$": "USD", "inr": "INR", "rupee": "INR", "rupees": "INR", "rupaye": "INR", "rupaya": "INR", "rupay": "INR", "rs": "INR", "₹": "INR", "रुपये": "INR", "रुपए": "INR", "रुपया": "INR", "eur": "EUR", "euro": "EUR", "euros": "EUR", "यूरो": "EUR", "€": "EUR", "gbp": "GBP", "pound": "GBP", "pounds": "GBP", "£": "GBP", "jpy": "JPY", "yen": "JPY", "aed": "AED", "dirham": "AED", "dirhams": "AED", "sar": "SAR", "riyal": "SAR", "riyals": "SAR", "cny": "CNY", "yuan": "CNY", "rmb": "CNY", "aud": "AUD", "cad": "CAD", "sgd": "SGD", "chf": "CHF", "bdt": "BDT", "taka": "BDT", "pkr": "PKR", "npr": "NPR", "lkr": "LKR", "rub": "RUB", "ruble": "RUB", "rubles": "RUB", "krw": "KRW", "thb": "THB", "baht": "THB", "myr": "MYR", "ringgit": "MYR", "idr": "IDR", "rupiah": "IDR", "brl": "BRL", "zar": "ZAR", "mxn": "MXN", "kwd": "KWD", "qar": "QAR", "omr": "OMR", "bhd": "BHD", "nzd": "NZD", "hkd": "HKD"}
+_T2_CUR_TRIG = re.compile(r"\d.*\b(usd|dollars?|inr|rupees?|rupaye|rupaya|eur|euros?|gbp|pounds?|yen|dirhams?|riyals?|yuan|taka|rubles?|ringgit|baht|aed|sar|cny|aud|cad|sgd|bdt|pkr|npr)\b|\b(usd|dollars?|eur|euros?|gbp|dirhams?|riyals?)\b.*\d|\b(exchange rate|conversion rate)\b|डॉलर|रुपये|रुपए|यूरो|[₹$€£]\s*\d|\d\s*[₹$€£]", re.I)
+def _t2_currency(q):
+    low = q.lower()
+    for s in "₹$€£":
+        low = low.replace(s, " " + s + " ")
+    toks = re.findall(r"[a-z]+|[\u0900-\u097f]+|[₹$€£]", low)
+    seen = []
+    for t in toks:
+        c = _T2_CUR.get(t)
+        if c and c not in seen:
+            seen.append(c)
+    if not seen:
+        return None
+    m = re.search(r"(\d[\d,]*(?:\.\d+)?)", q)
+    amt = float(m.group(1).replace(",", "")) if m else 1.0
+    src = seen[0]
+    dst = seen[1] if len(seen) > 1 else ("INR" if src != "INR" else "USD")
+    data = _t2_fetch("https://open.er-api.com/v6/latest/" + src, 3600)
+    if not data or data.get("result") != "success" or dst not in (data.get("rates") or {}):
+        return None
+    rate = data["rates"][dst]
+    return ("Live exchange rate (ExchangeRate-API, updated %s): 1 %s = %.4f %s, so %s %s = %s %s." % (str(data.get("time_last_update_utc", ""))[:25], src, rate, dst, _fl_num(amt), src, "{:,.2f}".format(amt * rate), dst), ("Rates by ExchangeRate-API", "https://www.exchangerate-api.com"))
+
+_T2_UNITS = {"km": ("km", 1000.0, "len"), "kilometer": ("km", 1000.0, "len"), "kilometers": ("km", 1000.0, "len"), "kilometre": ("km", 1000.0, "len"), "kilometres": ("km", 1000.0, "len"), "mile": ("miles", 1609.344, "len"), "miles": ("miles", 1609.344, "len"), "m": ("m", 1.0, "len"), "meter": ("m", 1.0, "len"), "meters": ("m", 1.0, "len"), "metre": ("m", 1.0, "len"), "metres": ("m", 1.0, "len"), "cm": ("cm", 0.01, "len"), "mm": ("mm", 0.001, "len"), "ft": ("ft", 0.3048, "len"), "feet": ("ft", 0.3048, "len"), "foot": ("ft", 0.3048, "len"), "inch": ("inches", 0.0254, "len"), "inches": ("inches", 0.0254, "len"), "yard": ("yards", 0.9144, "len"), "yards": ("yards", 0.9144, "len"), "kg": ("kg", 1.0, "mass"), "kilo": ("kg", 1.0, "mass"), "kilogram": ("kg", 1.0, "mass"), "kilograms": ("kg", 1.0, "mass"), "g": ("g", 0.001, "mass"), "gram": ("g", 0.001, "mass"), "grams": ("g", 0.001, "mass"), "lb": ("lb", 0.45359237, "mass"), "lbs": ("lb", 0.45359237, "mass"), "pound": ("lb", 0.45359237, "mass"), "pounds": ("lb", 0.45359237, "mass"), "oz": ("oz", 0.028349523, "mass"), "ounce": ("oz", 0.028349523, "mass"), "ounces": ("oz", 0.028349523, "mass"), "l": ("L", 1.0, "vol"), "liter": ("L", 1.0, "vol"), "liters": ("L", 1.0, "vol"), "litre": ("L", 1.0, "vol"), "litres": ("L", 1.0, "vol"), "ml": ("mL", 0.001, "vol"), "gallon": ("gallons", 3.785411784, "vol"), "gallons": ("gallons", 3.785411784, "vol")}
+_T2_UNIT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*([a-zA-Z]+)\s+(?:in|to|into|mein|me|=)\s+([a-zA-Z]+)", re.I)
+_T2_TEMP_RE = re.compile(r"(-?\d+(?:\.\d+)?)\s*(?:°\s*)?(c|celsius|f|fahrenheit)\s+(?:in|to|into|mein|me)\s+(?:°\s*)?(c|celsius|f|fahrenheit)\b", re.I)
+def _t2_units(q):
+    m = _T2_TEMP_RE.search(q)
+    if m:
+        v, a, b = float(m.group(1)), m.group(2).lower()[0], m.group(3).lower()[0]
+        if a != b:
+            r = v * 9 / 5 + 32 if a == "c" else (v - 32) * 5 / 9
+            return "Unit conversion (exact): %s°%s = %s°%s" % (_fl_num(v), a.upper(), _fl_num(round(r, 2)), b.upper())
+    m = _T2_UNIT_RE.search(q)
+    if m:
+        a, b = _T2_UNITS.get(m.group(2).lower()), _T2_UNITS.get(m.group(3).lower())
+        if a and b and a[2] == b[2] and a[0] != b[0]:
+            v = float(m.group(1))
+            return "Unit conversion (exact): %s %s = %s %s" % (_fl_num(v), a[0], _fl_num(round(v * a[1] / b[1], 4)), b[0])
+    return None
+
+_t2_prev_tools = _ag_tools
+def _ag_tools(part, lang, prev, milan, add_ctx, add_src, status=None):
+    st = status or (lambda text: None)
+    try:
+        u = _t2_units(part)
+        if u:
+            add_ctx(u)
+            return {"q": part[:90], "intent": "math", "tools": ["units:ok"], "found": True}
+        if _T2_CUR_TRIG.search(part):
+            st("Checking live exchange rates...")
+            r = _t2_currency(part)
+            if r:
+                add_ctx(r[0]); add_src(*r[1])
+                return {"q": part[:90], "intent": "news", "tools": ["currency:ok"], "found": True}
+        if _T2_WX.search(part):
+            st("Checking live weather...")
+            txt, src, why = _t2_weather(part)
+            if txt:
+                add_ctx(txt); add_src(*src)
+                return {"q": part[:90], "intent": "news", "tools": ["weather:ok"], "found": True}
+            add_ctx("Weather tool: " + ("the user did not name a place; ask which city they mean." if why == "no_city" else "could not get live weather for that place right now; say so briefly and do not guess any numbers."))
+            return {"q": part[:90], "intent": "chat", "tools": ["weather:miss"], "found": False}
+    except Exception as ex:
+        log("tools v2 failed:", type(ex).__name__, str(ex)[:120])
+    return _t2_prev_tools(part, lang, prev, milan, add_ctx, add_src, status)
+
+_T2_RULES = ("\nMention today's date or the time only if the user asks for it."
+             "\nFor general knowledge (science, geography, history, language, how-to, recipes, health basics, coding), answer from your own knowledge even when CONTEXT is empty or unrelated. The 'no fresh information' rule applies only to recent news and to who holds an office right now."
+             "\nWhen CONTEXT has live weather, exchange-rate or unit-conversion data, use those exact numbers.")
+_t2_prev_post = post_json
+def post_json(url, body, *a, **k):
+    try:
+        if isinstance(body, dict) and 'chat/completions' in str(url) and isinstance(body.get('messages'), list) and body.get('max_tokens') != 1:
+            msgs = [dict(m) for m in body['messages']]
+            for m in msgs:
+                if m.get('role') == 'system' and isinstance(m.get('content'), str) and _T2_RULES not in m['content']:
+                    m['content'] = m['content'] + _T2_RULES
+                    break
+            body = dict(body); body['messages'] = msgs
+    except Exception:
+        pass
+    return _t2_prev_post(url, body, *a, **k)
+
+
 def main():
     NEWS.refresh()
     threading.Thread(target=background, daemon=True).start()
