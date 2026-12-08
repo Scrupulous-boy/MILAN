@@ -1098,6 +1098,7 @@ require("./milan_vitals.js")(app, pool, jwt, JWT_SECRET);
 require("./milan_wallet.js")(app, pool, jwt, JWT_SECRET);
 require("./milan_live.js")(app, pool, jwt, JWT_SECRET);
 require("./milan_settings.js")(app, pool, jwt, JWT_SECRET, bcrypt);
+try { require("./milan_follow.js")(app, pool, spMe, typeof cnList === "function" ? cnList : null, typeof pushNotify === "function" ? pushNotify : null); } catch (e) { console.error("MILAN follow disabled:", e && e.message); }
 require("./milan_rag.js")(app); require("./milan_city.js")(app);
 app.all(/^\/api\//, function (req, res) { res.status(404).json({ error: "Not found" }); });
 app.get("*", (req, res) => {
