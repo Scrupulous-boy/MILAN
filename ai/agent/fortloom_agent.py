@@ -1481,6 +1481,35 @@ def post_json(url, body, *a, **k):
     return _q35_prev_post(url, body, *a, **k)
 
 
+# ---- Every language: answer in the language and script the user wrote in; cap answer length so no reply runs on ----
+_LANG_MAX_TOKENS = 250
+_LANG_SCRIPTS = [("\u0900", "\u097f", "the same language as the user, written in Devanagari script"), ("\u0980", "\u09ff", "Bengali (Bangla script)"), ("\u0a00", "\u0a7f", "Punjabi (Gurmukhi script)"), ("\u0a80", "\u0aff", "Gujarati"), ("\u0b00", "\u0b7f", "Odia"), ("\u0b80", "\u0bff", "Tamil"), ("\u0c00", "\u0c7f", "Telugu"), ("\u0c80", "\u0cff", "Kannada"), ("\u0d00", "\u0d7f", "Malayalam"), ("\u0d80", "\u0dff", "Sinhala"), ("\u0e00", "\u0e7f", "Thai"), ("\u0600", "\u06ff", "the same language as the user, written in Arabic script (Arabic, Urdu or Persian, whichever the user used)"), ("\u0590", "\u05ff", "Hebrew"), ("\u0400", "\u04ff", "the same language as the user, written in Cyrillic script"), ("\u0370", "\u03ff", "Greek"), ("\u3040", "\u30ff", "Japanese"), ("\uac00", "\ud7af", "Korean"), ("\u4e00", "\u9fff", "Chinese"), ("\u10a0", "\u10ff", "Georgian"), ("\u0530", "\u058f", "Armenian"), ("\u1200", "\u137f", "Amharic (Ge'ez script)"), ("\u1780", "\u17ff", "Khmer"), ("\u1000", "\u109f", "Burmese")]
+def _lang_of(t):
+    t = str(t or "")[-600:]; counts = {}
+    for ch in t:
+        for lo, hi, name in _LANG_SCRIPTS:
+            if lo <= ch <= hi: counts[name] = counts.get(name, 0) + 1; break
+    if "Japanese" in counts: return "Japanese"
+    return max(counts, key=counts.get) if counts and max(counts.values()) >= 2 else None
+_lang_prev_post = post_json
+def post_json(url, body, *a, **k):
+    try:
+        if isinstance(body, dict) and 'chat/completions' in str(url) and isinstance(body.get('messages'), list) and body.get('max_tokens') != 1:
+            msgs = [dict(m) for m in body['messages']]
+            users = [m for m in msgs if m.get('role') == 'user' and isinstance(m.get('content'), str)]
+            name = _lang_of(users[-1]['content'] if users else "")
+            rule = ("\nIMPORTANT: Reply only in " + name + ".") if name else "\nIMPORTANT: Reply in exactly the same language the user wrote in (for example Spanish to Spanish, French to French, Hinglish to Hinglish). Do not switch to English unless the user wrote in English."
+            for m in msgs:
+                if m.get('role') == 'system' and isinstance(m.get('content'), str): m['content'] = m['content'] + rule; break
+            else: msgs.insert(0, {'role': 'system', 'content': rule.strip()})
+            body = dict(body); body['messages'] = msgs
+            mt = body.get('max_tokens')
+            if mt is None or mt > _LANG_MAX_TOKENS: body['max_tokens'] = _LANG_MAX_TOKENS
+    except Exception:
+        pass
+    return _lang_prev_post(url, body, *a, **k)
+
+
 def main():
     NEWS.refresh()
     threading.Thread(target=background, daemon=True).start()
