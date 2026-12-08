@@ -693,5 +693,36 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   });
 
   /* shared DWN helpers (used by milan_travel.js) */
+  /* POST-COUNT-1: every ready post of a user - text, photo, video, file and YouTube (others see only public posts) */
+  var pcCache = {};
+  app.get("/api/posts/count", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    try {
+      var did = String(req.query.did || d.did), own = did === d.did, key = did + "|" + (own ? 1 : 0), hit = pcCache[key];
+      res.set("Cache-Control", "no-store");
+      if (hit && hit.t > Date.now() - 20000) return res.json(hit.v);
+      var c = { total: 0, text: 0, photo: 0, video: 0, youtube: 0, file: 0 }, eng = engineByDid(did), before = 0;
+      for (var page = 0; eng && page < 50; page++) {
+        var r = await call(eng, "query", { protocol: PROTO, beforeMs: before, limit: 100 });
+        var items = (r.body && r.body.items) || [];
+        items.forEach(function (it) {
+          var p = it.data || {};
+          if (p.status !== "ready" || (!own && p.accessMode !== "public")) return;
+          c.total++;
+          if (p.youtube) c.youtube++;
+          else if (p.media && p.media.kind === "image") c.photo++;
+          else if (p.media && p.media.kind === "video") c.video++;
+          else if (p.media) c.file++;
+          else c.text++;
+        });
+        if (items.length < 100 || !items[items.length - 1].createdMs) break;
+        before = items[items.length - 1].createdMs;
+      }
+      var v = { did: did, posts: c.total, breakdown: c };
+      pcCache[key] = { t: Date.now(), v: v };
+      res.json(v);
+    } catch (e) { console.error("post count:", e.message); res.status(500).json({ error: "Could not count posts." }); }
+  });
   return { engineByDid: engineByDid, call: call, userFrom: userFrom };
 };

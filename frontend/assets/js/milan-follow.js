@@ -74,6 +74,7 @@
   }
   function load() {
     setupLeft(); setupStrip(); posts();
+    api("/posts/count").then(function (c) { set("mfsPosts", c.posts); set("postCount", c.posts); }).catch(function () {});
     api("/follow/stats").then(function (s) {
       set("followersCount", s.followers); set("followingCount", s.following); set("mfsFollowers", s.followers); set("mfsFollowing", s.following);
     }).catch(function () {});
