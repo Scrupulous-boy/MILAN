@@ -1764,6 +1764,36 @@ def answer(body):
     return _I1_prev_answer(body)
 
 
+# ---- INSTANT-2: questions about Fortloom itself (which model, who made you, what can you do) answered instantly ----
+_I2_WHO = re.compile(r"^(?:which|what)\s+(?:ai\s+)?model\s+(?:are\s+you|is\s+this)|^(?:who|what)\s+are\s+you|^are\s+you\s+(?:chat\s*gpt|gpt|gemini|claude|llama|qwen|deepseek|grok|copilot|a\s+bot|ai|human|real)|^what(?:'s|\s+is)\s+your\s+name|^your\s+name|^(?:aap|tum|tu|ap)\s+(?:kaun|kon)\s+(?:ho|hai|h)|^(?:aap|tum|tu|ap)\s+kaun\s*sa\s+model|^(?:kaun\s*sa|konsa)\s+model|^(?:aapka|tumhara|apka)\s+naam|^आप\s+कौन|^तुम\s+कौन|^आपका\s+नाम|^तुम्हारा\s+नाम|^कौन\s+सा\s+मॉडल", re.I)
+_I2_MAKER = re.compile(r"^who\s+(?:made|created|built|developed|trained|owns)\s+you|^(?:aapko|tumhe|tumko|apko)\s+(?:kisne|kis\s+ne)\s+(?:banaya|bnaya|train)|^आपको\s+किसने|^तुम्हें\s+किसने", re.I)
+_I2_CAN = re.compile(r"^what\s+can\s+you\s+(?:do|help)|^how\s+can\s+you\s+help|^(?:aap|tum|ap)\s+kya\s+(?:kya\s+)?kar\s+sakte|^आप\s+क्या\s+(?:क्या\s+)?कर\s+सकते", re.I)
+_I2_R = {
+ "who": {"en": "I am Fortloom, the AI inside MILAN (milanlife.in). The MILAN team trained me on an open-source base model, and I can answer in many languages.",
+         "hinglish": "Main Fortloom hoon, MILAN (milanlife.in) ka AI. MILAN ki team ne mujhe ek open-source base model par train kiya hai, aur main kai bhashaon mein jawab de sakta hoon.",
+         "hi": "मैं Fortloom हूँ, MILAN (milanlife.in) का AI। MILAN की टीम ने मुझे एक open-source base model पर train किया है, और मैं कई भाषाओं में जवाब दे सकता हूँ।"},
+ "maker": {"en": "I was built by the MILAN team in India. They trained me on an open-source base model to be fast, honest and useful in many languages.",
+           "hinglish": "Mujhe MILAN ki team ne India mein banaya hai. Unhone mujhe ek open-source base model par train kiya hai, taaki main tez, imaandaar aur kai bhashaon mein kaam ka rahoon.",
+           "hi": "मुझे MILAN की टीम ने भारत में बनाया है। उन्होंने मुझे एक open-source base model पर train किया है, ताकि मैं तेज़, ईमानदार और कई भाषाओं में उपयोगी रहूँ।"},
+ "can": {"en": "I can answer questions in many languages, tell you who someone is, give live weather, currency rates and unit conversions, share recent news, help with code and write messages for you. Just ask.",
+         "hinglish": "Main kai bhashaon mein sawaalon ke jawab de sakta hoon, kisi vyakti ke baare mein bata sakta hoon, live mausam, currency rate aur unit conversion de sakta hoon, taaza news bata sakta hoon, coding mein madad kar sakta hoon aur aapke liye message likh sakta hoon. Bas poochiye.",
+         "hi": "मैं कई भाषाओं में सवालों के जवाब दे सकता हूँ, किसी व्यक्ति के बारे में बता सकता हूँ, live मौसम, currency rate और unit conversion दे सकता हूँ, ताज़ा खबरें बता सकता हूँ, coding में मदद कर सकता हूँ और आपके लिए message लिख सकता हूँ। बस पूछिए।"}}
+_I2_prev_answer = answer
+def answer(body):
+    t0 = time.time()
+    try:
+        msgs = body.get("messages") or []
+        last = msgs[-1] if msgs else {}
+        q = re.sub(r"[\s?!.\u0964]+$", "", str(last.get("text") or last.get("content") or "").strip())
+        if 0 < len(q) <= 80:
+            kind = "maker" if _I2_MAKER.search(q) else "can" if _I2_CAN.search(q) else "who" if _I2_WHO.search(q) else None
+            if kind:
+                return _i1_out(_I2_R[kind][_i1_lang(q)], t0, "self-" + kind)
+    except Exception as ex:
+        log("instant2 skipped:", type(ex).__name__, str(ex)[:120])
+    return _I2_prev_answer(body)
+
+
 def main():
     NEWS.refresh()
     threading.Thread(target=background, daemon=True).start()
