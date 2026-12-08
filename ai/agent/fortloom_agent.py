@@ -1707,6 +1707,63 @@ def post_json(url, body, *a, **k):
     return _nr_prev_post(url, body, *a, **k)
 
 
+# ---- INSTANT-1: greetings and "who is / tell me about X" answered in about a second, without the LLM ----
+_I1_GREET = re.compile(r"^(?:hi+|hello+|helo|hey+|hola|namaste|namaskar|namaskaar|good\s+(?:morning|afternoon|evening|night)|gm|gn|thanks|thank\s*you|thank\s*u|thx|shukriya|dhanyavad|dhanyawad|bye|goodbye|ok\s+bye|नमस्ते|नमस्कार|धन्यवाद|शुक्रिया|हेलो|हाय|अलविदा)[\s!.,?]*$", re.I)
+_I1_EN = re.compile(r"^(?:who\s+is|who's|who\s+was|tell\s+me\s+about|what\s+is|what's)\s+(?P<e>[^?]{2,60}?)\s*\??$", re.I)
+_I1_HG = re.compile(r"^(?P<e>[^?]{2,60}?)\s+(?:kaun\s+(?:hai|hain|the|thi|h)|kon\s+(?:hai|hain|h)|ke\s+ba+re\s+(?:me|mein|main)\s+(?:batao|bataiye|btao|bata)|kya\s+(?:hai|h))\s*\??$", re.I)
+_I1_HI = re.compile(r"^(?P<e>[^?\u0964]{2,60}?)\s+(?:कौन\s+(?:है|हैं|थे|थी)|के\s+बारे\s+में\s+(?:बताओ|बताइए|बताएं)|क्या\s+है)\s*[?\u0964]*$")
+_I1_STOP = set("time date weather mausam news price rate today aaj tomorrow kal you your yourself tum tu aap me mera meri my mine i he she him her they them it this that uska uski iska iski unka woh wo ye yeh milan milanlife fortloom chameleon".split())
+def _i1_lang(q):
+    if re.search(r"[\u0900-\u097f]", q): return "hi"
+    if re.search(r"\b(namaste|namaskar|shukriya|dhanyavad|dhanyawad|kaun|kon|batao|bataiye|kya|hai|hain|ke|baare|bare|mein)\b", q, re.I): return "hinglish"
+    return "en"
+def _i1_out(text, t0, kind):
+    took = int((time.time() - t0) * 1000)
+    log("answered brain=instant1 kind=%s took=%dms" % (kind, took))
+    return {"reply": text, "answer": text, "text": text, "sources": [], "intent": "instant", "cacheable": False, "usage": {"prompt_tokens": 0, "completion_tokens": 0}, "took_ms": took, "brain": "instant1"}
+def _i1_try(q, t0):
+    lang = _i1_lang(q)
+    if _I1_GREET.match(q):
+        ql = q.lower()
+        kind = "thanks" if re.search(r"thank|thx|shukriya|dhanya|धन्यवाद|शुक्रिया", ql) else "bye" if re.search(r"bye|अलविदा", ql) else "hello"
+        R = {"hello": {"en": "Hello! I am Fortloom, the AI inside MILAN. Ask me anything.", "hinglish": "Namaste! Main Fortloom hoon, MILAN ka AI. Kuch bhi poochiye.", "hi": "नमस्ते! मैं Fortloom हूँ, MILAN का AI। कुछ भी पूछिए।"},
+             "thanks": {"en": "You are welcome! Anything else I can help with?", "hinglish": "Koi baat nahi! Aur kuch poochna hai?", "hi": "आपका स्वागत है! और कुछ पूछना है?"},
+             "bye": {"en": "Goodbye! Come back anytime.", "hinglish": "Bye! Phir milte hain.", "hi": "अलविदा! फिर मिलते हैं।"}}
+        return _i1_out(R[kind][lang], t0, "greeting")
+    m = _I1_EN.match(q) or _I1_HG.match(q) or _I1_HI.match(q)
+    if not m: return None
+    e = re.sub(r"^(?:the|a|an)\s+", "", m.group("e").strip(), flags=re.I).strip(" .,'\"")
+    words = [w for w in re.split(r"\s+", e.lower()) if w]
+    if not words or len(words) > 6 or re.search(r"\d", e) or any(w in _I1_STOP for w in words): return None
+    w = wiki_lookup(e)
+    if not w: return None
+    title, lead = _ag_clean(w.get("title") or ""), _ag_clean(w.get("lead") or "")
+    if len(lead) < 40 or re.search(r"may refer to|refers? to:", lead, re.I): return None
+    tl = title.lower()
+    if not any(x in tl for x in words if len(x) >= 3) and not re.search(r"[\u0900-\u097f]", e): return None
+    sents = re.split(r"(?<=[.!?])\s+", lead)
+    text = ""
+    for snt in sents:
+        if len(text) + len(snt) > 420 and text: break
+        text = (text + " " + snt).strip()
+        if len(text) > 160 and text.count(".") >= 2: break
+    pre = {"en": "", "hinglish": "Wikipedia ke anusaar: ", "hi": "Wikipedia के अनुसार: "}[lang]
+    return _i1_out(pre + text + "\n\n(Source: Wikipedia)", t0, "wiki")
+_I1_prev_answer = answer
+def answer(body):
+    t0 = time.time()
+    try:
+        msgs = body.get("messages") or []
+        last = msgs[-1] if msgs else {}
+        q = str(last.get("text") or last.get("content") or "").strip()
+        if 0 < len(q) <= 120:
+            out = _i1_try(q, t0)
+            if out: return out
+    except Exception as ex:
+        log("instant1 skipped:", type(ex).__name__, str(ex)[:120])
+    return _I1_prev_answer(body)
+
+
 def main():
     NEWS.refresh()
     threading.Thread(target=background, daemon=True).start()
