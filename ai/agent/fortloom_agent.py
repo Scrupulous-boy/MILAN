@@ -689,7 +689,7 @@ def answer(body):
             temp = round(float(body.get("temperature") or 0.3), 1)
         except Exception:
             temp = 0.3
-        key = (str(body.get("lang") or ""), _fl_re.sub(r"[^\w\s]", "", str(q_en).lower()).strip(), temp)
+        key = (str(body.get("lang") or ""), " ".join(str(q).lower().split()).rstrip("?.!।؟？。 "), temp)  # CACHE-KEY-2: real words, not q_en
         with _FL_LOCK:
             hit = _FL_CACHE.get(key)
         if hit and hit[0] > _fl_time.time():
@@ -1654,6 +1654,25 @@ def post_json(url, body, *a, **k):
     except Exception:
         pass
     return _t2_prev_post(url, body, *a, **k)
+
+
+# ---- DATE-ONLY-IF-ASKED: drop today's date and time from the prompt unless the user asks about date or time ----
+_DT_ASK = re.compile(r"\b(date|time|today|tomorrow|yesterday|aaj|kal|tarikh|tareekh|samay|baje|waqt|clock)\b|तारीख|तिथि|समय|आज|कल|তারিখ|সময়|تاریخ|وقت|日付|時間|日期|时间|дата|время", re.I)
+_DT_RX = re.compile(r"\n*Today is [^\n]*? IST\.\s*")
+_dt_prev_post = post_json
+def post_json(url, body, *a, **k):
+    try:
+        if isinstance(body, dict) and "chat/completions" in str(url) and isinstance(body.get("messages"), list):
+            ms = body["messages"]
+            users = [m for m in ms if m.get("role") == "user"]
+            q = str(users[-1].get("content") or "") if users else ""
+            if ms and ms[0].get("role") == "system" and isinstance(ms[0].get("content"), str) and not _DT_ASK.search(q):
+                s2 = _DT_RX.sub("\n", ms[0]["content"])
+                if s2 != ms[0]["content"]:
+                    body = dict(body); body["messages"] = [dict(ms[0], content=s2)] + list(ms[1:])
+    except Exception:
+        pass
+    return _dt_prev_post(url, body, *a, **k)
 
 
 def main():
