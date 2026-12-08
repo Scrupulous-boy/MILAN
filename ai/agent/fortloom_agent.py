@@ -1666,13 +1666,45 @@ def post_json(url, body, *a, **k):
             ms = body["messages"]
             users = [m for m in ms if m.get("role") == "user"]
             q = str(users[-1].get("content") or "") if users else ""
-            if ms and ms[0].get("role") == "system" and isinstance(ms[0].get("content"), str) and not _DT_ASK.search(q):
+            if ms and ms[0].get("role") == "system" and isinstance(ms[0].get("content"), str) and not _DT_ASK.search(q) and "\nCONTEXT:\n(none)" in ms[0]["content"]:
                 s2 = _DT_RX.sub("\n", ms[0]["content"])
                 if s2 != ms[0]["content"]:
                     body = dict(body); body["messages"] = [dict(ms[0], content=s2)] + list(ms[1:])
     except Exception:
         pass
     return _dt_prev_post(url, body, *a, **k)
+
+
+# ---- NEWS-RELEVANCE-1: drop retrieved snippets that do not contain the question's key words, so the model cannot link unrelated news ----
+_NR_STOP = set("the and are was were for what who how why when where which with from this that about tell please latest today news update kya kaise kyu kyon kab kahan kaun kaunsa hai hain hua hui hue tha thi aur abhi batao bataiye bata yeh woh kar karo raha rahi rahe hota hoti diya gaya gayi kuch koi sab phir mein mujhe hum aap".split())
+_NR_TOOL = re.compile(r"Live weather|Open-Meteo|exchange|conversion|convert|\u00b0C|\bINR\b|\bUSD\b", re.I)
+_nr_prev_post = post_json
+def post_json(url, body, *a, **k):
+    try:
+        if isinstance(body, dict) and "chat/completions" in str(url) and isinstance(body.get("messages"), list):
+            ms = body["messages"]
+            s = ms[0].get("content") if ms and ms[0].get("role") == "system" else None
+            users = [m for m in ms if m.get("role") == "user"]
+            q = str(users[-1].get("content") or "") if users else ""
+            if isinstance(s, str) and "\nCONTEXT:\n[" in s and q.isascii() and not _NR_TOOL.search(s.split("\nCONTEXT:\n", 1)[1]):
+                terms = {w for w in re.findall(r"[a-z0-9]{3,}", q.lower()) if w not in _NR_STOP}
+                if terms:
+                    need = min(2, len(terms))
+                    head, rest = s.split("\nCONTEXT:\n", 1)
+                    m = re.search(r"\n\n(?=Today is |Reply language:)|\n(?=Mention today's date)", rest)
+                    ctx, tail = (rest[:m.start()], rest[m.start():]) if m else (rest, "")
+                    parts = re.split(r"\n\n(?=\[\d+\] )", ctx)
+                    keep = [x for x in parts if sum(1 for w in terms if w in x.lower()) >= need]
+                    if len(keep) < len(parts):
+                        if keep:
+                            new = "\n\n".join(re.sub(r"^\[\d+\]", "[%d]" % (i + 1), x) for i, x in enumerate(keep))
+                        else:
+                            new = "(none)"
+                            head += "\n- CONTEXT has nothing about this question. Say plainly that you could not find reliable recent information about it yet. Do not guess and do not connect unrelated news."
+                        body = dict(body); body["messages"] = [dict(ms[0], content=head + "\nCONTEXT:\n" + new + tail)] + list(ms[1:])
+    except Exception:
+        pass
+    return _nr_prev_post(url, body, *a, **k)
 
 
 def main():
