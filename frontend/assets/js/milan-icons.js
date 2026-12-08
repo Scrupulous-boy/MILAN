@@ -39,8 +39,17 @@
     [["width", "38px"], ["min-width", "38px"], ["max-width", "38px"], ["height", "38px"], ["min-height", "38px"], ["padding", "0"], ["border-radius", "50%"], ["display", "grid"], ["place-items", "center"], ["flex", "none"], ["font-size", "0"], ["line-height", "0"], ["letter-spacing", "0"]].forEach(function (p) { s.setProperty(p[0], p[1], "important"); });
     b.setAttribute("aria-label", "Search"); b.title = "Search";
   }
+  function avatarFix() {
+    var a = document.getElementById("composerAvatar");
+    if (!a) return;
+    var s = a.style;
+    if (s.getPropertyValue("width") === "44px" && s.getPropertyPriority("width") === "important") return;
+    ["width", "height", "min-width", "max-width", "min-height", "max-height"].forEach(function (p) { s.setProperty(p, "44px", "important"); });
+    s.setProperty("font-size", "17px", "important"); s.setProperty("flex", "none", "important");
+    if (!a.__mav) { a.__mav = 1; new MutationObserver(avatarFix).observe(a, { attributes: true, attributeFilter: ["style"] }); }
+  }
   function run() {
-    scan(document.body); omni();
+    scan(document.body); omni(); avatarFix();
     new MutationObserver(function (recs) {
       omni();
       for (var i = 0; i < recs.length; i++) {

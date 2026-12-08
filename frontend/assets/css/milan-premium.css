@@ -44,3 +44,8 @@ html:root body:not(#zz) .composer .composer-tools>.tool{justify-self:center!impo
 html:root body:not(#zz) .card,html:root body:not(#zz) .post,html:root body:not(#zz) .composer,html:root body:not(#zz) .milan-home-feed,html:root body:not(#zz) .right-card,html:root body:not(#zz) .sidebar{box-shadow:none!important;border:1px solid rgba(255,255,255,.07)!important;border-radius:16px!important}
 html:root body:not(#zz) .composer .tool,html:root body:not(#zz) .postMetrics button,html:root body:not(#zz) .composer-tools button{box-shadow:none!important}
 html:root body:not(#zz) #milanControlFab{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;box-shadow:0 4px 14px rgba(0,0,0,.35)!important}
+
+/* PREMIUM-LOOK-2: compact floating buttons so they cover less of the feed */
+html:root body:not(#zz) #milan-flow-btn{transform:scale(.78)!important;transform-origin:100% 100%!important;opacity:.82!important}
+html:root body:not(#zz) #milan-flow-btn:active,html:root body:not(#zz) #milan-flow-btn:hover{opacity:1!important}
+html:root body:not(#zz) #milan-fab-top{width:40px!important;height:40px!important;opacity:.88!important}
