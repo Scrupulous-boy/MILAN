@@ -4,7 +4,7 @@
 #   bash ai/train/gpu/launch.sh             start training: on-demand g5.xlarge (~$1.31/h), hard power-off + delete after 9 h
 #   bash ai/train/gpu/launch.sh --spot      cheaper spot machine (~$0.62/h) that AWS may stop early
 set -u
-R=ap-southeast-2; TYPE=g5.xlarge; KEY=milan-2026-new; PEM=$HOME/.ssh/milan-2026-new.pem; SRV=ec2-user@52.62.44.225
+R=ap-southeast-2; TYPES="${FL_TYPES:-g5.xlarge g6.xlarge}"; KEY=milan-2026-new; PEM=$HOME/.ssh/milan-2026-new.pem; SRV=ec2-user@52.62.44.225
 NAME=fortloom-gpu-train; STATE=$HOME/.fortloom-gpu; DRY=0; SPOT=0
 for x in "$@"; do case $x in --dry-run) DRY=1;; --spot) SPOT=1;; *) echo "unknown option $x"; exit 1;; esac; done
 cd "$(dirname "$0")/../../.." || exit 1
@@ -32,19 +32,19 @@ echo "llama.cpp version on the CPU server: $LC"
 UD=$(mktemp); printf '#!/bin/bash\nshutdown -h +540 "Fortloom hard 9-hour limit"\nmkdir -p /data && chown ubuntu:ubuntu /data\n' > $UD
 MARKET=(); [ $SPOT = 1 ] && MARKET=(--instance-market-options '{"MarketType":"spot","SpotOptions":{"SpotInstanceType":"one-time","InstanceInterruptionBehavior":"terminate"}}')
 ID=""
-for AZ in ap-southeast-2c ap-southeast-2a; do
+for TYPE in $TYPES; do for AZ in ap-southeast-2a ap-southeast-2b ap-southeast-2c; do
   SUB=$(aws ec2 describe-subnets --region $R --filters Name=availability-zone,Values=$AZ Name=default-for-az,Values=true --query 'Subnets[0].SubnetId' --output text)
   { [ -z "$SUB" ] || [ "$SUB" = None ]; } && { echo "no default subnet in $AZ"; continue; }
   ARGS=(--region $R --image-id $AMI --instance-type $TYPE --key-name $KEY --security-group-ids $SG --subnet-id $SUB --instance-initiated-shutdown-behavior terminate
         --block-device-mappings "[{\"DeviceName\":\"$ROOT\",\"Ebs\":{\"VolumeSize\":200,\"VolumeType\":\"gp3\",\"DeleteOnTermination\":true}}]"
         --user-data file://$UD --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME}]" "ResourceType=volume,Tags=[{Key=Name,Value=$NAME}]" "${MARKET[@]}")
   if [ $DRY = 1 ]; then echo "dry-run in $AZ: $(aws ec2 run-instances "${ARGS[@]}" --dry-run 2>&1 | tail -1)"; rm -f $UD; echo "DRY RUN DONE - nothing started, no cost"; exit 0; fi
-  ID=$(aws ec2 run-instances "${ARGS[@]}" --query 'Instances[0].InstanceId' --output text 2>/tmp/fl_launch_err) && break
-  echo "could not start in $AZ: $(tail -1 /tmp/fl_launch_err)"; ID=""
-done
+  ID=$(aws ec2 run-instances "${ARGS[@]}" --query 'Instances[0].InstanceId' --output text 2>/tmp/fl_launch_err) && break 2
+  echo "could not start $TYPE in $AZ: $(tail -1 /tmp/fl_launch_err | cut -c1-150)"; ID=""
+done; done
 rm -f $UD
 [ -n "$ID" ] || { echo "STOP: no GPU machine could be started"; exit 1; }
-echo "$ID $(date +%s) $SPOT -" > $STATE; echo "STARTED $ID - waiting for it to boot"
+echo "$ID $(date +%s) $SPOT -" > $STATE; echo "STARTED $ID ($TYPE in $AZ) - waiting for it to boot"
 aws ec2 wait instance-running --region $R --instance-ids $ID
 IP=$(aws ec2 describe-instances --region $R --instance-ids $ID --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
 echo "$ID $(date +%s) $SPOT $IP" > $STATE
