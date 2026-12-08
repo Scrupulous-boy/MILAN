@@ -1465,6 +1465,22 @@ def _pp_do_POST(self):
 Handler.do_POST = _pp_do_POST
 
 
+# ---- Qwen3.5 base model: keep "thinking" off so answers start at once (works for /completion prompts and chat requests) ----
+_q35_prev_post = post_json
+def post_json(url, body, *a, **k):
+    try:
+        if isinstance(body, dict):
+            if 'chat/completions' in str(url):
+                body = dict(body); kw = dict(body.get('chat_template_kwargs') or {}); kw.setdefault('enable_thinking', False); body['chat_template_kwargs'] = kw
+            elif isinstance(body.get('prompt'), str):
+                p = body['prompt']; i = p.rfind('<|im_start|>assistant\n')
+                if i >= 0 and '<think>' not in p[i:]:
+                    j = i + len('<|im_start|>assistant\n'); body = dict(body); body['prompt'] = p[:j] + '<think>\n\n</think>\n\n' + p[j:]
+    except Exception:
+        pass
+    return _q35_prev_post(url, body, *a, **k)
+
+
 def main():
     NEWS.refresh()
     threading.Thread(target=background, daemon=True).start()
