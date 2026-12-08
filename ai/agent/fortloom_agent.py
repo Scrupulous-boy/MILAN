@@ -1794,6 +1794,65 @@ def answer(body):
     return _I2_prev_answer(body)
 
 
+# ---- PERMANENT-CACHE-1: answers saved on disk (survive restarts) and shared by all users; fresh data (weather, news, money, time) is never cached ----
+_PC_DB = os.path.join(DATA, "fortloom_cache.db")
+_PC_TTL = {"chat": 30 * 86400, "math": 30 * 86400, "fact": 7 * 86400, "milan": 86400}
+_PC_FRESH = re.compile(r"weather|currency|units|news|trends|time|calculator", re.I)
+_PC_BAD = re.compile(r"busy right now|try again in a moment|could not|do not have|don't have|nahi mili|not available", re.I)
+def _pc_model():
+    try:
+        m = re.search(r"([^\s\"=/]+\.gguf)", open("/etc/systemd/system/fortloom-llm.service").read())
+        return m.group(1) if m else "default"
+    except Exception:
+        return "default"
+_PC_MODEL = _pc_model()
+def _pc_con():
+    c = sqlite3.connect(_PC_DB, timeout=5)
+    c.execute("CREATE TABLE IF NOT EXISTS answers (k TEXT PRIMARY KEY, q TEXT, out TEXT, intent TEXT, created INTEGER, expires INTEGER, hits INTEGER DEFAULT 0)")
+    return c
+try:
+    _c = _pc_con(); _c.execute("DELETE FROM answers WHERE expires < ?", (int(time.time()),)); _c.commit(); _c.close()
+except Exception as _e:
+    log("permanent cache init:", _e)
+def _pc_key(q):
+    return _PC_MODEL + "|" + re.sub(r"[\s?!.,\u0964]+$", "", " ".join(q.lower().split()))
+_pc_prev_answer = answer
+def answer(body):
+    t0 = time.time()
+    msgs = body.get("messages") or []
+    last = msgs[-1] if msgs else {}
+    q = str(last.get("text") or last.get("content") or "").strip()
+    key = _pc_key(q) if len(msgs) == 1 and 0 < len(q) <= 300 else None
+    if key:
+        try:
+            c = _pc_con()
+            row = c.execute("SELECT out FROM answers WHERE k = ? AND expires > ?", (key, int(time.time()))).fetchone()
+            if row:
+                c.execute("UPDATE answers SET hits = hits + 1 WHERE k = ?", (key,)); c.commit(); c.close()
+                out = json.loads(row[0]); out["cached"] = True; out["brain"] = "cache"; out["took_ms"] = int((time.time() - t0) * 1000)
+                log("answered brain=cache took=%dms" % out["took_ms"])
+                return out
+            c.close()
+        except Exception as ex:
+            log("permanent cache read:", ex)
+    out = _pc_prev_answer(body)
+    try:
+        if key and isinstance(out, dict) and out.get("brain") not in ("instant1", "cache"):
+            reply = str(out.get("reply") or "")
+            tools = ",".join(t for st in (out.get("agent") or []) for t in st.get("tools", []))
+            ttl = _PC_TTL.get(str(out.get("intent") or ""))
+            if ttl and len(reply) > 2 and not _PC_BAD.search(reply) and not _PC_FRESH.search(tools):
+                keep = {k2: v for k2, v in out.items() if k2 not in ("turn", "cached")}
+                c = _pc_con()
+                c.execute("INSERT OR REPLACE INTO answers (k, q, out, intent, created, expires, hits) VALUES (?, ?, ?, ?, ?, ?, 0)",
+                          (key, q[:300], json.dumps(keep, ensure_ascii=False), str(out.get("intent")), int(time.time()), int(time.time()) + ttl))
+                c.execute("DELETE FROM answers WHERE k IN (SELECT k FROM answers ORDER BY created ASC LIMIT max(0, (SELECT COUNT(*) FROM answers) - 50000))")
+                c.commit(); c.close()
+    except Exception as ex:
+        log("permanent cache write:", ex)
+    return out
+
+
 def main():
     NEWS.refresh()
     threading.Thread(target=background, daemon=True).start()
