@@ -22,23 +22,34 @@ MILAN states that it is ad-free, does not track users for advertising and does n
 
 ## Canonical public pages
 
-- Home: https://milanlife.in/
-- Decentralized social media: https://milanlife.in/decentralized-social-media
-- Decentralized social network: https://milanlife.in/decentralized-social-media
-- Decentralized Web Node (DWN): https://milanlife.in/decentralized-web-node
-- Private social network: https://milanlife.in/private-social-network
-- Best social media apps: https://milanlife.in/best-social-media-apps
-- What is Web5?: https://milanlife.in/what-is-web5
-- Social media privacy: https://milanlife.in/social-media-privacy
-- Web5 ecosystem: https://milanlife.in/web5-ecosystem
-- Free music player: https://milanlife.in/music
-- About MILAN: https://milanlife.in/about
-- Privacy Policy: https://milanlife.in/privacy
-- Terms: https://milanlife.in/terms
-- Storage plans: https://milanlife.in/storage-upgrade
-- Disclaimer: https://milanlife.in/disclaimer
-- Cookie Policy: https://milanlife.in/cookie-policy
-- Security Policy: https://milanlife.in/security-policy
+- [Home](https://milanlife.in/)
+- [Decentralized social media](https://milanlife.in/decentralized-social-media)
+- [Decentralized social network](https://milanlife.in/decentralized-social-media)
+- [Decentralized Web Node (DWN)](https://milanlife.in/decentralized-web-node)
+- [Private social network](https://milanlife.in/private-social-network)
+- [Best social media apps](https://milanlife.in/best-social-media-apps)
+- [What is Web5?](https://milanlife.in/what-is-web5)
+- [Social media privacy](https://milanlife.in/social-media-privacy)
+- [Web5 ecosystem](https://milanlife.in/web5-ecosystem)
+- [Free music player](https://milanlife.in/music)
+- [About MILAN](https://milanlife.in/about)
+- [Privacy Policy](https://milanlife.in/privacy)
+- [Terms](https://milanlife.in/terms)
+- [Storage plans](https://milanlife.in/storage-upgrade)
+- [Disclaimer](https://milanlife.in/disclaimer)
+- [Cookie Policy](https://milanlife.in/cookie-policy)
+- [Security Policy](https://milanlife.in/security-policy)
+
+## Guides and comparisons
+
+- [Instagram alternatives](https://milanlife.in/instagram-alternatives)
+- [Facebook alternatives](https://milanlife.in/facebook-alternatives)
+- [New social media apps](https://milanlife.in/new-social-media-apps)
+- [How to delete an Instagram account](https://milanlife.in/how-to-delete-instagram-account)
+- [How to delete a Facebook account](https://milanlife.in/how-to-delete-facebook-account)
+- [How to stop ads on social media](https://milanlife.in/how-to-stop-ads-on-social-media)
+- [Is Instagram safe?](https://milanlife.in/is-instagram-safe)
+- [Is WhatsApp safe?](https://milanlife.in/is-whatsapp-safe)
 
 ## Entity relationships
 
