@@ -103,7 +103,28 @@ function storyPick(){var b=document.querySelector('.mig-st .mig-add')||document.
 function openMenu(){var hb=document.getElementById('milanHamburger');if(hb){hb.click();return}var b=document.querySelector('header.topbar button[aria-label*="enu" i]');if(b)b.click()}
 function view(id){var it=S.posts.filter(function(x){return x.id===id})[0];if(!it)return;var u=src(it),d=document.createElement('div');d.className='g-view';
  d.innerHTML='<button type="button" class="g-x" aria-label="Close">\u2715</button>'+(it.media&&u?(isVid(it)?'<video src="'+esc(u)+'" autoplay playsinline controls loop></video>':'<img alt="" src="'+esc(u)+'">'):'')+(it.text?'<div class="g-cap">'+esc(it.text)+'</div>':'');
- document.body.appendChild(d);d.querySelector('.g-x').onclick=function(){d.remove()}}
+ document.body.appendChild(d);d.querySelector('.g-x').onclick=function(){d.remove()};addDel(d,it)}
+function addDel(d,it){
+ if(!document.getElementById('migp2-del-css')){var c=document.createElement('style');c.id='migp2-del-css';
+  c.textContent='.g-view .g-del{position:absolute;top:14px;right:14px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.5);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;z-index:2}.g-view .g-del svg{width:22px;height:22px}'+
+  '.g-view .g-cf{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:3}'+
+  '.g-view .g-cfb{width:100%;max-width:480px;background:#12152a;border-radius:18px 18px 0 0;padding:20px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;text-align:center;color:#f1f5f9;font:400 14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}'+
+  '.g-view .g-cfb b{font-size:17px}.g-view .g-cfb span{color:#94a3b8;margin-bottom:8px}'+
+  '.g-view .g-cfd,.g-view .g-cfc{height:46px;border:0;border-radius:12px;font:600 15px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer}.g-view .g-cfd{background:#ef4444;color:#fff}.g-view .g-cfc{background:rgba(255,255,255,.1);color:#f1f5f9}';
+  document.head.appendChild(c)}
+ var b=document.createElement('button');b.type='button';b.className='g-del';b.setAttribute('aria-label','Delete post');
+ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+ d.appendChild(b);
+ b.onclick=function(e){e.stopPropagation();if(d.querySelector('.g-cf'))return;var s=document.createElement('div');s.className='g-cf';
+  s.innerHTML='<div class="g-cfb"><b>Delete this post?</b><span>It will be removed from MILAN. This cannot be undone.</span><button type="button" class="g-cfd">Delete</button><button type="button" class="g-cfc">Cancel</button></div>';
+  d.appendChild(s);s.querySelector('.g-cfc').onclick=function(){s.remove()};s.onclick=function(ev){if(ev.target===s)s.remove()};
+  var del=s.querySelector('.g-cfd');
+  del.onclick=function(){if(del.disabled)return;del.disabled=true;del.textContent='Deleting...';
+   fetch('/api/posts/'+encodeURIComponent(it.id),{method:'DELETE',headers:H(),credentials:'same-origin'}).then(function(r){if(!r.ok)throw 0;
+    S.posts=S.posts.filter(function(x){return x.id!==it.id});if(S.count!=null)S.count=Math.max(0,S.count-1);
+    try{localStorage.removeItem('milan_reels_cache')}catch(x){}
+    var v=d.querySelector('video');if(v)try{v.pause();v.removeAttribute('src');v.load()}catch(x){}
+    d.remove();render()}).catch(function(){del.disabled=false;del.textContent='Could not delete. Try again'})}}}
 var ov=null,back=null,composer=false,lastOn=false,nav=null;
 function build(){ov=document.createElement('div');ov.id='migp2';
  ov.innerHTML='<div class="g-bar"><button type="button" class="g-ib" data-a="compose" aria-label="New post">'+IC.plus+'</button><div class="g-un"></div><button type="button" class="g-ib" data-a="menu" aria-label="Menu">'+IC.menu+'</button></div><div class="g-sc"></div>';
