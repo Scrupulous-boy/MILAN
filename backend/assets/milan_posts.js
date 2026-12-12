@@ -299,7 +299,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });
     try {
-      var since = Date.now() - 24 * 3600 * 1000, seen = {};
+      var since = Date.now() - (Number(process.env.STORY_TTL_MIN) || 1440) * 60 * 1000, seen = {}; /* STORY-TTL: minutes, default 24h */
       var sources = [d.did].concat(await friendDids(d.did)).filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; });
       var lists = await Promise.all(sources.map(async function (did) {
         var eng = engineByDid(did);
