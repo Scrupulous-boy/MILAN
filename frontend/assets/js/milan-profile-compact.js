@@ -44,7 +44,16 @@
     R + '.mpp-tool{width:100%!important;height:44px!important}',
     R + '.mpp-tool svg{width:22px!important;height:22px!important}',
     P + '.mpc-wrap{display:contents!important}',
-    P + '.mpc-prow .mpc-pro{width:100%!important;max-width:none!important;grid-column:auto!important;justify-self:stretch!important}'
+    P + '.mpc-prow .mpc-pro{width:100%!important;max-width:none!important;grid-column:auto!important;justify-self:stretch!important}',
+    /* v4: PRO badge on its own line under the name; icons always fully visible */
+    P + '.mpc-pro{height:56px!important;flex-direction:row!important;flex-wrap:wrap!important;align-content:center!important;row-gap:4px!important;border-radius:18px!important;padding:0 6px!important;overflow:visible!important}',
+    '.mpc-pro::after{content:"";flex-basis:100%;height:0;order:8}',
+    '.mpc-pro .mpg-lock{order:9!important}',
+    P + '.mpc-pro svg{flex:none!important;width:15px!important;height:15px!important;display:inline-block!important;visibility:visible!important;opacity:1!important}',
+    R + '.mpp-pt{height:56px!important;flex-wrap:wrap!important;align-content:center!important;row-gap:4px!important;border-radius:18px!important}',
+    R + '.mpp-pt::after{content:"";flex-basis:100%;height:0;order:8}',
+    R + '.mpp-pt i{order:9!important}',
+    R + '.mpp-pt svg{flex:none!important;visibility:visible!important;opacity:1!important}'
   ].join('');
   var st = document.createElement('style'); st.id = 'milanProfileCompact'; st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
