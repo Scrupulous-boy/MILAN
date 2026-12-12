@@ -8,6 +8,13 @@
 <title>Reels | MILAN</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <meta property="og:site_name" content="MILAN Life">
+<script id="SW-UPD">if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",function(e){if(e.data&&e.data.type==="milan-html-updated"&&performance.now()<5000)location.reload()});</script>
+<script id="REELS-DEBUG">(function(){if(!/[?&]debug=1/.test(location.search))return;var t0=performance.now(),L=[];
+function log(s){L.push(((performance.now()-t0)/1000).toFixed(2)+'s '+s);if(L.length>16)L.shift();var b=document.getElementById('rdbg');if(!b){b=document.createElement('pre');b.id='rdbg';b.style.cssText='position:fixed;left:6px;right:6px;top:64px;z-index:2147483647;background:rgba(0,0,0,.85);color:#7CFC00;font:11px/1.35 monospace;padding:8px;margin:0;border-radius:8px;white-space:pre-wrap;pointer-events:none';(document.body||document.documentElement).appendChild(b)}b.textContent=L.join('\n')}
+var of=window.fetch;window.fetch=function(u){var s=performance.now(),us=String(u&&u.url||u).replace(/[?&]t=[^&]*/,'').slice(0,58);return of.apply(this,arguments).then(function(r){log('fetch '+r.status+' '+Math.round(performance.now()-s)+'ms '+us);return r},function(e){log('fetch ERR '+us);throw e})};
+['loadstart','loadedmetadata','canplay','playing','waiting','stalled','error'].forEach(function(ev){document.addEventListener(ev,function(e){var v=e.target;if(!v||v.tagName!=='VIDEO')return;var id=(v.currentSrc||v.getAttribute('src')||'').replace(/^.*\/api\/(m|posts)\//,'').slice(0,12);log(ev+' '+id+(ev==='error'&&v.error?' code '+v.error.code:'')+' rs'+v.readyState)},true)});
+var c=navigator.connection;log('start '+(c?c.effectiveType+' '+c.downlink+'Mbps':'')+' sw:'+(navigator.serviceWorker&&navigator.serviceWorker.controller?'yes':'no'));
+document.addEventListener('DOMContentLoaded',function(){log('scripts: '+[].map.call(document.scripts,function(x){return (x.src.match(/[\w-]+\.js\?v=\d+/)||[''])[0]}).filter(Boolean).join(' '))})})();</script>
 </head>
 <body>
 <noscript>Reels need JavaScript.</noscript>
