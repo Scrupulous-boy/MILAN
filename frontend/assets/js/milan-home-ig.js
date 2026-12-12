@@ -132,36 +132,69 @@ body:not(.mph-on).mph-hidefeed #milanHomeFeed,body:not(.mph-on).mph-hidefeed .ce
     if (f.size > 500 * 1024 * 1024) { toast("File is too large (max 500 MB)."); return; }
     upload(f);
   };
+  /* STORY-IG v1: full-screen preview, instant return, upload in background with a progress ring on your story */
   function upload(f) {
-    var url = URL.createObjectURL(f), x = sheetOf("Add to your story"), s = x.sheet, busy = false;
-    s.appendChild(el("h3", null, "Add to your story"));
-    var pv = document.createElement(/^video\//.test(f.type) ? "video" : "img");
-    if (pv.tagName === "VIDEO") { pv.muted = true; pv.playsInline = true; pv.autoplay = true; pv.loop = true; } else pv.alt = "";
-    pv.className = "mig-prev"; pv.src = url; s.appendChild(pv);
-    s.appendChild(el("p", null, "Your friends can see your story for 24 hours."));
-    var pg = el("div", "mig-prog"), fill = el("i"); pg.appendChild(fill); s.appendChild(pg);
-    var go = el("button", "mpg-cta", "Share to story"); go.type = "button";
-    var no = el("button", "mpg-no", "Cancel"); no.type = "button";
-    function close() { if (busy) return; URL.revokeObjectURL(url); x.back.close(); }
-    no.onclick = close; x.back.onclick = function (e) { if (e.target === x.back) close(); };
-    go.onclick = function () {
-      if (busy) return; busy = true; go.disabled = true; go.textContent = "Sharing…"; pg.style.display = "block";
-      api("/api/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: "", accessMode: "friends", story: true, media: { name: f.name, mime: f.type, size: f.size } }) })
-        .then(function (j) {
-          if (!j.upload) throw new Error("Could not start the upload. Try again.");
-          return new Promise(function (res, rej) {
-            var q = new XMLHttpRequest(); q.open("PUT", j.upload);
-            q.setRequestHeader("Authorization", "Bearer " + TOKEN); q.setRequestHeader("Content-Type", f.type);
-            q.upload.onprogress = function (e) { if (e.lengthComputable) fill.style.width = Math.round(e.loaded / e.total * 100) + "%"; };
-            q.onload = function () { if (q.status >= 200 && q.status < 300) return res(); var m = "Upload failed. Try again."; try { m = JSON.parse(q.responseText).error || m; } catch (e) {} rej(new Error(m)); };
-            q.onerror = function () { rej(new Error("Upload failed. Check your connection and try again.")); };
-            q.send(f);
-          });
-        })
-        .then(function () { busy = false; close(); toast("Added to your story"); setTimeout(load, 1500); setTimeout(load, 6000); })
-        .catch(function (e) { busy = false; go.disabled = false; go.textContent = "Try again"; pg.style.display = "none"; toast(e.message); });
-    };
-    s.appendChild(go); s.appendChild(no); x.back.show();
+    var url = URL.createObjectURL(f), isV = /^video\//.test(f.type);
+    if (!document.getElementById("mse-css")) {
+      var cs = document.createElement("style"); cs.id = "mse-css";
+      cs.textContent = ".mse{position:fixed;inset:0;z-index:2147483000;background:#000;display:flex;align-items:center;justify-content:center;animation:mseIn .18s ease}@keyframes mseIn{from{opacity:0;transform:scale(1.02)}to{opacity:1;transform:none}}" +
+        ".mse .mse-m{width:100%;height:100%;object-fit:contain;background:#000}" +
+        ".mse button{-webkit-tap-highlight-color:transparent;border:0!important;box-shadow:none!important;margin:0!important;cursor:pointer;font-family:system-ui,-apple-system,'Segoe UI',sans-serif!important;min-height:0!important}" +
+        ".mse .mse-x{position:absolute;top:calc(14px + env(safe-area-inset-top));left:14px;width:42px!important;height:42px!important;border-radius:50%!important;background:rgba(0,0,0,.45)!important;color:#fff!important;font-size:20px!important;padding:0!important;display:flex!important;align-items:center;justify-content:center}" +
+        ".mse .mse-bar{position:absolute;left:0;right:0;bottom:0;padding:28px 16px calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.7))}" +
+        ".mse .mse-yours{display:flex!important;align-items:center;gap:8px;height:46px!important;padding:0 18px 0 7px!important;border-radius:999px!important;background:rgba(255,255,255,.97)!important;color:#111!important;font-weight:650!important;font-size:14.5px!important;width:auto!important}" +
+        ".mse .mse-yours .mse-i{width:32px!important;height:32px!important;border-radius:50%!important;object-fit:cover;background:linear-gradient(135deg,#7c3aed,#06b6d4);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;overflow:hidden}" +
+        ".mse .mse-note{flex:1;color:rgba(255,255,255,.78);font:500 12px/1.3 system-ui,sans-serif}" +
+        ".mse .mse-go{width:50px!important;height:50px!important;border-radius:50%!important;background:#fff!important;padding:0!important;display:flex!important;align-items:center;justify-content:center}" +
+        ".mig-st.mse-up .mig-ring{padding:3px!important;box-sizing:border-box!important;background:conic-gradient(#a855f7 0,#06b6d4 calc(var(--mse-p,0)*1%),rgba(255,255,255,.16) 0)!important;animation:msePulse 1.2s ease-in-out infinite}" +
+        ".mig-st.mse-up .mig-av{opacity:.8}@keyframes msePulse{50%{filter:brightness(1.3)}}" +
+        ".mig-st.mse-fail .mig-ring{background:#ef4444!important;padding:3px!important;box-sizing:border-box!important}";
+      document.head.appendChild(cs);
+    }
+    var box = el("div", "mse"); box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Add to your story");
+    var m = document.createElement(isV ? "video" : "img"); m.className = "mse-m";
+    if (isV) { m.muted = true; m.playsInline = true; m.autoplay = true; m.loop = true; m.setAttribute("playsinline", ""); } else m.alt = "";
+    m.src = url; box.appendChild(m);
+    var xb = el("button", "mse-x", "\u2715"); xb.type = "button"; xb.setAttribute("aria-label", "Close"); box.appendChild(xb);
+    var bar = el("div", "mse-bar");
+    var yours = el("button", "mse-yours"); yours.type = "button";
+    try { yours.appendChild(avImg(myAv(), "mse-i")); } catch (e) {}
+    yours.appendChild(document.createTextNode("Your story"));
+    var note = el("div", "mse-note", "Friends can see it for 24 hours");
+    var go = el("button", "mse-go"); go.type = "button"; go.setAttribute("aria-label", "Share to your story");
+    go.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="#111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    bar.appendChild(yours); bar.appendChild(note); bar.appendChild(go); box.appendChild(bar);
+    document.body.appendChild(box);
+    var closed = false;
+    function onPop() { close(false); }
+    function close(keep) { if (closed) return; closed = true; box.remove(); window.removeEventListener("popstate", onPop); if (!keep) URL.revokeObjectURL(url); }
+    try { history.pushState({ mse: 1 }, ""); } catch (e) {}
+    window.addEventListener("popstate", onPop);
+    xb.onclick = function () { if (history.state && history.state.mse) history.back(); else close(false); };
+    function share() { if (closed) return; close(true); if (history.state && history.state.mse) { try { history.back(); } catch (e) {} } send(f, url); }
+    yours.onclick = share; go.onclick = share;
+  }
+  var upP = -1;
+  function mark() { var b = row && row.querySelector(".mig-st"); if (!b) return; if (upP >= 0) { b.classList.add("mse-up"); b.style.setProperty("--mse-p", String(upP)); } else { b.classList.remove("mse-up"); b.style.removeProperty("--mse-p"); } }
+  function send(f, url) {
+    upP = 2; mark(); var keep = setInterval(mark, 700);
+    function warn(e) { e.preventDefault(); e.returnValue = ""; }
+    window.addEventListener("beforeunload", warn);
+    function done() { clearInterval(keep); window.removeEventListener("beforeunload", warn); URL.revokeObjectURL(url); }
+    api("/api/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: "", accessMode: "friends", story: true, media: { name: f.name, mime: f.type, size: f.size } }) })
+      .then(function (j) {
+        if (!j.upload) throw new Error("Could not start the upload. Try again.");
+        return new Promise(function (res, rej) {
+          var q = new XMLHttpRequest(); q.open("PUT", j.upload);
+          q.setRequestHeader("Authorization", "Bearer " + TOKEN); q.setRequestHeader("Content-Type", f.type);
+          q.upload.onprogress = function (e) { if (e.lengthComputable) { upP = Math.max(3, Math.round(e.loaded / e.total * 97)); mark(); } };
+          q.onload = function () { if (q.status >= 200 && q.status < 300) return res(); var msg = "Upload failed. Try again."; try { msg = JSON.parse(q.responseText).error || msg; } catch (e) {} rej(new Error(msg)); };
+          q.onerror = function () { rej(new Error("Upload failed. Check your connection and try again.")); };
+          q.send(f);
+        });
+      })
+      .then(function () { upP = 100; mark(); setTimeout(function () { upP = -1; mark(); }, 700); done(); toast("Added to your story"); setTimeout(load, 1200); setTimeout(load, 5000); })
+      .catch(function (e) { upP = -1; mark(); done(); var b = row && row.querySelector(".mig-st"); if (b) { b.classList.add("mse-fail"); setTimeout(function () { b.classList.remove("mse-fail"); }, 2500); } toast((e && e.message) || "Upload failed. Try again."); });
   }
 
   /* story viewer */
