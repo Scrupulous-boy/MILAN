@@ -1,0 +1,49 @@
+// MILAN post views: one view per viewer per post per day; the owner's own views are not counted.
+module.exports = function (app, getCtx) {
+  var ready = null;
+  function C() { return getCtx(); }
+  function ensure() {
+    if (!ready) ready = C().pool.execute("CREATE TABLE IF NOT EXISTS post_views (post_id VARCHAR(255) NOT NULL, viewer VARCHAR(255) NOT NULL, day DATE NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (post_id, viewer, day), KEY idx_post (post_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")
+      .catch(function (e) { ready = null; throw e; });
+    return ready;
+  }
+  function tokenOf(req) {
+    var m = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i); if (m) return m[1];
+    if (req.query && req.query.t) return String(req.query.t);
+    return "";
+  }
+  async function actor(req) {
+    var t = tokenOf(req); if (!t) return null;
+    try {
+      var c = C(), p = c.jwt.verify(t, c.secret);
+      if (p && p.did) return String(p.did);
+      if (p && p.id) { var r = (await c.pool.execute("SELECT did FROM users WHERE id=? LIMIT 1", [p.id]))[0]; return r[0] ? r[0].did : null; }
+    } catch (e) {}
+    return null;
+  }
+  async function ownerOfPost(id) {
+    var sp = String(id).split("_")[0]; if (!/^[a-f0-9]{8,64}$/i.test(sp)) return null;
+    var r = (await C().pool.execute("SELECT did FROM users WHERE space_id=? LIMIT 1", ["space-" + sp]))[0]; return r[0] ? r[0].did : null;
+  }
+  var OK = /^[A-Za-z0-9_-]{8,255}$/;
+  app.post("/api/posts/:id/view", async function (req, res) {
+    try {
+      var me = await actor(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+      var id = String(req.params.id || ""); if (!OK.test(id)) return res.status(400).json({ error: "Bad id" });
+      await ensure();
+      var o = await ownerOfPost(id); if (!o) return res.status(404).json({ error: "Post not found" });
+      if (o !== me) await C().pool.execute("INSERT IGNORE INTO post_views (post_id, viewer, day) VALUES (?, ?, CURDATE())", [id, me]);
+      res.json({ ok: true });
+    } catch (e) { console.error("views:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not record view." }); }
+  });
+  app.get("/api/posts/views", async function (req, res) {
+    try {
+      var me = await actor(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+      var ids = String(req.query.ids || "").split(",").map(function (s) { return s.trim(); }).filter(function (s) { return OK.test(s); }).slice(0, 100);
+      await ensure();
+      var out = {}; ids.forEach(function (i) { out[i] = 0; });
+      if (ids.length) (await C().pool.query("SELECT post_id, COUNT(*) AS n FROM post_views WHERE post_id IN (?) GROUP BY post_id", [ids]))[0].forEach(function (r) { out[r.post_id] = Number(r.n) || 0; });
+      res.set("Cache-Control", "no-store"); res.json({ views: out });
+    } catch (e) { console.error("views get:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not load views." }); }
+  });
+};

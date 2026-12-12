@@ -35,6 +35,7 @@ require("./ai-routes")(app, express);
 app.use(express.json(Object.assign({verify:function(q,s,b){q.rawBody=b}},{ limit: "10mb" })));
 try { require("./milan_notify.js")(app, function () { return { pool: pool, jwt: jwt, secret: JWT_SECRET }; }); } catch (e) { console.error("MILAN notify disabled:", e && e.message); }
 try { require("./milan_speed.js")(app); } catch (e) { console.error("MILAN speed disabled:", e && e.message); }
+try { require("./milan_views.js")(app, function () { return { pool: pool, jwt: jwt, secret: JWT_SECRET }; }); } catch (e) { console.error("MILAN views disabled:", e && e.message); }
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, "../../frontend")));
 var JWT_SECRET = (function () { var s = process.env.JWT_SECRET || ""; if (s.length < 16) { console.error("FATAL: JWT_SECRET missing or too short - refusing to start"); process.exit(1); } return s; })();
