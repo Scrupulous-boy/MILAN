@@ -1110,3 +1110,41 @@ app.get("*", (req, res) => {
 var PORT = Number(process.env.PORT || 5001);
 app.listen(PORT, () => console.log("MILAN running at http://localhost:" + PORT));
 module.exports = app;
+
+/* WELCOME-MAIL-AUTO (12 Dec 2026): welcome email 5 minutes after signup, once per user (table welcome_mails).
+   Off switch: WELCOME_MAIL_AUTO=0 in backend/.env */
+(function () {
+  if (process.env.WELCOME_MAIL_AUTO === "0") return;
+  var wm;
+  try { wm = require("./milan_welcome_mail.js"); } catch (e) { console.error("[welcome-mail] module missing: " + e.message); return; }
+  var tries = new Map(), busy = false;
+  async function tick() {
+    if (busy) return;
+    busy = true;
+    try {
+      var r = await pool.execute(
+        "SELECT u.id, u.name, u.email, u.did FROM users u LEFT JOIN welcome_mails w ON w.user_id = CAST(u.id AS CHAR) " +
+        "WHERE w.user_id IS NULL AND u.email LIKE '%_@_%._%' AND u.timestamp <= NOW() - INTERVAL 5 MINUTE " +
+        "AND u.timestamp >= NOW() - INTERVAL 3 DAY ORDER BY u.id LIMIT 10");
+      var rows = r[0] || [];
+      for (var i = 0; i < rows.length; i++) {
+        var u = rows[i], id = String(u.id), n = tries.get(id) || 0;
+        if (n >= 3) continue;
+        var ins = await pool.execute("INSERT IGNORE INTO welcome_mails (user_id, status) VALUES (?, 'sending')", [id]);
+        if (!ins[0] || ins[0].affectedRows !== 1) continue;
+        try {
+          await wm.send({ id: id, name: u.name || "", email: String(u.email || "").trim(), did: u.did || "" });
+          await pool.execute("UPDATE welcome_mails SET status = 'sent', sent_at = NOW() WHERE user_id = ?", [id]);
+          console.log("[welcome-mail] sent to user " + id);
+        } catch (e) {
+          tries.set(id, n + 1);
+          await pool.execute("DELETE FROM welcome_mails WHERE user_id = ? AND status = 'sending'", [id]);
+          console.error("[welcome-mail] failed for user " + id + ": " + (e && e.message));
+        }
+      }
+    } catch (e) { console.error("[welcome-mail] tick error: " + (e && e.message)); }
+    busy = false;
+  }
+  setTimeout(tick, 20000);
+  setInterval(tick, 30000);
+})();
