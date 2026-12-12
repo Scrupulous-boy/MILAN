@@ -415,21 +415,23 @@
     try { var c = JSON.parse(localStorage.getItem(K) || 'null'); if (c && c.me === me && Date.now() - c.at < 600000 && Array.isArray(c.r)) { fresh.catch(function () {}); return Promise.resolve(c.r); } } catch (e) {}
     return fresh;
   }
-  if (!window.__mplFetchHook) { window.__mplFetchHook = 1; var __of = window.fetch; window.fetch = function (u, o) { try { var m = String((o && o.method) || 'GET').toUpperCase(); if (m !== 'GET' && /\/api\/(follow|connections)/.test(String((u && u.url) || u))) localStorage.removeItem('mpl_cache_v1'); } catch (e) {} return __of.apply(this, arguments); }; }
-  setTimeout(function () { try { if (tok() && !localStorage.getItem('mpl_cache_v1')) __mplLoad().catch(function () {}); } catch (e) {} }, 4000);
+  if (!window.__mplFetchHook) { window.__mplFetchHook = 1; var __of = window.fetch; window.fetch = function (u, o) { try { var m = String((o && o.method) || 'GET').toUpperCase(); if (m !== 'GET' && /\/api\/(follow|connections)/.test(String((u && u.url) || u))) void 0; } catch (e) {} return __of.apply(this, arguments); }; }
+  setTimeout(function () { try { if (tok()) window.__mplFreshLoad().catch(function () {}); } catch (e) {} }, 4000);
+  window.__mplPeek = function () { try { var c = JSON.parse(localStorage.getItem('mpl_cache_v1') || 'null'); if (c && c.me === myDid() && Array.isArray(c.r)) return c.r; } catch (e) {} return null; };
+  window.__mplFreshLoad = function () { var me = myDid(); return Promise.all([api('/api/social/people'), api('/api/follow/following').catch(function () { return []; }), api('/api/follow/followers').catch(function () { return []; })]).then(function (r) { try { localStorage.setItem('mpl_cache_v1', JSON.stringify({ me: me, at: Date.now(), r: r })); } catch (e) {} return r; }); };
+  document.addEventListener('click', function (e) { var t = e.target; if (t && t.closest && t.closest('#milanHamburger,.mig-k-menu') && tok()) window.__mplFreshLoad().catch(function () {}); }, true);
   function open() {
-    if (document.querySelector('.mpl')) return;
+    var __old = document.querySelector('.mpl'); if (__old) { if (Date.now() - (__old.__t || 0) < 800) return; Array.prototype.forEach.call(document.querySelectorAll('.mpl'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); }); }
     ME = myDid(); PEOPLE = {}; STATE = {};
-    var ov = mk('div', 'mpl'); ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'People');
+    var ov = mk('div', 'mpl'); ov.__t = Date.now(); ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'People');
     var prev = document.body.style.overflow;
     function close() { Array.prototype.forEach.call(document.querySelectorAll('.mpl'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); }); document.body.style.overflow = prev; }
     header(ov, 'People', close);
     var s = mk('label', 'mpl-s'); s.innerHTML = SEARCH; var inp = mk('input'); inp.type = 'search'; inp.placeholder = 'Search people'; s.appendChild(inp); ov.appendChild(s);
     var list = mk('div', 'mpl-l'); list.appendChild(mk('div', 'mpl-msg', 'Loading people\u2026')); ov.appendChild(list);
-    document.body.style.overflow = 'hidden'; document.body.appendChild(ov);
+    document.body.style.overflow = 'hidden'; document.body.appendChild(ov); try { if (getComputedStyle(ov).position === 'fixed') ov.style.zIndex = '2147481500'; } catch (x) {}
     inp.oninput = function () { var q = inp.value.trim().toLowerCase(); Array.prototype.forEach.call(list.querySelectorAll('.mpl-r'), function (r) { r.style.display = !q || r.getAttribute('data-name').indexOf(q) > -1 ? '' : 'none'; }); };
-    __mplLoad()
-      .then(function (r) {
+    var __mplDraw = function (r) {
         var people = Array.isArray(r[0]) ? r[0] : [], fing = {}, fers = {};
         (Array.isArray(r[1]) ? r[1] : []).forEach(function (x) { if (x && x.did) fing[x.did] = 1; });
         (Array.isArray(r[2]) ? r[2] : []).forEach(function (x) { if (x && x.did) fers[x.did] = 1; });
@@ -439,15 +441,18 @@
           if (!p || !p.did) return; PEOPLE[p.did] = p;
           list.appendChild(row(p, stateOf(p.did, { follow: fing[p.did], fol: fers[p.did], conn: p.connectionStatus })));
         });
-      })
-      .catch(function (e) { list.innerHTML = ''; list.appendChild(mk('div', 'mpl-msg', 'Could not load people. ' + (e && e.message ? e.message : ''))); });
+      if (inp.value) inp.oninput(); };
+    var __mplCached = window.__mplPeek();
+    if (__mplCached) { try { __mplDraw(__mplCached); } catch (x) {} }
+    var __mplSig = __mplCached ? JSON.stringify(__mplCached) : '';
+    window.__mplFreshLoad().then(function (r) { if (!ov.isConnected) return; if (JSON.stringify(r) === __mplSig) return; __mplDraw(r); }).catch(function (e) { if (__mplCached) return;  list.innerHTML = ''; list.appendChild(mk('div', 'mpl-msg', 'Could not load people. ' + (e && e.message ? e.message : ''))); });
   }
   function addButton() {
     var d = document.getElementById('milanMobileDrawer'); if (!d || d.querySelector('.mpl-open')) return;
     var bs = d.querySelectorAll('button'), after = null;
     for (var i = 0; i < bs.length; i++) { if (/my posts/i.test(bs[i].textContent || '')) { after = bs[i]; break; } }
     var b = mk('button', 'mpl-open', '\ud83d\udc65 People'); b.type = 'button';
-    b.onclick = function (e) { e.preventDefault(); var c = document.getElementById('milanDrawerClose'); if (c) c.click(); setTimeout(open, 60); };
+    b.onclick = function (e) { e.preventDefault(); var c = document.getElementById('milanDrawerClose'); if (c) c.click(); open(); };
     if (after && after.parentNode) after.parentNode.insertBefore(b, after.nextSibling); else d.appendChild(b);
   }
   window.milanPeople = { open: open, version: 8 };
