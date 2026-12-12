@@ -26,6 +26,17 @@ module.exports = function (app, getCtx) {
     var r = (await C().pool.execute("SELECT did FROM users WHERE space_id=? LIMIT 1", ["space-" + sp]))[0]; return r[0] ? r[0].did : null;
   }
   var OK = /^[A-Za-z0-9_-]{8,255}$/;
+  app.get("/api/posts/views/summary", async function (req, res) {
+    try {
+      var me = await actor(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+      await ensure();
+      var u = (await C().pool.execute("SELECT space_id FROM users WHERE did=? LIMIT 1", [me]))[0][0];
+      var sp = u ? String(u.space_id || "").replace(/^space-/, "") : "";
+      if (!/^[a-f0-9]{8,64}$/i.test(sp)) return res.json({ last30: 0, total: 0 });
+      var r = (await C().pool.execute("SELECT COALESCE(SUM(day >= CURDATE() - INTERVAL 30 DAY),0) AS l30, COUNT(*) AS tot FROM post_views WHERE post_id LIKE ?", [sp + "\\_%"]))[0][0];
+      res.set("Cache-Control", "no-store"); res.json({ last30: Number(r.l30) || 0, total: Number(r.tot) || 0 });
+    } catch (e) { console.error("views summary:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not load views." }); }
+  });
   app.post("/api/posts/:id/view", async function (req, res) {
     try {
       var me = await actor(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
