@@ -1,4 +1,4 @@
-/* MILAN-HOME-REELS v5 - reels feed on the Home tab (between stories and bottom nav) */
+/* MILAN-HOME-REELS v6 - reels feed on the Home tab (between stories and bottom nav) */
 (function(){
 if(window.__mhr)return;window.__mhr=1;
 var IC={
@@ -83,7 +83,7 @@ function storyRow(){
  if(rowC&&rowC.isConnected)return rowC;rowC=null;
  var tw=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null),n,vw=window.innerWidth||document.documentElement.clientWidth;
  while((n=tw.nextNode())){
-  if(!/^\s*your story\s*$/i.test(n.nodeValue||'')||!n.parentElement||(box&&box.contains(n.parentElement)))continue;
+  if(!n.parentElement||(box&&box.contains(n.parentElement))||!(/^\s*your story\s*$/i.test(n.nodeValue||'')||n.parentElement.hasAttribute('data-mfn-story')))continue;
   var e=n.parentElement;
   while(e&&e!==document.body){var p=e.parentElement;
    if(e.getBoundingClientRect().width>=vw*0.85){var ps=p?getComputedStyle(p):null;if(!ps||!(/flex/.test(ps.display)&&!/column/.test(ps.flexDirection))){rowC=e;break}}
