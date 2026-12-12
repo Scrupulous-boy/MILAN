@@ -19,7 +19,7 @@ function pickList(u,j){if(!j)return '';var arr=u.indexOf('/api/stories')===0?(j.
 function fallback(t,k){var eps=['/api/stories','/api/posts?scope=mine&limit=3'],i=0;
  (function next(){if(i>=eps.length)return;var u=eps[i++];fetch(u,{headers:{Authorization:'Bearer '+t},credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(j){var n=first(pickList(u,j));if(n&&key===k){fn=n;save(k);apply()}else if(key===k)next()}).catch(function(){if(key===k)next()})})()}
 function load(){var t=tok();if(!t)return;var c=claims(t),k=String(c.id||c.did||c.email||'');
- if(k===key){if(Date.now()-lastFetch>60000)fetchProfile(t,k);return}
+ if(k===key){if(Date.now()-lastFetch>600000)fetchProfile(t,k);return}
  key=k;fn='';hasAv=null;did=c.did||'';
  try{var ca=JSON.parse(localStorage.getItem('milan_fn')||'{}');if(ca.k===k&&ca.n){fn=ca.n;hasAv=(ca.a===true||ca.a===false)?ca.a:null}}catch(e){}
  fetchProfile(t,k).then(function(ok){if(!ok&&!fn&&key===k)fallback(t,k)})}
@@ -60,5 +60,5 @@ function apply(){if(!fn||!document.body)return;
  hit.forEach(function(x){x.nodeValue=fn;label(x.parentElement)});
  document.querySelectorAll('[data-mfn-story]').forEach(function(el){if(el.children.length===0&&el.textContent.trim()!==fn)el.textContent=fn});
  try{storyPart()}catch(e){}try{navPart()}catch(e){}}
-setInterval(function(){load();apply()},800);load();apply();
+setInterval(function(){if(document.hidden)return;load();apply()},2000);load();apply();
 })();

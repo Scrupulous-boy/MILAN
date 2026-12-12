@@ -114,7 +114,7 @@ document.addEventListener('click',function(e){var t=e.target;if(!box||box.contai
  if(lastShow){tmpOff=true;tmpAt=Date.now();lastShow=false;box.style.display='none';pauseAll()}},true);
 document.addEventListener('play',function(e){var t=e.target;if(!t||t.tagName!=='VIDEO'||(box&&box.contains(t)))return;if(lastShow){try{t.pause()}catch(x){}}else pauseAll()},true);
 function strip(v){if(v.controls||v.hasAttribute('controls')){v.controls=false;v.removeAttribute('controls')}if(v.getAttribute('controlslist')!=='nodownload nofullscreen noremoteplayback noplaybackrate')v.setAttribute('controlslist','nodownload nofullscreen noremoteplayback noplaybackrate');v.disablePictureInPicture=true}
-setInterval(function(){if(box)box.querySelectorAll('video').forEach(strip)},400);
+setInterval(function(){if(box&&!document.hidden)box.querySelectorAll('video').forEach(strip)},1500);
 try{new MutationObserver(function(ms){ms.forEach(function(m){var t=m.target;if(t&&t.tagName==='VIDEO'&&box&&box.contains(t))strip(t)})}).observe(document.documentElement,{attributes:true,attributeFilter:['controls'],subtree:true})}catch(e){}
 var st3=document.createElement('style');st3.textContent='#mhr .mhr-pp{display:flex!important;opacity:0;background:rgba(255,255,255,.94)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;width:64px!important;height:64px!important;transition:opacity .25s ease!important}#mhr .mhr-pp svg{display:none}#mhr .mhr-v.paused .mhr-pp,#mhr .mhr-v.flash .mhr-pp{opacity:1}#mhr .mhr-v.paused .mhr-pp .pp-play{display:block}#mhr .mhr-v.flash:not(.paused) .mhr-pp .pp-pause{display:block}#mhr video::-webkit-media-controls{display:none!important}#mhr video::-webkit-media-controls-enclosure{display:none!important}';document.head.appendChild(st3);
 var lastTap=0,tapT=null;
@@ -126,6 +126,6 @@ window.addEventListener('click',function(e){var t=e.target;if(!box||!t||!t.close
 ['dblclick','touchend','pointerup','mouseup'].forEach(function(ev){window.addEventListener(ev,function(e){var t=e.target;if(t&&t.closest&&t.closest('#mhr .mhr-v'))e.stopImmediatePropagation()},true)});
 document.addEventListener('visibilitychange',function(){if(document.hidden)pauseAll()});
 window.addEventListener('resize',function(){nav=null;rowC=null});
-setInterval(tick,600);tick();
+setInterval(function(){if(!document.hidden)tick()},800);tick();
 setInterval(function(){if(built&&!loading&&boxVisible()){loading=1;load().then(function(x){render(x);loading=0},function(){loading=0})}},120000);
 })();

@@ -92,5 +92,5 @@ function close(){if(!panel)return;panel.remove();panel=null;var m=document.getEl
 window.addEventListener('popstate',function(){if(panel)close()});
 window.addEventListener('click',function(e){var h=findHeart();if(!h||!e.target||!h.contains(e.target))return;e.stopImmediatePropagation();e.preventDefault();open()},true);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)poll()});
-setInterval(function(){setBadge(unread,true)},2000);setInterval(poll,30000);setTimeout(poll,1200);
+setInterval(function(){if(!document.hidden)setBadge(unread,true)},4000);setInterval(poll,30000);setTimeout(poll,1200);
 })();

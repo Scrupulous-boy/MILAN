@@ -33,5 +33,6 @@ function run(){
    s=s.previousElementSibling}
   a=a.parentElement}
 }
-setInterval(run,1000);run();
+var runs=0,lastBt=null;function sched(){if(document.hidden)return;runs++;if(runs>10){var b=findBar(),bt=b?Math.round(b.getBoundingClientRect().top):null;var on=document.body.classList.contains('mig-ig')&&!document.body.classList.contains('mph-vis');var key=bt+'|'+on;if(key===lastBt&&(bt===null||bt<=1))return;lastBt=key}run()}
+setInterval(sched,1500);run();window.addEventListener('resize',function(){runs=0});
 })();
