@@ -224,7 +224,7 @@
       .then(function (j) {
         loading = false;
         var vids = (j.items || []).filter(function (it) { return it && it.media && /^video\//i.test(it.media.mime || "") && it.media.kind !== "file"; });
-        vids.forEach(function (it) { feed.insertBefore(card(it), spin); });
+        vids.forEach(function (it) { if (/^\s*milan\s*reels\s*$/i.test(it.name || "")) { var fl = document.querySelector('link[rel~="icon"]'); it.avatar = (fl && fl.href) || "/favicon.ico"; } feed.insertBefore(card(it), spin); });
         count += vids.length;
         hasMore = !!j.hasMore && j.nextBefore != null;
         if (j.nextBefore != null) before = j.nextBefore;
