@@ -53,7 +53,11 @@
     R + '.mpp-pt{height:56px!important;flex-wrap:wrap!important;align-content:center!important;row-gap:4px!important;border-radius:18px!important}',
     R + '.mpp-pt::after{content:"";flex-basis:100%;height:0;order:8}',
     R + '.mpp-pt i{order:9!important}',
-    R + '.mpp-pt svg{flex:none!important;visibility:visible!important;opacity:1!important}'
+    R + '.mpp-pt svg{flex:none!important;visibility:visible!important;opacity:1!important}',
+    P + '.mpc-pro{flex-direction:column!important;flex-wrap:nowrap!important;justify-content:center!important;align-items:center!important;gap:4px!important;row-gap:4px!important;height:56px!important}',
+    '.mpc-pro::after{display:none!important;content:none!important}',
+    '.mpc-top{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;white-space:nowrap!important;max-width:100%!important;overflow:hidden!important}',
+    '.mpc-top svg{flex:none!important;width:15px!important;height:15px!important;visibility:visible!important;opacity:1!important}'
   ].join('');
   var st = document.createElement('style'); st.id = 'milanProfileCompact'; st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
@@ -77,6 +81,18 @@
         Array.prototype.forEach.call(pl, function (x) { for (var w = x.parentElement; w && w !== lca; w = w.parentElement) w.classList.add('mpc-wrap'); });
       }
     }
+    /* v5: PRO on its own line - move icon + name into one row, PRO badge below it */
+    Array.prototype.forEach.call(comp.querySelectorAll('.mpc-pro'), function (b) {
+      if (b.getAttribute('data-mpc') === '1' && b.querySelector(':scope > .mpc-top')) return;
+      var lock = b.querySelector('.mpg-lock');
+      if (!lock) { var all = b.querySelectorAll('*'); for (var q = 0; q < all.length; q++) { if (!all[q].children.length && /^\s*PRO\s*$/.test(all[q].textContent || '')) { lock = all[q]; break; } } }
+      if (!lock) return;
+      if (lock.parentNode) lock.parentNode.removeChild(lock);
+      var top = document.createElement('span'); top.className = 'mpc-top';
+      while (b.firstChild) top.appendChild(b.firstChild);
+      b.appendChild(top); b.appendChild(lock);
+      b.setAttribute('data-mpc', '1');
+    });
     var leaves = comp.querySelectorAll('span,b,strong,div,button,label');
     for (var k2 = 0; k2 < leaves.length; k2++) {
       var lf = leaves[k2]; if (lf.children.length > 1) continue;
