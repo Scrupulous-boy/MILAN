@@ -215,6 +215,7 @@
   function load(tries) {
     if (loading || !hasMore) return;
     loading = true; spin.style.display = "";
+    (function () { if (before || window.__mrCacheShown) return; window.__mrCacheShown = 1; var cj = []; try { cj = JSON.parse(localStorage.getItem("milan_reels_cache") || "[]"); } catch (e) {} cj.forEach(function (it) { if (!it || !it.id || feed.querySelector('[data-mr-id="' + String(it.id).replace(/"/g, "") + '"]')) return; try { var ce = card(it); ce.setAttribute("data-mr-id", it.id); feed.insertBefore(ce, spin); } catch (e) {} }); })();
     fetch("/api/posts?scope=public&limit=30" + (before ? "&before=" + before : ""), { headers: { Authorization: "Bearer " + TOKEN, Accept: "application/json" }, cache: "no-store" })
       .then(function (r) {
         if (r.status === 401) { localStorage.removeItem("milan_token"); location.replace("/"); throw 0; }
@@ -224,7 +225,7 @@
       .then(function (j) {
         loading = false;
         var vids = (j.items || []).filter(function (it) { return it && it.media && /^video\//i.test(it.media.mime || "") && it.media.kind !== "file"; });
-        vids.forEach(function (it) { if (/^\s*milan\s*reels\s*$/i.test(it.name || "")) { var fl = document.querySelector('link[rel~="icon"]'); it.avatar = (fl && fl.href) || "/favicon.ico"; } feed.insertBefore(card(it), spin); });
+        vids.forEach(function (it) { if (/^\s*milan\s*reels\s*$/i.test(it.name || "")) it.avatar = "/assets/favicon-192x192.png"; if (feed.querySelector('[data-mr-id="' + String(it.id).replace(/"/g, "") + '"]')) return; var ce = card(it); ce.setAttribute("data-mr-id", it.id); feed.insertBefore(ce, spin); }); if (!window.__mrSaved) { window.__mrSaved = 1; try { localStorage.setItem("milan_reels_cache", JSON.stringify(vids.slice(0, 8))); } catch (e) {} }
         count += vids.length;
         hasMore = !!j.hasMore && j.nextBefore != null;
         if (j.nextBefore != null) before = j.nextBefore;

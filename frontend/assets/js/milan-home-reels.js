@@ -49,7 +49,7 @@ function playOnly(v){cur=v;document.querySelectorAll('#mhr video').forEach(funct
 function obs(){if(io||!('IntersectionObserver' in window))return;io=new IntersectionObserver(function(es){es.forEach(function(e){var v=e.target;if(e.isIntersecting&&!v.src&&v.dataset.src)v.src=v.dataset.src;if(e.intersectionRatio>=.6&&boxVisible()){if(!v._up)playOnly(v)}else{if(!v.paused)v.pause();if(e.intersectionRatio<.2){v._up=false;var w=v.parentNode;if(w&&w.classList)w.classList.remove('paused')}}})},{root:box,threshold:[0,.6,1]})}
 function lab(it,d){d.querySelector('.mhr-l').textContent=it._likes>0?(it._likes+(it._likes==1?' like':' likes')):''}
 function like(it,d,force){if(force&&it._liked)return;it._liked=!it._liked;it._likes=Math.max(0,(it._likes||0)+(it._liked?1:-1));d.querySelector('.mhr-lk').classList.toggle('on',it._liked);lab(it,d);try{if(typeof window.react==='function')window.react(it.id,'like',document.createElement('button'))}catch(e){}}
-function favIcon(){var l=document.querySelector('link[rel~="icon"]');return (l&&l.href)||'/favicon.ico'}
+function favIcon(){return '/assets/favicon-192x192.png'}
 function card(it){
  it._likes=Number(it.likes)||0;it._liked=!!it.liked;
  var nm=esc(it.name||'MILAN'),ini=esc(String(it.name||'M').trim().charAt(0).toUpperCase()||'M');
