@@ -200,15 +200,33 @@ body:not(.mph-on).mph-hidefeed #milanHomeFeed,body:not(.mph-on).mph-hidefeed .ce
     V.stage.innerHTML = ""; V.cap.textContent = it.text || ""; V.cap.style.display = it.text ? "" : "none";
     markSeen(it.id);
     var src = it.media ? tq(it.media.url) : "";
-    if (isVid(it)) {
-      var v = document.createElement("video"); v.className = "msv-media"; v.playsInline = true; v.src = src; V.media = v; V.stage.appendChild(v);
-      V.dur = 15000;
+    /* STORY-MEDIA-2 (12 Dec 2026): real type from the server, media always on top on black, clear message if it cannot play */
+    var key = V.ui + ":" + V.ii;
+    var css = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;visibility:visible;opacity:1;background:#000;z-index:1";
+    V.box.style.background = "#000"; V.stage.style.background = "#000"; V.stage.style.zIndex = "1";
+    V.dur = 5000;
+    function same() { return V && V.ui + ":" + V.ii === key; }
+    function failMsg(msg) { if (!same()) return; var m = el("div", "msv-err", msg); m.style.cssText = "position:absolute;left:16px;right:16px;top:45%;text-align:center;color:#fff;font:500 15px system-ui,sans-serif;z-index:2"; V.stage.appendChild(m); }
+    function asImg() {
+      if (!same()) return;
+      var im = document.createElement("img"); im.alt = ""; im.className = "msv-media"; im.style.cssText = css;
+      im.onerror = function () { failMsg("This story could not be loaded."); };
+      im.src = src; V.stage.appendChild(im); V.dur = 5000;
+    }
+    function asVid() {
+      if (!same()) return;
+      var v = document.createElement("video"); v.className = "msv-media"; v.style.cssText = css;
+      v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", ""); v.preload = "auto";
+      v.src = src; V.media = v; V.stage.appendChild(v); V.dur = 15000;
       v.onloadedmetadata = function () { if (V && V.media === v) V.dur = Math.min(60000, (v.duration || 15) * 1000); };
       v.onended = function () { if (V && V.media === v) step(1); };
-      v.play().catch(function () { v.muted = true; v.play().catch(function () {}); });
-    } else {
-      V.stage.appendChild(avImg(src, "msv-media")); V.dur = 5000;
+      v.onerror = function () { if (V && V.media === v) { V.media = null; if (v.parentNode) v.parentNode.removeChild(v); failMsg("This video format cannot be played on this phone."); } };
+      var p = v.play(); if (p && p.catch) p.catch(function () { v.muted = true; var p2 = v.play(); if (p2 && p2.catch) p2.catch(function () {}); });
     }
+    if (!src) failMsg("This story has no media.");
+    else if (isVid(it)) asVid();
+    else if (it.media && /^image\//.test(it.media.mime || "")) asImg();
+    else fetch(src, { headers: { Range: "bytes=0-1" } }).then(function (r) { if (/^video\//.test(r.headers.get("content-type") || "")) asVid(); else asImg(); }).catch(asImg);
     V.elapsed = 0; V.last = performance.now(); tick();
   }
   function tick() {
