@@ -238,7 +238,7 @@
       found.forEach(function (it) { grid.appendChild(tile(it)); });
     });
   }
-  function openProfile(p, st) {
+  function openProfileReplica(p, st) {
     pfCss();
     var ov = mk('div', 'mpl mpl-pf mpp'); ov.setAttribute('role', 'dialog');
     header(ov, p.name || 'Profile', function () { if (ov.parentNode) ov.parentNode.removeChild(ov); });
@@ -281,6 +281,72 @@
     api('/api/social/friends-count?did=' + enc).then(function (c) { countUp(cR.b, c.friends); }).catch(function () {});
     cF.el.onclick = function () { openList(p, 'followers'); };
     cG.el.onclick = function () { openList(p, 'following'); };
+    loadGrid(p, grid);
+  }
+  /* PROFILE-CLONE v7 (12 Dec 2026): the profile card is a live copy of YOUR OWN profile card (same code, same CSS),
+     filled with the other member's photo and counts, so every profile is a mirror image of yours.
+     Falls back to the v6 replica if your own card is not ready yet. */
+  var LABELS = { posts: 'P', followers: 'F', following: 'G', friends: 'R' };
+  function realCard() {
+    var c = document.querySelector('#mph .composer') || document.querySelector('.composer.card');
+    return c && c.querySelector('.mig-qs') ? c : null;
+  }
+  function fillAvatar(box, p) {
+    box.style.backgroundImage = ''; box.innerHTML = '';
+    var letter = String(p.name || '?').trim().charAt(0).toUpperCase() || '?';
+    function lt() { box.innerHTML = ''; var s = mk('span', null, letter); s.style.cssText = 'display:grid;place-items:center;width:100%;height:100%;font:600 40px/1 system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#7c3aed,#2563eb);border-radius:50%'; box.appendChild(s); }
+    if (!p.avatar) { lt(); return; }
+    var im = mk('img'); im.alt = ''; im.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%;display:block'; im.onerror = lt; im.src = p.avatar; box.appendChild(im);
+  }
+  function openProfile(p, st) {
+    var real = realCard();
+    if (!real) return openProfileReplica(p, st);
+    pfCss();
+    var ov = mk('div', 'mpl mpl-pf mpp'); ov.setAttribute('role', 'dialog');
+    header(ov, p.name || 'Profile', function () { if (ov.parentNode) ov.parentNode.removeChild(ov); });
+    var body = mk('div', 'mpl-l');
+    var nums = {}, shown = false;
+    if (p.did !== ME) {
+      var bar = mk('div', 'mpp-bar'), nm = mk('div', 'mpp-nm'), rel = mk('div');
+      nm.appendChild(mk('div', 'mpp-name', p.name || 'MILAN user')); nm.appendChild(rel); bar.appendChild(nm);
+      var acts = mk('div', 'mpp-acts'), b = makeButtons(p, st, function () {
+        rel.innerHTML = ''; var t = relText(st); if (t && t !== 'MILAN member') rel.appendChild(mk('span', 'mpp-chip', t));
+        if (shown && nums.F && st.followers != null) nums.F.textContent = Number(st.followers).toLocaleString();
+      });
+      acts.appendChild(b[0]); acts.appendChild(b[1]); bar.appendChild(acts); body.appendChild(bar);
+    }
+    var wrap = mk('div', 'mpp-clone'); wrap.id = 'mph'; wrap.style.cssText = 'display:block;width:100%;max-width:none;margin:12px 0 0;padding:0;box-sizing:border-box';
+    var card = real.cloneNode(true);
+    card.removeAttribute('id');
+    Array.prototype.forEach.call(card.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); });
+    Array.prototype.forEach.call(card.querySelectorAll('[onclick]'), function (x) { x.removeAttribute('onclick'); });
+    Array.prototype.forEach.call(card.querySelectorAll('textarea,input'), function (x) { if (x.type === 'file') { x.parentNode && x.parentNode.removeChild(x); return; } x.value = ''; x.readOnly = true; x.setAttribute('tabindex', '-1'); });
+    var mini = card.querySelector('.mini-avatar'); if (mini) fillAvatar(mini, p);
+    Array.prototype.forEach.call(card.querySelectorAll('*'), function (el) {
+      if (el.children.length) return;
+      var k = LABELS[(el.textContent || '').trim().toLowerCase()]; if (!k || nums[k]) return;
+      var n = el.previousElementSibling;
+      if (!n && el.parentElement) n = el.parentElement.querySelector('b,strong,[class*="num"],[class*="count"]');
+      if (n && n !== el) { n.textContent = '0'; nums[k] = n; }
+    });
+    card.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (nums.F && nums.F.parentElement && nums.F.parentElement.contains(e.target)) return openList(p, 'followers');
+      if (nums.G && nums.G.parentElement && nums.G.parentElement.contains(e.target)) return openList(p, 'following');
+      if (nums.P && nums.P.parentElement && nums.P.parentElement.contains(e.target)) return;
+      if (nums.R && nums.R.parentElement && nums.R.parentElement.contains(e.target)) return;
+      ownComposer();
+    }, true);
+    wrap.appendChild(card); body.appendChild(wrap);
+    var grid = mk('div', 'mpf-grid'); body.appendChild(grid);
+    ov.appendChild(body); document.body.appendChild(ov);
+    var enc = encodeURIComponent(p.did);
+    api('/api/follow/stats?did=' + enc).then(function (s) {
+      st.followers = Number(s.followers) || 0; st.follow = !!s.iFollow; st.fol = !!s.followsYou;
+      if (nums.F) countUp(nums.F, st.followers); if (nums.G) countUp(nums.G, Number(s.following) || 0); shown = true; paintAll(st);
+    }).catch(function () {});
+    api('/api/posts/count?did=' + enc).then(function (c) { if (nums.P) countUp(nums.P, c.posts != null ? c.posts : ((c.breakdown && c.breakdown.total) || 0)); }).catch(function () {});
+    api('/api/social/friends-count?did=' + enc).then(function (c) { if (nums.R) countUp(nums.R, c.friends); }).catch(function () {});
     loadGrid(p, grid);
   }
   function openList(p, which) {
@@ -331,7 +397,7 @@
     b.onclick = function (e) { e.preventDefault(); var c = document.getElementById('milanDrawerClose'); if (c) c.click(); setTimeout(open, 60); };
     if (after && after.parentNode) after.parentNode.insertBefore(b, after.nextSibling); else d.appendChild(b);
   }
-  window.milanPeople = { open: open, version: 6 };
+  window.milanPeople = { open: open, version: 7 };
   function boot() { addButton(); setInterval(addButton, 2000); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
