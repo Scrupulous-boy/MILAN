@@ -1,4 +1,4 @@
-/* MILAN-HOME-REELS v12 - reels feed on the Home tab (between stories and bottom nav) */
+/* MILAN-HOME-REELS v13 - reels feed on the Home tab (between stories and bottom nav) */
 (function(){
 if(window.__mhr)return;window.__mhr=1;
 var IC={
@@ -94,6 +94,8 @@ function storyRow(){
   if(rowC)break}
  return rowC}
 function probe(){var x=Math.round(window.innerWidth/2),y=Math.round(geo[0]+Math.min((window.innerHeight-geo[0]-geo[1])/2,200));var pe=box.style.pointerEvents;box.style.pointerEvents='none';var el=document.elementFromPoint(x,y);box.style.pointerEvents=pe;return el}
+function drawerOpen(){try{var b=document.getElementById('mdLogout');if(!b)return false;var a=b,p=null;while(a&&a!==document.body){if(getComputedStyle(a).position==='fixed'){p=a;break}a=a.parentElement}var el=p||b,cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)===0)return false;var r=el.getBoundingClientRect();return r.width>20&&r.height>20&&r.right>20&&r.left<window.innerWidth-20}catch(e){return false}}
+document.addEventListener('click',function(){setTimeout(tick,90);setTimeout(tick,350);setTimeout(tick,800)},true);
 function tick(){
  if(!document.body)return;
  if(!box){box=document.createElement('section');box.id='mhr';box.setAttribute('aria-label','Reels');inner=document.createElement('div');inner.className='mhr-in';box.appendChild(inner);document.body.appendChild(box)}
@@ -101,7 +103,7 @@ function tick(){
  var top=70;if(rv){var b=r.getBoundingClientRect().bottom;if(b>40&&b<vh*0.6)top=b+4}
  var bot=n?Math.max(0,vh-n.getBoundingClientRect().top)+4:80;
  geo=[Math.round(top),Math.round(bot)];box.style.top=geo[0]+'px';box.style.bottom=geo[1]+'px';
- var base=homeOn&&!document.body.classList.contains('mph-vis')&&(!r||rv);
+ var base=homeOn&&!document.body.classList.contains('mph-vis')&&(!r||rv)&&!drawerOpen();
  if(base&&tmpOff&&Date.now()-tmpAt>700){var el=probe();if(!baseEl||!baseEl.isConnected||el===baseEl)tmpOff=false}
  var show=base&&!tmpOff;
  if(show!==lastShow){lastShow=show;box.style.display=show?'block':'none';if(show){baseEl=probe();if(!zChk){zChk=1;requestAnimationFrame(function(){var el=document.elementFromPoint(Math.round(window.innerWidth/2),Math.round(geo[0]+60));if(el&&!box.contains(el))box.style.zIndex='40'})}}else pauseAll()}
