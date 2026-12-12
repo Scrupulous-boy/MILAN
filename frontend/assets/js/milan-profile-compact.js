@@ -33,7 +33,16 @@
     R + '.mpp-pro{gap:8px!important;margin-top:10px!important}',
     R + '.mpp-pt{height:40px!important;flex-direction:row!important;gap:5px!important;font-size:12px!important}',
     R + '.mpp-pt svg{width:14px!important;height:14px!important}',
-    R + '.mpp-pt i{font-size:8.5px!important;padding:2px 5px!important}'
+    R + '.mpp-pt i{font-size:8.5px!important;padding:2px 5px!important}',
+    /* v2: Only me fits its text, tool icons fill the full width */
+    P + '.mpc-aud{width:fit-content!important;max-width:100%!important;min-width:0!important;flex:none!important;align-self:flex-start!important;justify-self:start!important;grid-column:1/-1!important;display:inline-flex!important;align-items:center!important;gap:10px!important}',
+    P + '.composer-tools{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:10px!important;width:100%!important}',
+    P + '.composer-tools .tool{width:100%!important;min-width:0!important;height:44px!important}',
+    P + '.composer-tools .tool svg{width:22px!important;height:22px!important}',
+    R + '.mpp-aud{width:fit-content!important}',
+    R + '.mpp-tools{grid-template-columns:repeat(5,minmax(0,1fr))!important;justify-content:stretch!important}',
+    R + '.mpp-tool{width:100%!important;height:44px!important}',
+    R + '.mpp-tool svg{width:22px!important;height:22px!important}'
   ].join('');
   var st = document.createElement('style'); st.id = 'milanProfileCompact'; st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
@@ -46,6 +55,15 @@
       if (b.querySelector('.mpg-lock')) { b.classList.add('mpc-pro'); var par = b.parentElement; if (par && par.querySelectorAll('.mpg-lock').length >= 3) par.classList.add('mpc-prow'); continue; }
       var t = (b.textContent || '').replace(/\s+/g, ' ').trim();
       if (t.length < 24 && /only me|public|friends|followers/i.test(t) && !b.closest('.mig-qs')) b.classList.add('mpc-aud');
+    }
+    var leaves = comp.querySelectorAll('span,b,strong,div,button,label');
+    for (var k2 = 0; k2 < leaves.length; k2++) {
+      var lf = leaves[k2]; if (lf.children.length > 1) continue;
+      if (!/^\s*(\ud83d\udd12\s*)?only me\s*$/i.test(lf.textContent || '')) continue;
+      for (var e = lf, d = 0; e && e !== comp && d < 4; e = e.parentElement, d++) {
+        var cs = getComputedStyle(e), bg = cs.backgroundColor || '';
+        if (parseFloat(cs.borderTopWidth) > 0 || (bg && !/rgba\(0, 0, 0, 0\)|transparent/.test(bg))) { e.classList.add('mpc-aud'); break; }
+      }
     }
     var sels = comp.querySelectorAll('select');
     for (var j = 0; j < sels.length; j++) sels[j].classList.add('mpc-aud');
