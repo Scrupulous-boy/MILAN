@@ -132,3 +132,15 @@ window.addEventListener('resize',function(){nav=null;rowC=null});
 setInterval(function(){if(!document.hidden)tick()},800);tick();
 setInterval(function(){if(built&&!loading&&boxVisible()){loading=1;load().then(function(x){render(x);loading=0},function(){loading=0})}},120000);
 })();
+
+/* MHR-MENU-HIDE: the menu always opens above home reels */
+(function(){
+var st=document.createElement('style');st.textContent='body.mhr-menu #mhr{visibility:hidden!important}';(document.head||document.documentElement).appendChild(st);
+var t=0;
+function dOpen(){try{var b=document.getElementById('mdLogout');if(!b)return false;var a=b,p=null;while(a&&a!==document.body){if(getComputedStyle(a).position==='fixed'){p=a;break}a=a.parentElement}var el=p||b,cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)===0)return false;var r=el.getBoundingClientRect();return r.width>20&&r.height>20&&r.right>20&&r.left<innerWidth-20}catch(e){return false}}
+function stopAll(){[].forEach.call(document.querySelectorAll('#mhr video'),function(v){if(!v.paused){v.__mhrMP=1;try{v.pause()}catch(e){}}})}
+function hide(){if(!document.body.classList.contains('mhr-menu'))document.body.classList.add('mhr-menu');stopAll()}
+function show(){if(!document.body.classList.contains('mhr-menu'))return;document.body.classList.remove('mhr-menu');[].forEach.call(document.querySelectorAll('#mhr video'),function(v){if(v.__mhrMP){v.__mhrMP=0;var r=v.getBoundingClientRect();if(r.top<innerHeight*0.6&&r.bottom>innerHeight*0.4){var p=v.play();if(p&&p.catch)p.catch(function(){})}}})}
+document.addEventListener('pointerdown',function(e){var x=e.target&&e.target.closest&&e.target.closest('#milanHamburger,.mig-k-menu,[aria-label="Menu"],[aria-label="menu"]');if(x){t=Date.now();hide()}},true);
+setInterval(function(){if(!document.body)return;if(dOpen())hide();else if(Date.now()-t>800)show()},150);
+})();
