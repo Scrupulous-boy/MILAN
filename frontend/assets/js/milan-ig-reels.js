@@ -1,4 +1,4 @@
-/* MILAN IG reels-in-feed v1 (12 Dec 2026): public reels (video posts) shown inside the phone home feed, Instagram style.
+/* MILAN IG reels-in-feed v2 (12 Dec 2026): public reels (video posts) shown inside the phone home feed, Instagram style.
    Off switch: localStorage.setItem('migReelsOff','1') */
 (function(){
   'use strict';
@@ -40,6 +40,8 @@
     '.mig-ra .mig-rsave.mig-on svg{fill:#000}',
     '.mig-rc{padding:6px 12px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
     '.mig-rc b{font-weight:600}',
+    '.mig-rl{padding:6px 12px 0;font:600 14px/1.3 '+UI+'}',
+    '.mig-rvc{display:block;border:0;background:none;padding:4px 12px 0;color:#737373;font:400 14px '+UI+';text-align:left;cursor:pointer}',
     '.mig-mute{position:absolute;right:12px;bottom:12px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(38,38,38,.85);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer;z-index:3}',
     '.mig-mute svg{width:16px;height:16px}',
     '.mig-pop{position:absolute;left:50%;top:50%;width:96px;height:96px;margin:-48px 0 0 -48px;pointer-events:none;z-index:4;filter:drop-shadow(0 4px 14px rgba(0,0,0,.35));animation:migPop .8s ease forwards}',
@@ -63,8 +65,8 @@
     return best;
   }
   function isV(it){ return it&&it.media&&/^video\//i.test(it.media.mime||'')&&it.media.kind!=='file'&&it.media.url; }
-  function who(it){ var a=it.author||it.owner||it.user||{}; if(typeof a!=='object') a={}; return a.name||a.displayName||it.authorName||it.ownerName||'MILAN User'; }
-  function avOf(it){ var a=it.author||it.owner||it.user||{}; if(typeof a!=='object') a={}; return a.avatar||a.avatarUrl||a.photo||it.authorAvatar||''; }
+  function who(it){ var a=it.author||it.owner||it.user||{}; if(typeof a!=='object') a={}; return it.name||a.name||a.displayName||it.authorName||it.ownerName||'MILAN User'; }
+  function avOf(it){ var a=it.author||it.owner||it.user||{}; if(typeof a!=='object') a={}; return it.avatar||a.avatar||a.avatarUrl||a.photo||it.authorAvatar||''; }
   function cap(it){ var t=it.text||it.content||it.description||it.caption||''; if(!t&&it.title&&!/^untitled$/i.test(it.title)) t=it.title; return String(t); }
   function call(fn,args){ try{ if(typeof window[fn]==='function') window[fn].apply(window,args); }catch(e){} }
 
@@ -90,7 +92,7 @@
     mb.onclick=function(e){ e.stopPropagation(); flip(); }; box.appendChild(mb);
     a.appendChild(box);
     var ra=mk('div','mig-ra');
-    var lk=mk('button','mig-rlike'); lk.type='button'; lk.setAttribute('aria-label','Like'); lk.innerHTML=IC.like;
+    var lk=mk('button','mig-rlike'); lk.type='button'; lk.setAttribute('aria-label','Like'); lk.innerHTML=IC.like; if(it.liked) lk.classList.add('mig-on');
     function like(){ if(lk.classList.contains('mig-on')) return; lk.classList.add('mig-on'); call('react',[it.id,'like',mk('button')]); }
     lk.onclick=function(){ if(lk.classList.contains('mig-on')){ lk.classList.remove('mig-on'); call('react',[it.id,'like',mk('button')]); } else like(); };
     var cm=mk('button'); cm.type='button'; cm.setAttribute('aria-label','Comment'); cm.innerHTML=IC.cmt; cm.onclick=function(){ call('openComments',[it.id]); };
@@ -99,8 +101,12 @@
     var sv=mk('button','mig-rsave'); sv.type='button'; sv.setAttribute('aria-label','Save'); sv.innerHTML=IC.save;
     sv.onclick=function(){ sv.classList.toggle('mig-on'); call('toggleSave',[it.id,mk('button')]); };
     ra.appendChild(lk); ra.appendChild(cm); ra.appendChild(sh); ra.appendChild(sv); a.appendChild(ra);
+    var nl=Number(it.likes)||0; if(it.liked&&!nl) nl=1;
+    if(nl>0) a.appendChild(mk('div','mig-rl',nl+(nl===1?' like':' likes')));
     var c=cap(it);
     if(c.trim()){ var cp=mk('div','mig-rc'); cp.appendChild(mk('b',null,nm+' ')); cp.appendChild(document.createTextNode(c)); a.appendChild(cp); }
+    var ncm=Array.isArray(it.comments)?it.comments.length:(Number(it.comments)||0);
+    if(ncm>0){ var vc=mk('button','mig-rvc',ncm===1?'View 1 comment':'View all '+ncm+' comments'); vc.type='button'; vc.onclick=function(){ call('openComments',[it.id]); }; a.appendChild(vc); }
     var last=0;
     box.addEventListener('click',function(e){
       var now=Date.now();
@@ -137,6 +143,6 @@
     });
   }
   function boot(){ place(); setInterval(place,1200); }
-  window.migReels={version:1,run:place,token:function(){ return !!token(); }};
+  window.migReels={version:2,run:place,token:function(){ return !!token(); }};
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
 })();
