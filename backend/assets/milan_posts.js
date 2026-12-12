@@ -89,7 +89,8 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       media: md ? { kind: md.kind, mime: md.mime, bytes: Number(md.bytes || 0), name: md.name, url: "/api/posts/" + encodeURIComponent(rec.recordId) + "/media" } : null,
       youtube: ytClean(p.youtube),
       likes: Array.isArray(p.likes) ? p.likes.length : 0, liked: Array.isArray(p.likes) && p.likes.indexOf(me.did) > -1,
-      comments: Array.isArray(p.comments) ? p.comments.length : 0
+      comments: Array.isArray(p.comments) ? p.comments.length : 0,
+      story: !!p.story
     };
   }
   async function getPost(eng, id) {
@@ -164,7 +165,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       }
       var now = Date.now(), id = newId(d.space_id);
       var data = { text: text, accessMode: mode, createdMs: now, status: m ? "uploading" : "ready",
-        media: m ? { name: name, mime: t.mime, kind: t.kind, bytes: size, file: null } : null, youtube: yt };
+        media: m ? { name: name, mime: t.mime, kind: t.kind, bytes: size, file: null } : null, youtube: yt, story: !!(b.story && m) };
       var w = await putPost(eng, { recordId: id, createdMs: now, data: data });
       if (w.status !== 201) return res.status(502).json({ error: "Your DWN could not store the post." });
       res.json({ id: id, status: data.status, upload: m ? "/api/posts/" + encodeURIComponent(id) + "/media" : null });
@@ -257,6 +258,73 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     req.pipe(ws);
   });
 
+  /* saved reels: one private record in the user's own DWN (2026-12-11) */
+  var SAVE_PROTO = "milan-saved";
+  function savedId(space) { return space.slice(6) + "_0000000000001_5a7ed0"; }
+  async function readSaved(eng, space) {
+    var r = await call(eng, "read", { recordId: savedId(space) });
+    var L = r.status === 200 && r.body && r.body.data && Array.isArray(r.body.data.ids) ? r.body.data.ids : [];
+    return L.filter(function (x) { return typeof x === "string" && !!parseId(x); });
+  }
+  app.get("/api/saved", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var eng = engineByDid(d.did);
+    if (!eng || eng.space !== d.space_id) return res.status(503).json({ error: "Your DWN is not available." });
+    try { res.set("Cache-Control", "no-store"); res.json({ ids: await readSaved(eng, d.space_id) }); }
+    catch (e) { console.error("saved list:", e.message); res.status(500).json({ error: "Could not load saved reels." }); }
+  });
+  app.post("/api/posts/:id/save", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var id = String(req.params.id || "");
+    if (!parseId(id)) return res.status(404).json({ error: "Post not found" });
+    var eng = engineByDid(d.did);
+    if (!eng || eng.space !== d.space_id) return res.status(503).json({ error: "Your DWN is not available." });
+    try {
+      var out = await withLock("saved-" + d.did, async function () {
+        var L = await readSaved(eng, d.space_id), i = L.indexOf(id), saved;
+        if (i > -1) { L.splice(i, 1); saved = false; }
+        else { if (L.length >= 2000) L.shift(); L.push(id); saved = true; }
+        var w = await call(eng, "write", { recordId: savedId(d.space_id), protocol: SAVE_PROTO, protocolPath: "saved", createdMs: 1, data: { ids: L } });
+        if (w.status !== 201 && w.status !== 200) throw new Error("engine write " + w.status);
+        return { saved: saved, count: L.length };
+      });
+      res.json(out);
+    } catch (e) { console.error("saved toggle:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not save. Try again." }); }
+  });
+
+  /* stories: media posts marked story, shown for 24 hours (2026-12-11) */
+  app.get("/api/stories", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    try {
+      var since = Date.now() - 24 * 3600 * 1000, seen = {};
+      var sources = [d.did].concat(await friendDids(d.did)).filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; });
+      var lists = await Promise.all(sources.map(async function (did) {
+        var eng = engineByDid(did);
+        if (!eng) return [];
+        try {
+          var r = await call(eng, "query", { protocol: PROTO, beforeMs: 0, limit: 60 });
+          return ((r.body && r.body.items) || []).filter(function (it) {
+            var p = it.data || {};
+            if (!p.story || p.status !== "ready" || Number(it.createdMs || p.createdMs) < since) return false;
+            return did === d.did || p.accessMode === "public" || p.accessMode === "friends";
+          }).map(function (it) { it.owner = did; return it; });
+        } catch (e) { return []; }
+      }));
+      var owners = sources.filter(function (x, i) { return lists[i].length; });
+      var names = await nameMap(owners);
+      var users = owners.map(function (did) {
+        var L = lists[sources.indexOf(did)].sort(function (a, b) { return a.createdMs - b.createdMs; });
+        return { did: did, name: names[did] || "MILAN user", avatar: "/api/social/avatar/" + encodeURIComponent(did), mine: did === d.did,
+          latest: L[L.length - 1].createdMs, items: L.map(function (x) { return toItem(x, names[did], d); }) };
+      }).sort(function (a, b) { if (a.mine !== b.mine) return a.mine ? -1 : 1; return b.latest - a.latest; });
+      res.set("Cache-Control", "no-store");
+      res.json({ users: users });
+    } catch (e) { console.error("stories:", e.message); res.status(500).json({ error: "Could not load stories." }); }
+  });
+
   /* 3) feed: gathered from each owner's own engine */
   app.get("/api/posts", async function (req, res) {
     var d = userFrom(req);
@@ -279,6 +347,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
           return ((r.body && r.body.items) || []).filter(function (it) {
             var p = it.data || {};
             if (p.status !== "ready") return false;
+            if (p.story) return false;
             if (did === d.did) return scope !== "public" || p.accessMode === "public";
             if (scope === "public") return p.accessMode === "public";
             return p.accessMode === "public" || p.accessMode === "friends";
@@ -341,6 +410,25 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   });
 
   /* 5) delete own post from own engine */
+  app.put("/api/posts/:id/visibility", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var id = String(req.params.id || ""), pid = parseId(id);
+    if (!pid || pid.space !== d.space_id) return res.status(404).json({ error: "Post not found" });
+    var mode = String((req.body || {}).accessMode || "");
+    if (["private", "friends", "public"].indexOf(mode) < 0) return res.status(400).json({ error: "Invalid visibility." });
+    var eng = engineByDid(d.did);
+    if (!eng) return res.status(503).json({ error: "Your DWN is not available." });
+    try {
+      var p = await getPost(eng, id);
+      if (!p) return res.status(404).json({ error: "Post not found" });
+      p.data.accessMode = mode;
+      var w = await putPost(eng, { recordId: id, createdMs: p.createdMs, data: p.data });
+      if (w.status !== 200 && w.status !== 201) return res.status(502).json({ error: "Could not update visibility." });
+      res.json({ ok: true, accessMode: mode });
+    } catch (e) { res.status(500).json({ error: "Could not update visibility." }); }
+  });
+
   app.delete("/api/posts/:id", async function (req, res) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });
