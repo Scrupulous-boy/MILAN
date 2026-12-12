@@ -55,7 +55,7 @@
       d.addEventListener("click", function () { if (c[2] === "posts") return myPosts(); openList(c[2]); });
       s.appendChild(d);
     });
-    comp.parentNode.insertBefore(s, comp);
+    comp.appendChild(s);
     var pc = document.getElementById("postCount");
     if (pc) new MutationObserver(posts).observe(pc, { childList: true, characterData: true, subtree: true });
     posts();

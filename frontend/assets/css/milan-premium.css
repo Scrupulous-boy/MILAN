@@ -49,3 +49,37 @@ html:root body:not(#zz) #milanControlFab{width:40px!important;height:40px!import
 html:root body:not(#zz) #milan-flow-btn{transform:scale(.78)!important;transform-origin:100% 100%!important;opacity:.82!important}
 html:root body:not(#zz) #milan-flow-btn:active,html:root body:not(#zz) #milan-flow-btn:hover{opacity:1!important}
 html:root body:not(#zz) #milan-fab-top{width:40px!important;height:40px!important;opacity:.88!important}
+
+/* === MILAN premium mobile icons (2026-12-11) === */
+@media (max-width: 768px) {
+  svg.mi {
+    width: 20px !important; height: 20px !important;
+    fill: none !important; stroke: currentColor !important;
+    stroke-width: 1.6 !important; stroke-linecap: round !important; stroke-linejoin: round !important;
+    flex: none !important; display: inline-block; vertical-align: middle;
+    shape-rendering: geometricPrecision;
+  }
+  .mi-txt > svg.mi { width: 18px !important; height: 18px !important; margin-right: 8px; vertical-align: -4px; }
+  svg.si { width: 20px !important; height: 20px !important; }
+  .mv-menu-star, .mv-menu-wallet { width: 16px !important; height: 16px !important; }
+  #milanOmniHome button.mohLink svg { width: 18px !important; height: 18px !important; }
+  .milan-avatar-upload-icon svg { width: 16px !important; height: 16px !important; }
+  .mi-only { transition: transform .15s ease, opacity .15s ease; -webkit-tap-highlight-color: transparent; }
+  .mi-only:active { transform: scale(.9); opacity: .75; }
+}
+
+/* === Follow strip inside composer (2026-12-11) === */
+.composer > #mfStrip {
+  margin: 12px 0 0 !important; padding: 10px 0 0 !important;
+  background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important;
+  border-top: 1px solid rgba(127,127,127,.18) !important;
+  display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 0 !important;
+}
+.composer > #mfStrip .mf-cell {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  padding: 4px 0 !important; text-align: center !important; cursor: pointer; border-radius: 10px !important;
+  -webkit-tap-highlight-color: transparent; transition: background-color .15s ease;
+}
+.composer > #mfStrip .mf-cell:active { background: rgba(127,127,127,.12) !important; }
+.composer > #mfStrip .mf-cell b { display: block; font-size: 15px !important; font-weight: 700 !important; line-height: 1.2 !important; }
+.composer > #mfStrip .mf-cell span { display: block; font-size: 11px !important; opacity: .7; letter-spacing: .02em; }
