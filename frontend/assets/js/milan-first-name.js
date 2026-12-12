@@ -60,5 +60,5 @@ function apply(){if(!fn||!document.body)return;
  hit.forEach(function(x){x.nodeValue=fn;label(x.parentElement)});
  document.querySelectorAll('[data-mfn-story]').forEach(function(el){if(el.children.length===0&&el.textContent.trim()!==fn)el.textContent=fn});
  try{storyPart()}catch(e){}try{navPart()}catch(e){}}
-setInterval(function(){if(document.hidden)return;load();apply()},2000);load();apply();
+setInterval(function(){if(document.hidden)return;load();apply()},6000);load();apply();[700,1600,3200].forEach(function(t){setTimeout(apply,t)});document.addEventListener('click',function(){setTimeout(apply,250);setTimeout(apply,900)},true);
 })();
