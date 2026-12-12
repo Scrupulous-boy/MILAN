@@ -48,7 +48,7 @@
     document.documentElement.style.setProperty('--mig-bg', 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')');
   }
 
-  var SKIP = '#milanMobileDrawer,.milan-drawer-nav,.nav,header.topbar,#milanTabbar,#mig';
+  var SKIP = '#milanMobileDrawer,.milan-drawer-nav,header.topbar,#milanTabbar,#mig'; /* v2: .nav allowed - the feed tabs live in .nav */
   function tabsBox() {
     var bs = document.querySelectorAll('button,a,[role="tab"]');
     for (var i = 0; i < bs.length; i++) {
@@ -68,6 +68,6 @@
 
   function tick() { try { theme(); tabsBox(); } catch (e) {} }
   function boot() { tick(); setInterval(tick, 1500); }
-  window.migTheme = { version: 1, run: tick };
+  window.migTheme = { version: 2, run: tick };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
