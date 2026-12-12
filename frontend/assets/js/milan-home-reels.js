@@ -34,7 +34,7 @@ st.textContent='#mhr{position:fixed;left:0;right:0;top:70px;bottom:80px;z-index:
 '@media(min-width:700px){#mhr .mhr-v{border-radius:8px}}';
 document.head.appendChild(st);
 var st2=document.createElement('style');st2.textContent='#mhr .mhr-pp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:66px;height:66px;border-radius:50%;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;pointer-events:none;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}#mhr .mhr-v.paused .mhr-pp{display:flex}';document.head.appendChild(st2);
-var cur=null,zChk=0,wasCov=false,muted=true,loading=0,built=0,seen={},io=null,box=null,inner=null;
+/* MHR-SOUND-LOCK: every home reel follows the sound button */function __mhrSync(v){try{if(!v||v.tagName!=='VIDEO'||!v.closest||!v.closest('#mhr'))return;if(v.muted!==!!muted)v.muted=!!muted;if(muted&&!v.hasAttribute('muted'))v.setAttribute('muted','')}catch(e){}}['play','playing','volumechange','loadeddata'].forEach(function(t){document.addEventListener(t,function(e){__mhrSync(e.target)},true)});setInterval(function(){if(document.hidden)return;var vs=document.querySelectorAll('#mhr video');for(var i=0;i<vs.length;i++)__mhrSync(vs[i])},1000);var cur=null,zChk=0,wasCov=false,muted=true,loading=0,built=0,seen={},io=null,box=null,inner=null;
 var homeOn=true,tmpOff=false,tmpAt=0,baseEl=null,nav=null,rowC=null,lastShow=false,geo=[70,80];
 function tok(){try{return localStorage.getItem('milan_token')||''}catch(e){return ''}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
