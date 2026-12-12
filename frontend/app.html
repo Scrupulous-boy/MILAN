@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
+<style id="BOOT-CSS">html{background:#07080d}html.mig-boot body{opacity:0!important}body{transition:opacity .22s ease}</style>
+<script id="BOOT-JS">(function(){var d=document.documentElement;d.classList.add("mig-boot");var done=false;function show(){if(done)return;done=true;d.classList.remove("mig-boot")}setTimeout(show,900);function chk(){if(document.body&&(document.body.classList.contains("mig-ig")||window.innerWidth>820)){requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(show,120)})})}else setTimeout(chk,60)}document.addEventListener("DOMContentLoaded",function(){setTimeout(chk,60)})})();</script>
+
 <script id="milan-avatar-sync">(function(){
 var did="";try{did=localStorage.getItem("milan_did")||""}catch(e){}
 function ver(){try{return localStorage.getItem("milan_avatar_v")||"1"}catch(e){return"1"}}
