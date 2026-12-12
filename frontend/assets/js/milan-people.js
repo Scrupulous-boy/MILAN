@@ -407,6 +407,16 @@
       });
     }).catch(function (e) { list.innerHTML = ''; list.appendChild(mk('div', 'mpl-msg', 'Could not load. ' + (e && e.message ? e.message : ''))); });
   }
+  /* PEOPLE-FAST v1: show the saved list instantly, refresh in background; saved list cleared on any follow/connection change */
+  function __mplLoad() {
+    var K = 'mpl_cache_v1', me = myDid();
+    var fresh = Promise.all([api('/api/social/people'), api('/api/follow/following').catch(function () { return []; }), api('/api/follow/followers').catch(function () { return []; })])
+      .then(function (r) { try { localStorage.setItem(K, JSON.stringify({ me: me, at: Date.now(), r: r })); } catch (e) {} return r; });
+    try { var c = JSON.parse(localStorage.getItem(K) || 'null'); if (c && c.me === me && Date.now() - c.at < 600000 && Array.isArray(c.r)) { fresh.catch(function () {}); return Promise.resolve(c.r); } } catch (e) {}
+    return fresh;
+  }
+  if (!window.__mplFetchHook) { window.__mplFetchHook = 1; var __of = window.fetch; window.fetch = function (u, o) { try { var m = String((o && o.method) || 'GET').toUpperCase(); if (m !== 'GET' && /\/api\/(follow|connections)/.test(String((u && u.url) || u))) localStorage.removeItem('mpl_cache_v1'); } catch (e) {} return __of.apply(this, arguments); }; }
+  setTimeout(function () { try { if (tok() && !localStorage.getItem('mpl_cache_v1')) __mplLoad().catch(function () {}); } catch (e) {} }, 4000);
   function open() {
     if (document.querySelector('.mpl')) return;
     ME = myDid(); PEOPLE = {}; STATE = {};
@@ -418,7 +428,7 @@
     var list = mk('div', 'mpl-l'); list.appendChild(mk('div', 'mpl-msg', 'Loading people\u2026')); ov.appendChild(list);
     document.body.style.overflow = 'hidden'; document.body.appendChild(ov);
     inp.oninput = function () { var q = inp.value.trim().toLowerCase(); Array.prototype.forEach.call(list.querySelectorAll('.mpl-r'), function (r) { r.style.display = !q || r.getAttribute('data-name').indexOf(q) > -1 ? '' : 'none'; }); };
-    Promise.all([api('/api/social/people'), api('/api/follow/following').catch(function () { return []; }), api('/api/follow/followers').catch(function () { return []; })])
+    __mplLoad()
       .then(function (r) {
         var people = Array.isArray(r[0]) ? r[0] : [], fing = {}, fers = {};
         (Array.isArray(r[1]) ? r[1] : []).forEach(function (x) { if (x && x.did) fing[x.did] = 1; });
