@@ -132,9 +132,9 @@
       var v = e.target.querySelector("video"); if (!v) return;
       if (e.isIntersecting && e.intersectionRatio >= 0.6) {
         current = v; v.muted = muted;
-        var p = v.play();
+        if (!v.getAttribute("src") && v.dataset.src) v.src = v.dataset.src; var p = v.play();
         if (p && p.catch) p.catch(function () { muted = true; setMuteIcon(); v.muted = true; v.play().catch(function () {}); });
-        var nx = e.target.nextElementSibling, nv = nx && nx.querySelector("video"); if (nv) nv.preload = "auto";
+        var nx = e.target.nextElementSibling, nv = nx && nx.querySelector("video"); if (nv) { nv.preload = "auto"; if (!nv.getAttribute("src") && nv.dataset.src) nv.src = nv.dataset.src; }
         var items = feed.querySelectorAll(".mr-item[data-id]");
         if (Array.prototype.indexOf.call(items, e.target) >= items.length - 3) load(0);
       } else { v.pause(); }
@@ -144,8 +144,8 @@
   function card(it) {
     var s = el("section", "mr-item"); s.setAttribute("data-id", it.id); s.setAttribute("data-did", it.did || ""); s.setAttribute("data-mine", it.mine ? "1" : ""); s.setAttribute("data-mode", it.accessMode || "public");
     var v = el("video");
-    v.src = it.media.url + (it.media.url.indexOf("?") > -1 ? "&" : "?") + "t=" + encodeURIComponent(TOKEN);
-    v.muted = muted; v.loop = true; v.playsInline = true; v.preload = "metadata"; v.controls = false;
+    v.dataset.src = it.media.url + (it.media.url.indexOf("?") > -1 ? "&" : "?") + "t=" + encodeURIComponent(TOKEN);
+    v.muted = muted; v.loop = true; v.playsInline = true; v.preload = "none"; v.controls = false;
     v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", ""); v.setAttribute("disablepictureinpicture", "");
     var pz = el("div", "mr-pause"), ps = el("span"); ps.appendChild(icon("play")); pz.appendChild(ps);
     var bu = el("div", "mr-burst"); bu.appendChild(icon("heart"));
