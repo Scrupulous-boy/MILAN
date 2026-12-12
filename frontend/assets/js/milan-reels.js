@@ -144,7 +144,7 @@
   function card(it) {
     var s = el("section", "mr-item"); s.setAttribute("data-id", it.id); s.setAttribute("data-did", it.did || ""); s.setAttribute("data-mine", it.mine ? "1" : ""); s.setAttribute("data-mode", it.accessMode || "public");
     var v = el("video");
-    v.dataset.src = it.media.url + (it.media.url.indexOf("?") > -1 ? "&" : "?") + "t=" + encodeURIComponent(TOKEN);
+    v.dataset.src = it.accessMode === "public" ? "/api/m/" + encodeURIComponent(it.id) + ".mp4" : it.media.url + (it.media.url.indexOf("?") > -1 ? "&" : "?") + "t=" + encodeURIComponent(TOKEN);
     v.muted = muted; v.loop = true; v.playsInline = true; v.preload = "none"; v.controls = false;
     v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", ""); v.setAttribute("disablepictureinpicture", "");
     var pz = el("div", "mr-pause"), ps = el("span"); ps.appendChild(icon("play")); pz.appendChild(ps);
