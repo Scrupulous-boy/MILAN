@@ -357,10 +357,10 @@ body:not(.mph-on).mph-hidefeed #milanHomeFeed,body:not(.mph-on).mph-hidefeed .ce
 (function () { var s = document.createElement("style"); s.textContent = "button:has(.mpg-lock){display:inline-flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;height:auto!important;min-height:52px;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:none!important;text-align:center!important;line-height:1.2!important;padding:8px 12px!important;gap:4px}button:has(.mpg-lock) .mpg-lock{position:static!important;display:block!important;margin:2px auto 0!important;transform:none!important}"; document.head.appendChild(s); })();
 /* composer tools: small pills (2026-12-11) */
 (function () { var s = document.createElement("style"); s.textContent = "button:has(.mpg-lock){min-height:0!important;padding:4px 10px!important;border-radius:999px!important;font-size:11px!important;line-height:1.15!important;gap:1px!important;margin:3px!important}button:has(.mpg-lock) svg{width:14px!important;height:14px!important}button:has(.mpg-lock) .mpg-lock{font-size:8px!important;padding:1px 5px!important;line-height:1.2!important;margin:1px auto 0!important}"; document.head.appendChild(s); })();
-/* drawer: premium items locked until verified (2026-12-11) */
+/* drawer: premium items locked until verified (2026-12-11) -- PRO removed 12 Dec: all drawer items are free for everyone */
 (function () {
   var RX = /(milan ai|fortloom api|milan live|music|chameleon|travel agent|background \/ colour)/i;
-  var verified = false;
+  var verified = true;
   function items() {
     var d = document.getElementById("milanMobileDrawer"); if (!d) return [];
     return Array.prototype.filter.call(d.querySelectorAll("a,button"), function (x) { return RX.test(x.textContent || ""); });
@@ -383,7 +383,7 @@ body:not(.mph-on).mph-hidefeed #milanHomeFeed,body:not(.mph-on).mph-hidefeed .ce
   var tok = localStorage.getItem("milan_token");
   fetch("/api/verified/status", { headers: tok ? { Authorization: "Bearer " + tok } : {} })
     .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (j) { verified = !!(j && j.verified); badge(); })
+    .then(function () { badge(); })
     .catch(function () { badge(); });
   badge();
 })();
