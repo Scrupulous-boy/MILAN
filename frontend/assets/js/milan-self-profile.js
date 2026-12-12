@@ -7,10 +7,10 @@
   var UI = 'system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
   var css = [
     'body.mph-vis{padding-top:0!important}',
-    'body.mph-vis:not(.msp-menu) header.topbar{height:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;overflow:hidden!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transform:none!important;filter:none!important;position:static!important}',
+    'body.mph-vis.msp-never header.topbar{height:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;overflow:hidden!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transform:none!important;filter:none!important;position:static!important}',
     'body.mph-vis .mig-hide-home{display:none!important}',
     '@media (max-width:900px){body.mph-vis #milan-scroller,body.mph-vis #milan-scroll-calm,body.mph-vis #milanControlFab{display:none!important}}',
-    'body:not(.mph-vis) .msp-bar{display:none!important}',
+    '.msp-bar{display:none!important}',
     '.msp-bar{display:flex;align-items:center;gap:12px;margin:10px 12px 12px;padding:12px 14px;border-radius:20px;border:1px solid rgba(148,163,184,.14);background:rgba(255,255,255,.035);color:#f1f5f9}',
     'body:not(.mig-dark) .msp-bar{background:#fff;border-color:#e5e7eb;color:#0f172a}',
     '.msp-bar .msp-b{all:unset;cursor:pointer;line-height:0;color:inherit;padding:2px;background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;width:auto!important;height:auto!important;min-width:0!important}',
