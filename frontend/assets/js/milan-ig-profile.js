@@ -166,9 +166,10 @@ function clickables(n){var c=n.querySelectorAll('a,button,[onclick],[role="butto
 function findNav(){if(nav&&nav.isConnected&&nav.getClientRects().length)return nav;nav=null;var vh=innerHeight,vw=innerWidth,best=null,bh=1e9,all=document.querySelectorAll('nav,footer,div,ul');
  for(var k=0;k<all.length;k++){var e=all[k];if(ov&&ov.contains(e))continue;var r=e.getBoundingClientRect();if(r.height<40||r.height>140||r.width<vw*0.7||r.bottom<vh-60||r.top<vh*0.6)continue;var n=clickables(e).length;if(n>=4&&n<=6&&r.height<bh){best=e;bh=r.height}}nav=best;return nav}
 function drawerOpen(){try{var b=document.getElementById('mdLogout');if(!b)return false;var a=b,p=null;while(a&&a!==document.body){if(getComputedStyle(a).position==='fixed'){p=a;break}a=a.parentElement}var el=p||b,cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)===0)return false;var r=el.getBoundingClientRect();return r.width>20&&r.height>20&&r.right>20&&r.left<innerWidth-20}catch(e){return false}}
+function dz(){try{var a=document.getElementById('mdLogout'),z=null;while(a&&a!==document.body){var v=getComputedStyle(a).zIndex;if(v!=='auto'&&!isNaN(+v))z=+v;a=a.parentElement}return z==null?Z:Math.max(1,Math.min(Z,z-1))}catch(e){return Z}}
 function tick(){if(!document.body)return;if(!ov)build();var prof=document.body.classList.contains('mph-vis')||!!oldBox();if(!prof)composer=false;
- var on=prof&&!composer&&!drawerOpen();
- if(on){var n=findNav();ov.style.bottom=(n?Math.max(0,Math.round(innerHeight-n.getBoundingClientRect().top)):0)+'px'}
+ var on=prof&&!composer;
+ if(on){ov.style.zIndex=drawerOpen()?String(dz()):'';var n=findNav();ov.style.bottom=(n?Math.max(0,Math.round(innerHeight-n.getBoundingClientRect().top)):0)+'px'}
  if(on!==lastOn){lastOn=on;ov.classList.toggle('on',on);if(on){render();load()}}
  back.classList.toggle('on',prof&&composer)}
 document.addEventListener('click',function(){setTimeout(tick,90);setTimeout(tick,400)},true);
