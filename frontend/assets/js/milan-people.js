@@ -1,4 +1,4 @@
-/* MILAN People v3 (12 Dec 2026): menu -> People. Members list with Follow / Add friend, and a full profile on tap:
+/* MILAN People v4 (12 Dec 2026): menu -> People. Members list with Follow / Add friend, and a full profile on tap:
    photo, posts, followers, following, follow and friend buttons, and a grid of public posts. */
 (function () {
   'use strict';
@@ -143,7 +143,63 @@
     } else { t.classList.add('tx'); t.textContent = String(it.text || '').slice(0, 90) || 'Post'; }
     return t;
   }
+  /* PROFILE-PREMIUM v4 (12 Dec 2026): cover, ring avatar, stats card, gradient buttons, skeleton grid */
+  var UI2 = 'system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+  var PF_CSS = [
+    '.mpp{animation:mppIn .28s cubic-bezier(.2,.8,.2,1)}',
+    '@keyframes mppIn{from{transform:translateX(28px);opacity:0}to{transform:none;opacity:1}}',
+    '.mpp .mpl-h{position:sticky;top:0;z-index:3;background:rgba(255,255,255,.82);backdrop-filter:saturate(180%) blur(16px);-webkit-backdrop-filter:saturate(180%) blur(16px);border-bottom:0}',
+    'body.mig-dark .mpp .mpl-h{background:rgba(0,0,0,.72)}',
+    '.mpp .mpl-l{padding-top:0}',
+    '.mpp-hero{position:relative;height:176px}',
+    '.mpp-cover{position:absolute;left:0;right:0;top:0;bottom:58px;background:radial-gradient(120% 140% at 8% 0%,#7c3aed 0%,rgba(124,58,237,0) 58%),radial-gradient(120% 140% at 100% 0%,#06b6d4 0%,rgba(6,182,212,0) 58%),linear-gradient(135deg,#4f46e5,#2563eb)}',
+    '.mpp-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.18))}',
+    '.mpp-ring{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:112px;height:112px;border-radius:50%;padding:3px;box-sizing:border-box;background:conic-gradient(from 210deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5,#feda75);box-shadow:0 12px 32px rgba(79,70,229,.38)}',
+    '.mpl .mpp-av{width:100%!important;height:100%!important;border:4px solid #fff;box-sizing:border-box}',
+    'body.mig-dark .mpl .mpp-av{border-color:#000}',
+    '.mpl .mpp-av .mpl-lt{font-size:42px!important}',
+    '.mpp-name{text-align:center;font:700 21px/1.25 ' + UI2 + ';letter-spacing:-.2px;margin-top:12px;padding:0 16px}',
+    '.mpp-rel{display:flex;justify-content:center;min-height:8px;margin-top:6px}',
+    '.mpp-chip{display:inline-block;padding:4px 11px;border-radius:999px;font:600 12px/1.2 ' + UI2 + ';background:rgba(124,58,237,.10);color:#6d28d9}',
+    'body.mig-dark .mpp-chip{background:rgba(167,139,250,.16);color:#c4b5fd}',
+    '.mpp-stats{display:grid;grid-template-columns:repeat(3,1fr);margin:16px 16px 0;padding:12px 0;border-radius:16px;background:#fafafa;border:1px solid #efefef}',
+    'body.mig-dark .mpp-stats{background:#121212;border-color:#262626}',
+    '.mpl .mpp-s{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}',
+    '.mpp-s + .mpp-s{border-left:1px solid #e6e6e6}',
+    'body.mig-dark .mpp-s + .mpp-s{border-color:#262626}',
+    '.mpp-s b{font:700 20px/1.1 ' + UI2 + ';letter-spacing:-.3px}',
+    '.mpp-s span{font:600 10.5px/1.2 ' + UI2 + ';letter-spacing:.09em;text-transform:uppercase;color:#737373}',
+    'body.mig-dark .mpp-s span{color:#a8a8a8}',
+    '.mpp-acts{display:flex;gap:10px;padding:14px 16px 4px}',
+    '.mpl .mpp-acts .mpl-b{flex:1;height:40px;line-height:40px;border-radius:12px;font-size:14px;transition:transform .12s ease,box-shadow .2s ease}',
+    '.mpl .mpp-acts .mpl-b:not(.g){background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;box-shadow:0 6px 18px rgba(79,70,229,.35)}',
+    '.mpl .mpp-acts .mpl-b.g{background:transparent;border:1px solid #dbdbdb;color:inherit}',
+    'body.mig-dark .mpl .mpp-acts .mpl-b.g{border-color:#363636;background:transparent;color:#f5f5f5}',
+    '.mpl .mpp-acts .mpl-b:active{transform:scale(.97)}',
+    '.mpp-tabs{display:flex;justify-content:center;margin-top:18px;border-top:1px solid #efefef}',
+    'body.mig-dark .mpp-tabs{border-color:#262626}',
+    '.mpp-tab{display:flex;align-items:center;gap:6px;padding:12px 0;margin-top:-1px;border-top:1.5px solid currentColor;font:600 12px/1 ' + UI2 + ';letter-spacing:.1em;text-transform:uppercase}',
+    '.mpp-tab svg{width:14px;height:14px}',
+    '.mpl .mpp .mpf-grid{border-top:0;margin-top:0}',
+    '.mpp-sk{background:linear-gradient(90deg,#efefef 25%,#f7f7f7 50%,#efefef 75%)!important;background-size:200% 100%!important;animation:mppSk 1.2s linear infinite}',
+    'body.mig-dark .mpp-sk{background:linear-gradient(90deg,#1c1c1c 25%,#262626 50%,#1c1c1c 75%)!important;background-size:200% 100%!important}',
+    '@keyframes mppSk{from{background-position:200% 0}to{background-position:-200% 0}}',
+    '.mpp-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:12px;padding:46px 20px;color:#737373;font:600 15px/1.2 ' + UI2 + '}',
+    'body.mig-dark .mpp-empty{color:#a8a8a8}',
+    '.mpp-empty i{width:64px;height:64px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center}',
+    '.mpp-empty svg{width:28px;height:28px}'
+  ].join('');
+  var GRID = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>';
+  var CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  function pfCss() { if (document.getElementById('milanProfileCss')) return; var s = mk('style'); s.id = 'milanProfileCss'; s.textContent = PF_CSS; (document.head || document.documentElement).appendChild(s); }
+  function countUp(el, n) {
+    n = Number(n) || 0; var t0 = performance.now(), d = 650;
+    function f(t) { var k = Math.min(1, (t - t0) / d); el.textContent = Math.round(n * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1) requestAnimationFrame(f); }
+    requestAnimationFrame(f);
+  }
   function loadGrid(p, grid) {
+    grid.innerHTML = '';
+    for (var s = 0; s < 6; s++) grid.appendChild(mk('div', 'mpf-t mpp-sk'));
     var found = [], pages = 0;
     function next(before) {
       return api('/api/posts?scope=public&limit=30' + (before ? '&before=' + encodeURIComponent(before) : '')).then(function (j) {
@@ -157,29 +213,38 @@
     }
     next(0).catch(function () {}).then(function () {
       grid.innerHTML = '';
-      if (!found.length) { grid.appendChild(mk('div', 'mpf-empty', 'No posts yet')); return; }
+      if (!found.length) { var e = mk('div', 'mpp-empty'), i = mk('i'); i.innerHTML = CAM; e.appendChild(i); e.appendChild(mk('div', null, 'No posts yet')); grid.appendChild(e); return; }
       found.forEach(function (it) { grid.appendChild(tile(it)); });
     });
   }
   function openProfile(p, st) {
-    var ov = mk('div', 'mpl mpl-pf'); ov.setAttribute('role', 'dialog');
+    pfCss();
+    var ov = mk('div', 'mpl mpl-pf mpp'); ov.setAttribute('role', 'dialog');
     header(ov, p.name || 'Profile', function () { if (ov.parentNode) ov.parentNode.removeChild(ov); });
-    var body = mk('div', 'mpl-l'), top = mk('div', 'mpf-top'), av = avatar(p); av.classList.add('mpf-av'); top.appendChild(av);
-    var stats = mk('div', 'mpf-stats');
-    function cell(label) { var c = mk('button', 'mpf-s'); c.type = 'button'; var b = mk('b', null, '\u2013'); c.appendChild(b); c.appendChild(mk('span', null, label)); stats.appendChild(c); return { el: c, b: b }; }
+    var body = mk('div', 'mpl-l');
+    var hero = mk('div', 'mpp-hero'); hero.appendChild(mk('div', 'mpp-cover'));
+    var ring = mk('div', 'mpp-ring'), av = avatar(p); av.classList.add('mpp-av'); ring.appendChild(av); hero.appendChild(ring); body.appendChild(hero);
+    body.appendChild(mk('div', 'mpp-name', p.name || 'MILAN user'));
+    var rel = mk('div', 'mpp-rel'); body.appendChild(rel);
+    function chip(t) { rel.innerHTML = ''; if (t && t !== 'MILAN member') rel.appendChild(mk('span', 'mpp-chip', t)); }
+    var stats = mk('div', 'mpp-stats');
+    function cell(label) { var c = mk('button', 'mpp-s'); c.type = 'button'; var b = mk('b', null, '0'); c.appendChild(b); c.appendChild(mk('span', null, label)); stats.appendChild(c); return { el: c, b: b }; }
     var cP = cell('Posts'), cF = cell('Followers'), cG = cell('Following');
-    top.appendChild(stats); body.appendChild(top);
-    body.appendChild(mk('div', 'mpf-nm', p.name || 'MILAN user'));
-    var rel = mk('div', 'mpf-rel'); body.appendChild(rel);
+    body.appendChild(stats);
+    var shown = false;
     if (p.did !== ME) {
-      var acts = mk('div', 'mpf-acts'), b = makeButtons(p, st, function () { rel.textContent = relText(st); if (st.followers != null) cF.b.textContent = st.followers; });
+      var acts = mk('div', 'mpp-acts'), b = makeButtons(p, st, function () { chip(relText(st)); if (shown && st.followers != null) cF.b.textContent = Number(st.followers).toLocaleString(); });
       acts.appendChild(b[0]); acts.appendChild(b[1]); body.appendChild(acts);
-    } else rel.textContent = 'This is you';
-    var grid = mk('div', 'mpf-grid'); grid.appendChild(mk('div', 'mpf-empty', 'Loading posts\u2026')); body.appendChild(grid);
+    } else chip('This is you');
+    var tabs = mk('div', 'mpp-tabs'), tab = mk('div', 'mpp-tab'); tab.innerHTML = GRID; tab.appendChild(document.createTextNode('Posts')); tabs.appendChild(tab); body.appendChild(tabs);
+    var grid = mk('div', 'mpf-grid'); body.appendChild(grid);
     ov.appendChild(body); document.body.appendChild(ov);
     var enc = encodeURIComponent(p.did);
-    api('/api/follow/stats?did=' + enc).then(function (s) { st.followers = Number(s.followers) || 0; cF.b.textContent = st.followers; cG.b.textContent = Number(s.following) || 0; st.follow = !!s.iFollow; st.fol = !!s.followsYou; paintAll(st); }).catch(function () {});
-    api('/api/posts/count?did=' + enc).then(function (c) { cP.b.textContent = c.posts != null ? c.posts : ((c.breakdown && c.breakdown.total) || 0); }).catch(function () { cP.b.textContent = '0'; });
+    api('/api/follow/stats?did=' + enc).then(function (s) {
+      st.followers = Number(s.followers) || 0; st.follow = !!s.iFollow; st.fol = !!s.followsYou;
+      countUp(cF.b, st.followers); countUp(cG.b, Number(s.following) || 0); shown = true; paintAll(st);
+    }).catch(function () {});
+    api('/api/posts/count?did=' + enc).then(function (c) { countUp(cP.b, c.posts != null ? c.posts : ((c.breakdown && c.breakdown.total) || 0)); }).catch(function () {});
     cF.el.onclick = function () { openList(p, 'followers'); };
     cG.el.onclick = function () { openList(p, 'following'); };
     loadGrid(p, grid);
@@ -232,7 +297,7 @@
     b.onclick = function (e) { e.preventDefault(); var c = document.getElementById('milanDrawerClose'); if (c) c.click(); setTimeout(open, 60); };
     if (after && after.parentNode) after.parentNode.insertBefore(b, after.nextSibling); else d.appendChild(b);
   }
-  window.milanPeople = { open: open, version: 3 };
+  window.milanPeople = { open: open, version: 4 };
   function boot() { addButton(); setInterval(addButton, 2000); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
