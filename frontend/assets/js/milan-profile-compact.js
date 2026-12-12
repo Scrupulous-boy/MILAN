@@ -42,7 +42,9 @@
     R + '.mpp-aud{width:fit-content!important}',
     R + '.mpp-tools{grid-template-columns:repeat(5,minmax(0,1fr))!important;justify-content:stretch!important}',
     R + '.mpp-tool{width:100%!important;height:44px!important}',
-    R + '.mpp-tool svg{width:22px!important;height:22px!important}'
+    R + '.mpp-tool svg{width:22px!important;height:22px!important}',
+    P + '.mpc-wrap{display:contents!important}',
+    P + '.mpc-prow .mpc-pro{width:100%!important;max-width:none!important;grid-column:auto!important;justify-self:stretch!important}'
   ].join('');
   var st = document.createElement('style'); st.id = 'milanProfileCompact'; st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
@@ -52,9 +54,19 @@
     var pros = comp.querySelectorAll('button');
     for (var i = 0; i < pros.length; i++) {
       var b = pros[i];
-      if (b.querySelector('.mpg-lock')) { b.classList.add('mpc-pro'); var par = b.parentElement; if (par && par.querySelectorAll('.mpg-lock').length >= 3) par.classList.add('mpc-prow'); continue; }
+      if (b.querySelector('.mpg-lock')) { b.classList.add('mpc-pro'); continue; }
       var t = (b.textContent || '').replace(/\s+/g, ' ').trim();
       if (t.length < 24 && /only me|public|friends|followers/i.test(t) && !b.closest('.mig-qs')) b.classList.add('mpc-aud');
+    }
+    /* v3: put all PRO pills in one 3-column grid, even when each pill sits in its own wrapper */
+    var pl = comp.querySelectorAll('.mpc-pro');
+    if (pl.length >= 3) {
+      var lca = pl[0].parentElement;
+      while (lca && lca !== comp && !Array.prototype.every.call(pl, function (x) { return lca.contains(x); })) lca = lca.parentElement;
+      if (lca && lca !== comp) {
+        lca.classList.add('mpc-prow');
+        Array.prototype.forEach.call(pl, function (x) { for (var w = x.parentElement; w && w !== lca; w = w.parentElement) w.classList.add('mpc-wrap'); });
+      }
     }
     var leaves = comp.querySelectorAll('span,b,strong,div,button,label');
     for (var k2 = 0; k2 < leaves.length; k2++) {
