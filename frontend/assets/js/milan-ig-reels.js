@@ -1,4 +1,4 @@
-/* MILAN IG reels-in-feed v2 (12 Dec 2026): public reels (video posts) shown inside the phone home feed, Instagram style.
+/* MILAN IG reels-in-feed v3 (12 Dec 2026): public reels (video posts) shown inside the phone home feed, Instagram style.
    Off switch: localStorage.setItem('migReelsOff','1') */
 (function(){
   'use strict';
@@ -131,7 +131,7 @@
   function place(){
     if(!phone()||!document.body||!document.body.classList.contains('mig-ig')) return;
     var list=document.getElementById('milanFeedList'); if(!list||list.querySelector('.mig-reel')) return;
-    if(!list.querySelector('.card.post')) return;
+    /* v3: show reels on home even when the feed has no posts yet */
     load(function(vs){
       if(list.querySelector('.mig-reel')) return;
       var tk=token(), posts=list.querySelectorAll('.card.post');
@@ -143,6 +143,6 @@
     });
   }
   function boot(){ place(); setInterval(place,1200); }
-  window.migReels={version:2,run:place,token:function(){ return !!token(); }};
+  window.migReels={version:3,run:place,token:function(){ return !!token(); }};
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
 })();
