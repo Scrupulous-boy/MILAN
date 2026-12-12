@@ -63,11 +63,22 @@
       }
     }
   }
-  var hs = document.createElement('style'); hs.textContent = 'body.mig-ig .mig-hide-home{display:none!important}';
+  var hs = document.createElement('style'); hs.textContent = 'body.mig-ig .mig-hide-home{display:none!important}'+'body.mig-ig .mig-feedcard{background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;border-radius:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;min-height:0!important}'+'body.mig-ig .mig-feedcard::before,body.mig-ig .mig-feedcard::after{display:none!important}'+'body.mig-ig .mig-empty-text{font-size:0!important;padding:0!important;min-height:0!important}';
   (document.head || document.documentElement).appendChild(hs);
 
-  function tick() { try { theme(); tabsBox(); } catch (e) {} }
+  /* v3: the feed box looks like Instagram - no card, only posts */
+  function feedCard() {
+    var list = document.getElementById('milanFeedList'); if (!list) return;
+    var card = list.parentElement; if (!card || card === document.body || card.querySelector('#mig')) return;
+    card.classList.add('mig-feedcard');
+    for (var i = 0; i < card.children.length; i++) { var c = card.children[i]; if (c !== list && !c.contains(list)) c.classList.add('mig-hide-home'); }
+    var kids = list.children;
+    for (var j = 0; j < kids.length; j++) { var k = kids[j], t = k.textContent || '';
+      if (!k.classList.contains('post') && !k.classList.contains('mig-reel') && t.length < 160 && /no posts yet|share something above/i.test(t)) k.classList.add('mig-hide-home'); }
+    list.classList.toggle('mig-empty-text', !list.children.length && /no posts yet/i.test(list.textContent || ''));
+  }
+  function tick() { try { theme(); tabsBox(); feedCard(); } catch (e) {} }
   function boot() { tick(); setInterval(tick, 1500); }
-  window.migTheme = { version: 2, run: tick };
+  window.migTheme = { version: 3, run: tick };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
