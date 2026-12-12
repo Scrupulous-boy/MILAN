@@ -1,6 +1,11 @@
 <!doctype html>
 <html lang="en">
-<head>
+<head><script>/*VIDEO-ATTR-GUARD v1: stop scripts fighting over video attributes*/(function(){try{var P=Element.prototype,sa=P.setAttribute;
+function mine(e){return !!(e.closest&&e.closest('#mhr,#migp2'))}
+P.setAttribute=function(n,v){if(this.tagName==='VIDEO'){var k=String(n).toLowerCase();if(this.getAttribute(k)===String(v))return;if(k==='controls'&&mine(this))return}return sa.apply(this,arguments)};
+var d=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'controls');
+if(d&&d.set&&d.get)Object.defineProperty(HTMLMediaElement.prototype,'controls',{configurable:true,enumerable:d.enumerable,get:d.get,set:function(v){v=!!v;if(d.get.call(this)===v)return;if(v&&mine(this))return;d.set.call(this,v)}});
+}catch(e){}})();</script>
 <style id="BOOT-CSS">html{background:#07080d}html.mig-boot body{opacity:0!important}body{transition:opacity .22s ease}</style>
 <script id="BOOT-JS">(function(){var d=document.documentElement;d.classList.add("mig-boot");var done=false;function show(){if(done)return;done=true;d.classList.remove("mig-boot")}setTimeout(show,900);function chk(){if(document.body&&(document.body.classList.contains("mig-ig")||window.innerWidth>820)){requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(show,120)})})}else setTimeout(chk,60)}document.addEventListener("DOMContentLoaded",function(){setTimeout(chk,60)})})();</script>
 
