@@ -81,6 +81,18 @@ async function cnPut(c) {
   return !!(x && x.status === 201 && y && y.status === 201);
 }
 async function cnDel(c) { await pfRecord(c.fromDid, "delete", { recordId: c.id }); await pfRecord(c.toDid, "delete", { recordId: c.id }); }
+/* FRIENDS-COUNT (12 Dec 2026): read-only friend count for any member, used by the profile view */
+app.get("/api/social/friends-count", async function (req, res) {
+  try {
+    var me = await spMe(req);
+    if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var did = String(req.query.did || me.did);
+    if (!/^did:[a-z0-9]+:[A-Za-z0-9._:%-]+$/i.test(did)) return res.status(400).json({ error: "Invalid DID" });
+    var list = await cnList(did);
+    res.set("Cache-Control", "no-store");
+    res.json({ did: did, friends: (list || []).filter(function (c) { return c && c.status === "accepted"; }).length });
+  } catch (e) { console.error("friends-count:", e.message); res.status(500).json({ error: "Could not load friends." }); }
+});
 app.get(["/social/people", "/api/social/people"], async function (req, res) {
   try {
     var me = await spMe(req);
