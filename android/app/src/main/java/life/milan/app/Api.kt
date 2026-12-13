@@ -208,5 +208,12 @@ object Api {
         call("/api/chat/with/" + enc(did) + "/read", "POST", JSONObject().put("messageIds", JSONArray(ids)))
     }
 
+    suspend fun settingsRaw(): JSONObject = JSONObject(call("/api/settings")).optJSONObject("settings") ?: JSONObject()
+    suspend fun saveAccount(o: JSONObject) { call("/api/settings/account", "PUT", o) }
+    suspend fun changePassword(cur: String, nw: String) { call("/api/settings/security/password", "POST", JSONObject().put("currentPassword", cur).put("newPassword", nw)) }
+    suspend fun blocked(): JSONArray = JSONObject(call("/api/settings/blocking")).optJSONArray("blocked") ?: JSONArray()
+    suspend fun block(v: String) { val t = v.trim(); call("/api/settings/blocking", "POST", JSONObject().put(if (t.startsWith("did:")) "did" else "email", t)) }
+    suspend fun unblock(id: String) { call("/api/settings/blocking/" + enc(id), "DELETE") }
+
     suspend fun postCount(did: String): Int = JSONObject(call("/api/posts/count?did=" + enc(did))).optInt("posts")
 }

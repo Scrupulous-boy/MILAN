@@ -189,7 +189,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                     3 -> PeopleScreen2(onAuthFail) { d, n -> openUser = d to n }
                     4 -> MyProfile(me, onAuthFail)
                 }
-                if (settingsOpen) Placeholder("Settings", "Account, privacy and security settings are coming to the app in the next update.")
+                if (settingsOpen) SettingsScreen(onAuthFail, onLogout) { settingsOpen = false }
                 if (notifOpen) NotificationsScreen(onAuthFail) { notifOpen = false }
                 openUser?.let { (d, n) -> ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } }
             }
