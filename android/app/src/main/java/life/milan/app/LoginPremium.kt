@@ -38,6 +38,20 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.delay
+import kotlin.math.sqrt
+import kotlin.random.Random
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -79,9 +93,11 @@ private fun LoginField(
 
 @Composable
 private fun GradientButton(text: String, busy: Boolean, onClick: () -> Unit) {
+    val shine by rememberInfiniteTransition(label = "shine").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "sh")
     Box(
         Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp))
             .background(Brush.horizontalGradient(listOf(Purple, Color(0xFF6366F1), Cyan)))
+            .drawWithContent { drawContent(); val x = shine * size.width * 2.2f - size.width * 0.6f; drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x55FFFFFF), Color.Transparent), start = Offset(x - 90f, 0f), end = Offset(x + 90f, size.height))) }
             .clickable(enabled = !busy) { onClick() },
         contentAlignment = Alignment.Center
     ) {
@@ -112,6 +128,10 @@ fun PremiumLogin(onToken: (String) -> Unit) {
     var info by remember { mutableStateOf("") }
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, tween(650)) }
+    val inf = rememberInfiniteTransition(label = "login")
+    val spin by inf.animateFloat(0f, 6.2832f, infiniteRepeatable(tween(5000, easing = LinearEasing)), label = "spin")
+    val bob by inf.animateFloat(-1f, 1f, infiniteRepeatable(tween(3500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob")
+    val shimmer by inf.animateFloat(0f, 900f, infiniteRepeatable(tween(4000, easing = LinearEasing)), label = "shim")
     fun open(url: String) { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { } }
     fun doLogin() {
         val e = email.trim()
@@ -149,7 +169,18 @@ fun PremiumLogin(onToken: (String) -> Unit) {
             } catch (x: Exception) { err = niceErr(x, "Could not create your account."); busy = false }
         }
     }
-    Box(Modifier.fillMaxSize().background(Navy)) {
+    val taps = remember { mutableStateListOf<Pair<Offset, Long>>() }
+    Box(Modifier.fillMaxSize().background(Navy).pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                ev.changes.forEach { ch ->
+                    if (ch.pressed && !ch.previousPressed) { val now = System.currentTimeMillis(); taps.removeAll { now - it.second > 1500 }; taps.add(ch.position to now) }
+                }
+            }
+        }
+    }) {
+        LoginFx(taps)
         Box(Modifier.size(340.dp).offset(x = (-110).dp, y = (-80).dp).background(Brush.radialGradient(listOf(Color(0x557C3AED), Color.Transparent)), CircleShape))
         Box(Modifier.size(320.dp).align(Alignment.BottomEnd).offset(x = 100.dp, y = 80.dp).background(Brush.radialGradient(listOf(Color(0x4406B6D4), Color.Transparent)), CircleShape))
         Column(
@@ -157,7 +188,9 @@ fun PremiumLogin(onToken: (String) -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(28.dp))
-            Box(Modifier.size(92.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))).padding(3.dp)) {
+            Box(Modifier.size(92.dp)) {
+            Box(Modifier.matchParentSize().graphicsLayer { rotationZ = spin * 57.2958f }.clip(CircleShape).background(Brush.sweepGradient(listOf(Purple, Cyan, Color(0xFF6366F1), Purple))))
+            Box(Modifier.fillMaxSize().padding(3.dp)) {
                 Box(Modifier.fillMaxSize().clip(CircleShape).background(Color.Black), contentAlignment = Alignment.Center) {
                     Image(
                         painterResource(R.mipmap.ic_launcher_foreground), contentDescription = "MILAN logo",
@@ -165,14 +198,15 @@ fun PremiumLogin(onToken: (String) -> Unit) {
                     )
                 }
             }
+            }
             Text(
                 "MILAN", modifier = Modifier.padding(top = 14.dp),
-                style = TextStyle(brush = Brush.linearGradient(listOf(Color(0xFFC4B5FD), Color(0xFF67E8F9))), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 5.sp, fontFamily = Sans)
+                style = TextStyle(brush = Brush.linearGradient(listOf(Color(0xFFC4B5FD), Color(0xFF67E8F9), Color(0xFFC4B5FD)), start = Offset(shimmer, 0f), end = Offset(shimmer + 450f, 120f), tileMode = androidx.compose.ui.graphics.TileMode.Mirror), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 5.sp, fontFamily = Sans)
             )
             Text("Your Space. Your People.", color = Color(0xFF94A3B8), fontSize = 14.sp, fontFamily = Sans, modifier = Modifier.padding(top = 4.dp))
             Column(
-                Modifier.graphicsLayer { alpha = appear.value; translationY = (1f - appear.value) * 60f }.fillMaxWidth().padding(top = 26.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x14FFFFFF))
-                    .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(24.dp)).padding(20.dp)
+                Modifier.graphicsLayer { alpha = appear.value; translationY = (1f - appear.value) * 60f + bob * 5.dp.toPx() }.fillMaxWidth().padding(top = 26.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x14FFFFFF))
+                    .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(24.dp)).drawWithContent { drawContent(); val c = Offset(size.width / 2f, size.height / 2f); val d = Offset(kotlin.math.cos(spin) * size.width, kotlin.math.sin(spin) * size.height); drawRoundRect(Brush.linearGradient(listOf(Purple, Cyan, Color.Transparent, Color.Transparent, Purple), start = c + d, end = c - d), cornerRadius = CornerRadius(24.dp.toPx()), style = Stroke(1.6.dp.toPx())) }.padding(20.dp)
             ) {
                 Text(if (tab == 0) "Login to your account" else "Create your account", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = Sans)
                 Text(if (tab == 0) "Enter your credentials to continue" else "Join MILAN in a minute", color = Muted, fontSize = 14.sp, fontFamily = Sans, modifier = Modifier.padding(top = 4.dp))
@@ -242,6 +276,7 @@ fun PremiumLogin(onToken: (String) -> Unit) {
                     modifier = Modifier.clickable { tab = if (tab == 0) 1 else 0; err = "" })
             }
         }
+        LoginIntro()
     }
     if (didInfo) AlertDialog(
         onDismissRequest = { didInfo = false },
@@ -249,4 +284,82 @@ fun PremiumLogin(onToken: (String) -> Unit) {
         text = { Text("DID sign-in is coming to the app in the next update. Use your email and password for now.") },
         confirmButton = { TextButton(onClick = { didInfo = false }) { Text("OK") } }
     )
+}
+
+
+private class LxP(var x: Float, var y: Float, var vx: Float, var vy: Float, val r: Float)
+
+@Composable
+private fun LoginFx(taps: List<Pair<Offset, Long>>) {
+    val inf = rememberInfiniteTransition(label = "fx")
+    val drift by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
+    var frame by remember { mutableLongStateOf(0L) }
+    val ps = remember { mutableListOf<LxP>() }
+    LaunchedEffect(Unit) { while (true) { withFrameNanos { frame = it } } }
+    Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize()) {
+            val f = frame
+            val w = size.width; val h = size.height
+            if (ps.isEmpty() && w > 0f) repeat(42) {
+                ps.add(LxP(Random.nextFloat() * w, Random.nextFloat() * h, (Random.nextFloat() - .5f) * 1.3f, (Random.nextFloat() - .5f) * 1.3f, Random.nextFloat() * 2.2f + 1.2f))
+            }
+            val c1 = Offset(w * (0.1f + 0.5f * drift), h * 0.18f)
+            val c2 = Offset(w * (0.9f - 0.4f * drift), h * (0.85f - 0.2f * drift))
+            drawCircle(Brush.radialGradient(listOf(Color(0x667C3AED), Color.Transparent), center = c1, radius = w * 0.9f), radius = w * 0.9f, center = c1)
+            drawCircle(Brush.radialGradient(listOf(Color(0x5506B6D4), Color.Transparent), center = c2, radius = w * 0.85f), radius = w * 0.85f, center = c2)
+            val lim = 150.dp.toPx()
+            for (p in ps) { p.x += p.vx; p.y += p.vy; if (p.x < 0f || p.x > w) p.vx = -p.vx; if (p.y < 0f || p.y > h) p.vy = -p.vy }
+            for (i in ps.indices) {
+                val a = ps[i]
+                for (j in i + 1 until ps.size) {
+                    val b = ps[j]; val dx = a.x - b.x; val dy = a.y - b.y; val d = sqrt(dx * dx + dy * dy)
+                    if (d < lim) drawLine(Color(0xFFA78BFA).copy(alpha = (1f - d / lim) * 0.25f), Offset(a.x, a.y), Offset(b.x, b.y), strokeWidth = 1.dp.toPx())
+                }
+                drawCircle(Color(0xBFC4B5FD), a.r, Offset(a.x, a.y))
+            }
+            val now = System.currentTimeMillis()
+            for ((pos, t0) in taps) {
+                val age = (now - t0) / 1000f
+                if (age in 0f..1.2f) {
+                    drawCircle(Color(0xFF67E8F9).copy(alpha = (1f - age / 1.2f) * 0.6f), radius = age * 260.dp.toPx(), center = pos, style = Stroke(2.dp.toPx()))
+                    drawCircle(Color(0xFFA78BFA).copy(alpha = (1f - age / 1.2f) * 0.35f), radius = age * 170.dp.toPx(), center = pos, style = Stroke(1.5.dp.toPx()))
+                }
+            }
+            if (f < 0L) return@Canvas
+        }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val chips = listOf(Triple("did:milan:7f3a\u2026", 0.05f, 0.05f), Triple("DWN \u00b7 records", 0.56f, 0.025f), Triple("P-256 key", 0.06f, 0.94f), Triple("single-use nonce", 0.5f, 0.955f))
+            chips.forEachIndexed { i, (t, fx, fy) ->
+                Text(
+                    t, color = Color(0xFFA5B4FC), fontSize = 11.sp, fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.offset(x = maxWidth * fx, y = maxHeight * fy)
+                        .graphicsLayer { translationY = kotlin.math.sin(drift * 6.2832f + i) * 8.dp.toPx(); alpha = 0.6f }
+                        .border(1.dp, Color(0x33A5B4FC), RoundedCornerShape(50)).background(Color(0x147C3AED), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoginIntro() {
+    var show by remember { mutableStateOf(true) }
+    val sp = remember { Animatable(-4f) }
+    LaunchedEffect(Unit) { launch { sp.animateTo(7f, tween(1000)) }; delay(1300); show = false }
+    val a by animateFloatAsState(if (show) 1f else 0f, tween(650), label = "intro")
+    if (a <= 0.01f) return
+    val inf = rememberInfiniteTransition(label = "ir")
+    val rot by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "r")
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = a }.background(Navy).pointerInput(Unit) {}, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(190.dp)) {
+            rotate(rot) { drawArc(Brush.sweepGradient(listOf(Color.Transparent, Purple, Cyan)), 0f, 270f, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round)) }
+            rotate(-rot * 1.4f) {
+                drawArc(Brush.sweepGradient(listOf(Color.Transparent, Cyan, Color(0xFFA78BFA))), 0f, 220f, false,
+                    topLeft = Offset(18.dp.toPx(), 18.dp.toPx()), size = Size(size.width - 36.dp.toPx(), size.height - 36.dp.toPx()),
+                    style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+            }
+        }
+        Text("MILAN", style = TextStyle(brush = Brush.linearGradient(listOf(Color(0xFFC4B5FD), Color(0xFF67E8F9))), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = sp.value.sp, fontFamily = Sans))
+    }
 }
