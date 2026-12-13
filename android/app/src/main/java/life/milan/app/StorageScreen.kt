@@ -54,7 +54,7 @@ import org.json.JSONObject
 object StorageNav { val open = mutableStateOf(false); val lastResult = mutableStateOf("") }
 
 internal data class SPlan(val id: String, val name: String, val gb: Double, val price: Int, val days: Int)
-internal data class StoreState(val plan: String, val gb: Double, val expires: String, val used: Long, val quota: Long, val plans: List<SPlan>, val enabled: Boolean) {
+internal data class StoreState(val plan: String, val gb: Double, val expires: String, val used: Long, val quota: Long, val plans: List<SPlan>, val enabled: Boolean, val endedPlan: String = "", val endedGb: Double = 0.0, val endedAt: String = "") {
     val frac: Float get() = if (used >= 0 && quota > 0) (used.toDouble() / quota).toFloat() else -1f
 }
 
@@ -85,7 +85,8 @@ internal suspend fun fetchStorage(): StoreState {
     val u = o.optJSONObject("usage")
     val used = u?.optLong("usedBytes", -1L) ?: -1L
     val q = u?.optLong("quotaBytes", 0L) ?: 0L
-    return StoreState(plan, gb, exp, used, if (q > 0) q else (gb * 1073741824.0).toLong(), plans, enabled)
+    val en = o.optJSONObject("ended")
+    return StoreState(plan, gb, exp, used, if (q > 0) q else (gb * 1073741824.0).toLong(), plans, enabled, en?.optString("plan", "") ?: "", en?.optDouble("gb", 0.0) ?: 0.0, if (en == null || en.isNull("expires_at")) "" else en.optString("expires_at"))
 }
 
 private fun Modifier.sreveal(i: Int): Modifier = composed {
@@ -224,6 +225,10 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
             }
             if (plan != "free") Text("Your ${stGb(gb)} plan is active" + (if (planDays > 0) " for ${stValidity(planDays)}" else "") + ". Renew before ${stDate(i?.expires ?: "")} to keep it, otherwise your space goes back to the free 1.5 GB.",
                 color = Color(0xFFCBD5E1), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).sreveal(1))
+            if (plan == "free" && i != null && i.endedPlan.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x26F59E0B)).border(1.dp, Color(0x66F59E0B), RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Schedule, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(18.dp))
+                Text("Your ${stGb(i.endedGb)} plan ended on ${stDate(i.endedAt)}. You are back on the free 1.5 GB. Renew to get ${stGb(i.endedGb)} again for 3 months.", color = Color(0xFFFDE68A), fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+            }
             if (warn) Row(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x26F59E0B)).border(1.dp, Color(0x66F59E0B), RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Warning, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(18.dp))
                 Text("Your storage is ${(frac * 100).toInt().coerceAtMost(100)}% full. Upgrade or renew to keep uploading.", color = Color(0xFFFDE68A), fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
@@ -250,7 +255,7 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
                 !payOn -> "Payments are paused right now"
                 sp == null -> "Choose a plan"
                 sp.price == 0 -> if (plan == "free") "You are on the Free plan" else "Free is always included"
-                sel == plan -> "Renew ${stGb(sp.gb)} for " + stRupees(sp.price)
+                sel == plan || sel == i?.endedPlan -> "Renew ${stGb(sp.gb)} for " + stRupees(sp.price)
                 else -> "Get ${stGb(sp.gb)} for " + stRupees(sp.price)
             }
             Box(

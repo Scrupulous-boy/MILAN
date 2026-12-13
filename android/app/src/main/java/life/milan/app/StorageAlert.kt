@@ -42,7 +42,7 @@ fun StorageAlert() {
                     val i = fetchStorage()
                     val prefs = ctx.getSharedPreferences("milan_storage", Context.MODE_PRIVATE)
                     val left = stDaysLeft(i.expires)
-                    val k = when { i.frac >= 0.9f -> "full"; i.plan != "free" && left in 0..7 -> "expiring"; else -> "" }
+                    val k = when { i.frac >= 0.9f -> "full"; i.plan != "free" && left in 0..7 -> "expiring"; i.plan == "free" && i.endedPlan.isNotEmpty() && stDaysLeft(i.endedAt) >= -30 -> "ended"; else -> "" }
                     if (k.isNotEmpty() && System.currentTimeMillis() > prefs.getLong("snooze_$k", 0L)) { kind = k; info = i }
                 } catch (e: Exception) { }
             }
@@ -60,8 +60,9 @@ fun StorageAlert() {
     LaunchedEffect(Unit) { delay(250); bar.animateTo(i.frac.coerceIn(0f, 1f), spring(dampingRatio = 0.7f, stiffness = 60f)) }
     val inf = rememberInfiniteTransition(label = "sa")
     val pulse by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "p")
-    val title = if (full) (if (pct >= 100) "Your storage is full" else "Your storage is $pct% full") else "Your ${stGb(i.gb)} plan ends " + (if (left <= 0) "today" else if (left == 1) "tomorrow" else "in $left days")
-    val msg = if (full) "You have used ${stBytes(i.used)} of ${stBytes(i.quota)}. Upgrade to 5 GB or 10 GB, or renew your plan, to keep uploading."
+    val ended = kind == "ended"
+    val title = if (ended) "Your ${stGb(i.endedGb)} plan has ended" else if (full) (if (pct >= 100) "Your storage is full" else "Your storage is $pct% full") else "Your ${stGb(i.gb)} plan ends " + (if (left <= 0) "today" else if (left == 1) "tomorrow" else "in $left days")
+    val msg = if (ended) "Your 3 months are over, so your space is back to the free 1.5 GB. Renew to get ${stGb(i.endedGb)} again for another 3 months." else if (full) "You have used ${stBytes(i.used)} of ${stBytes(i.quota)}. Upgrade to 5 GB or 10 GB, or renew your plan, to keep uploading."
               else "Active until ${stDate(i.expires)}. Renew now to keep ${stGb(i.gb)}. If you don't, your space goes back to the free 1.5 GB."
     Dialog(onDismissRequest = { close(if (full) 6 else 24) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.BottomCenter) {
@@ -90,7 +91,7 @@ fun StorageAlert() {
                 }
                 Box(Modifier.padding(top = 20.dp).fillMaxWidth().height(54.dp).clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(Purple, Color(0xFF6366F1), Cyan)))
                     .clickable { close(1); StorageNav.open.value = true }, contentAlignment = Alignment.Center) {
-                    Text(if (full) "Upgrade storage" else "Renew now", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(if (full) "Upgrade storage" else if (ended) "Renew ${stGb(i.endedGb)}" else "Renew now", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
                 Text("Later", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).clickable { close(if (full) 6 else 24) }.padding(12.dp))
             }
