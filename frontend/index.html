@@ -200,6 +200,56 @@ h1 .w{display:inline-block;opacity:0;transform:translateY(42px) rotateX(40deg);f
 .gl dd{color:var(--soft);font-size:14px}
 @media(max-width:1000px){.ops,.princ{grid-template-columns:1fr 1fr}.orbit{transform:scale(.8)}.flow:after{display:none}}
 @media(max-width:560px){.ops,.princ,.gl{grid-template-columns:1fr}.orbit{transform:scale(.68);margin:-60px auto}.sig .ln{grid-template-columns:1fr}}
+html,body{overflow-x:hidden;max-width:100%}
+@supports (overflow:clip){html,body{overflow-x:clip}}
+.orbit{--S:min(420px,86vw);width:var(--S)!important;height:var(--S)!important;transform:none!important;margin:0 auto!important}
+.ring .o{transform:rotate(var(--d)) translate(calc(var(--S) / 2)) rotate(calc(-1 * var(--d)))}
+.ring2{inset:calc(var(--S) / 6)}
+.ring2 .o{transform:rotate(var(--d)) translate(calc(var(--S) / 3)) rotate(calc(-1 * var(--d)))}
+.orbit .core{width:calc(var(--S) * .36);height:calc(var(--S) * .36);margin:calc(var(--S) * -.18) 0 0 calc(var(--S) * -.18)}
+.top .wrap{gap:10px}
+.menu{display:none;flex:0 0 44px;width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);position:relative;cursor:pointer}
+.menu i{position:absolute;left:12px;right:12px;height:2px;background:#fff;border-radius:2px;transition:transform .35s ease,opacity .25s ease,top .35s ease}
+.menu i:nth-child(1){top:15px}.menu i:nth-child(2){top:21px}.menu i:nth-child(3){top:27px}
+.menu.open i:nth-child(1){top:21px;transform:rotate(45deg)}.menu.open i:nth-child(2){opacity:0}.menu.open i:nth-child(3){top:21px;transform:rotate(-45deg)}
+.mnav{position:fixed;top:68px;left:0;right:0;z-index:49;background:rgba(5,14,43,.97);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);padding:8px 22px 22px;display:grid;transform:translateY(-120%);opacity:0;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s;pointer-events:none}
+.mnav.open{transform:none;opacity:1;pointer-events:auto}
+.mnav a{padding:14px 4px;font-size:18px;font-weight:600;text-decoration:none;border-bottom:1px solid var(--line);opacity:0;transform:translateX(-18px);transition:opacity .4s ease,transform .4s ease}
+.mnav.open a{opacity:1;transform:none;transition-delay:calc(var(--i) * 55ms)}
+.mnav .go{margin-top:14px;text-align:center;border:0;border-radius:14px;color:#fff;background:linear-gradient(90deg,var(--p),#6366f1,var(--c))}
+.mbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:55;display:none;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:18px;background:rgba(10,18,52,.93);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(167,139,250,.35);box-shadow:0 18px 50px rgba(0,0,0,.45);transform:translateY(150%);transition:transform .55s cubic-bezier(.2,.8,.2,1)}
+.mbar.show{transform:none}
+.mbar div{flex:1;line-height:1.25}.mbar b{display:block;font-size:15px}.mbar span{font-size:12px;color:var(--muted)}
+.mbar a{padding:12px 16px;border-radius:12px;font-weight:700;font-size:14px;text-decoration:none;color:#fff;background:linear-gradient(90deg,var(--p),#6366f1,var(--c))}
+.rip{position:absolute;border-radius:50%;background:rgba(167,139,250,.35);transform:scale(0);animation:rip .65s ease-out forwards;pointer-events:none}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+@media(max-width:1000px){
+.menu{display:block}.links{margin-left:auto}
+.hero{min-height:auto;padding:100px 0 40px;gap:36px;text-align:center}
+.hero .btns{justify-content:center}.lead{margin-left:auto;margin-right:auto;font-size:17px}
+.panel.glowb{width:100%;max-width:380px;margin:0 auto}
+.qr{transition:transform .2s ease-out}
+.sec{padding:76px 0}.intro{font-size:16px;margin-bottom:34px}
+.did{font-size:19px;margin-bottom:40px}.did .p{padding:10px 12px}
+.toc{display:flex;overflow-x:auto;gap:8px;padding-bottom:8px;scrollbar-width:none}
+.toc::-webkit-scrollbar{display:none}
+.toc a{white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:8px 14px}
+.c:active,.f:active,.node:active,.btn:active{transform:scale(.97)}
+.mbar{display:flex}footer{padding-bottom:110px}
+}
+@media(max-width:700px){
+.cmp table{min-width:0}
+.cmp table,.cmp tbody,.cmp tr,.cmp td{display:block;width:100%}
+.cmp tr:first-child{display:none}
+.cmp tr{border-bottom:1px solid var(--line);padding:8px 0 12px}
+.cmp tr:last-child{border-bottom:0}
+.cmp td{border:0;padding:6px 18px}
+.cmp td:first-child{font-size:16px;color:#fff;padding-top:12px}
+.cmp td:not(:first-child):before{content:attr(data-l);display:block;font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.cmp td.w5{border-radius:12px;margin:6px 12px 0;width:auto}
+.wrap{padding:0 18px}h1{font-size:44px}h2{font-size:30px}
+.strip div{padding:20px}
+}
 </style>
 <script>document.documentElement.className='js'</script>
 <script type="application/ld+json">
@@ -223,7 +273,9 @@ h1 .w{display:inline-block;opacity:0;transform:translateY(42px) rotateX(40deg);f
 <header class="top"><div class="wrap">
 <a class="brand" href="/" title="Reload MILAN" onclick="event.preventDefault();window.scrollTo(0,0);location.reload()"><img src="/assets/favicon-96x96.png?v=6" alt="MILAN logo">MILAN</a>
 <nav class="links"><a href="#web5">Web5</a><a href="#did">DID</a><a href="#dwn">DWN</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#privacy">Privacy</a><a class="pill" data-apk href="https://github.com/Scrupulous-boy/MILAN/releases/latest">Download</a></nav>
+<button class="menu" type="button" aria-label="Open menu" aria-expanded="false"><i></i><i></i><i></i></button>
 </div></header>
+<nav class="mnav" aria-label="Menu"><a href="#web5" style="--i:1">Web5</a><a href="#did" style="--i:2">DID</a><a href="#dwn" style="--i:3">DWN</a><a href="#dwn-inside" style="--i:4">Inside a DWN</a><a href="#principles" style="--i:5">Principles</a><a href="#install" style="--i:6">Install</a><a href="#faq" style="--i:7">FAQ</a><a href="#privacy" style="--i:8">Privacy</a><a class="go" data-apk href="https://github.com/Scrupulous-boy/MILAN/releases/latest" style="--i:9">Download for Android</a></nav>
 <main>
 <div class="wrap">
 <section class="hero">
@@ -466,6 +518,7 @@ h1 .w{display:inline-block;opacity:0;transform:translateY(42px) rotateX(40deg);f
 </section>
 </div>
 </main>
+<div class="mbar" aria-label="Download MILAN"><div><b>MILAN</b><span>Free for Android</span></div><a data-apk href="https://github.com/Scrupulous-boy/MILAN/releases/latest">Download</a></div>
 <footer><div class="wrap"><span>&copy; 2026 MILAN Life &middot; Lucknow, India</span><span><a href="#privacy">Privacy Policy</a> &middot; <a href="mailto:support@milanlife.in">support@milanlife.in</a></span></div></footer>
 
 <script>
@@ -535,6 +588,30 @@ setTimeout(function(){typeTo(n,hex(48),12,function(){st.textContent='signing on 
 setTimeout(function(){typeTo(sg,hex(64).replace(/(.{8})/g,'$1'),8,function(){st.textContent='verifying';
 setTimeout(function(){r.textContent='\u2713 verified \u00b7 session started';st.textContent='done'},700)})},500)})},500)}
 if(n){if(reduce){n.textContent=hex(48);sg.textContent=hex(64);r.textContent='\u2713 verified \u00b7 session started';st.textContent='done'}else{demo();setInterval(demo,7000)}}
+})();
+</script>
+<script>
+(function(){
+var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+var fine=window.matchMedia&&matchMedia('(pointer:fine)').matches;
+var mb=document.querySelector('.menu'),mn=document.querySelector('.mnav');
+if(mb&&mn){mb.addEventListener('click',function(){var o=mn.classList.toggle('open');mb.classList.toggle('open',o);mb.setAttribute('aria-expanded',o?'true':'false')});
+[].forEach.call(mn.querySelectorAll('a'),function(a){a.addEventListener('click',function(){mn.classList.remove('open');mb.classList.remove('open');mb.setAttribute('aria-expanded','false')})});}
+var bar=document.querySelector('.mbar');
+function sb(){if(bar)bar.classList.toggle('show',(window.scrollY||document.documentElement.scrollTop)>520)}
+addEventListener('scroll',sb,{passive:true});sb();
+var tb=document.querySelector('.cmp table');
+if(tb&&tb.rows.length){var hs=[].map.call(tb.rows[0].cells,function(c){return c.textContent});[].forEach.call(tb.rows,function(r,i){if(!i)return;[].forEach.call(r.cells,function(c,j){c.setAttribute('data-l',hs[j]||'')})})}
+if(!fine&&!reduce){
+document.addEventListener('pointerdown',function(e){var t=e.target.closest&&e.target.closest('.btn,.pill,.c,.f,.node,.mnav a,.mbar a,.faq summary');if(!t)return;
+var r=t.getBoundingClientRect(),d=Math.max(r.width,r.height)*2,sp=document.createElement('span');sp.className='rip';
+sp.style.width=sp.style.height=d+'px';sp.style.left=(e.clientX-r.left-d/2)+'px';sp.style.top=(e.clientY-r.top-d/2)+'px';
+if(getComputedStyle(t).position==='static')t.style.position='relative';t.style.overflow='hidden';t.appendChild(sp);setTimeout(function(){if(sp.parentNode)sp.parentNode.removeChild(sp)},700)},{passive:true});
+if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission!=='function'){
+var q=document.querySelector('.qr'),b1=document.querySelector('.b1');
+addEventListener('deviceorientation',function(e){if(e.gamma==null)return;var gx=Math.max(-20,Math.min(20,e.gamma)),gy=Math.max(-20,Math.min(20,(e.beta||0)-45));
+if(q)q.style.transform='perspective(700px) rotateY('+(gx*.9)+'deg) rotateX('+(-gy*.7)+'deg)';if(b1)b1.style.translate=(gx*4)+'px '+(gy*4)+'px'},{passive:true});}
+}
 })();
 </script>
 </body>
