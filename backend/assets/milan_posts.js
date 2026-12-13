@@ -326,6 +326,73 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   });
 
   /* 3) feed: gathered from each owner's own engine */
+  /* MILAN-COVERR: Coverr videos streamed (not stored) in the public reels feed, credited with a Coverr link */
+  var __cv = { at: 0, items: [], busy: false, keys: "", err: "" };
+  var __cvDid = "did:milan:204304d6531908fb7511f68df9072881";
+  function __cvGet(url, key) {
+    return new Promise(function (ok, no) {
+      require("https").get(url, { headers: { Authorization: "Bearer " + key, "User-Agent": "MILAN/1.0" } }, function (r) {
+        var b = ""; r.on("data", function (c) { b += c; });
+        r.on("end", function () { if (r.statusCode !== 200) return no(new Error("HTTP " + r.statusCode)); try { ok(JSON.parse(b)); } catch (e) { no(e); } });
+      }).on("error", no);
+    });
+  }
+  async function __cvRefresh(force) {
+    var key = process.env.COVERR_API_KEY;
+    if (!key || __cv.busy || (!force && Date.now() - __cv.at < 3600000)) return;
+    __cv.busy = true;
+    try {
+      var cats = ["animals", "nature", "funny", "family"], buckets = [];
+      for (var i = 0; i < cats.length; i++) {
+        var j; try { j = await __cvGet("https://api.coverr.co/videos?query=" + encodeURIComponent(cats[i]) + "&page_size=15&urls=true", key); } catch (e) { __cv.err = e.message; continue; }
+        var list = [];
+        (j.hits || []).forEach(function (h) {
+          var u = h.urls || {}; if (!__cv.keys) __cv.keys = Object.keys(u).join(",") || Object.keys(h).join(",");
+          var url = u.mp4 || u.mp4_download || u.mp4_preview || "";
+          if (!url) for (var k in u) if (typeof u[k] === "string" && /mp4/i.test(k + u[k])) { url = u[k]; break; }
+          if (url && h.id) list.push({ id: String(h.id).replace(/[^A-Za-z0-9_-]/g, ""), title: String(h.title || "").slice(0, 120), url: url, poster: String(h.poster || h.thumbnail || ""), vertical: (Number(h.max_height) || 0) > (Number(h.max_width) || 0) || h.aspect_ratio === "9:16", cat: cats[i] });
+        });
+        list.sort(function (a, b) { return (b.vertical ? 1 : 0) - (a.vertical ? 1 : 0) || Math.random() - 0.5; });
+        buckets.push(list);
+      }
+      var mixed = [], more = true;
+      for (var r = 0; more; r++) { more = false; buckets.forEach(function (l) { if (l[r]) { mixed.push(l[r]); more = true; } }); }
+      if (mixed.length) { __cv.items = mixed; __cv.at = Date.now(); __cv.err = ""; }
+    } finally { __cv.busy = false; }
+  }
+  setTimeout(function () { __cvRefresh(true).catch(function () {}); }, 4000);
+  setInterval(function () { __cvRefresh(false).catch(function () {}); }, 600000).unref();
+  function __cvMix(out, scope, before) {
+    try {
+      if (Date.now() - __cv.at > 3600000) __cvRefresh(false).catch(function () {});
+      if (scope !== "public" || before || !out || !Array.isArray(out.items) || !__cv.items.length) return out;
+      var tpl = out.items.find(function (x) { return x && x.media && /video/i.test(String(x.media.mime || "")); });
+      if (!tpl) return out;
+      var abs = /^https?:/i.test(String(tpl.media.url || ""));
+      var cv = __cv.items.slice(0, 16).map(function (v) {
+        var c = JSON.parse(JSON.stringify(tpl));
+        c.id = "cv_" + v.id;
+        c.media = Object.assign({}, tpl.media, { url: (abs ? "https://milanlife.in" : "") + "/api/coverr/v/" + v.id, mime: "video/mp4" });
+        if ("poster" in c.media) c.media.poster = v.poster;
+        c.likes = 0; c.liked = false; c.comments = 0; if ("views" in c) c.views = 0;
+        ["body", "text", "caption"].forEach(function (k) { if (k in c) c[k] = (v.title ? v.title + " \u00b7 " : "") + "Video by Coverr"; });
+        ["did", "owner"].forEach(function (k) { if (k in c) c[k] = __cvDid; });
+        ["name", "authorName", "userName"].forEach(function (k) { if (typeof c[k] === "string") c[k] = "MILAN Reel"; });
+        ["author", "user", "profile"].forEach(function (k) { if (c[k] && typeof c[k] === "object") { if ("name" in c[k]) c[k].name = "MILAN Reel"; if ("did" in c[k]) c[k].did = __cvDid; } else if (typeof c[k] === "string") c[k] = "MILAN Reel"; });
+        return c;
+      });
+      var all = [], ci = 0;
+      out.items.forEach(function (it, n) { all.push(it); if (n % 2 === 1 && ci < cv.length) all.push(cv[ci++]); });
+      while (ci < cv.length) all.push(cv[ci++]);
+      out.items = all; return out;
+    } catch (e) { return out; }
+  }
+  app.get("/api/coverr/v/:id", function (req, res) {
+    var v = __cv.items.find(function (x) { return x.id === String(req.params.id); });
+    if (!v) return res.status(404).json({ error: "Not found" });
+    res.set("Cache-Control", "no-store"); res.redirect(302, v.url);
+  });
+  app.get("/api/coverr/status", function (req, res) { res.json({ count: __cv.items.length, urlKeys: __cv.keys, error: __cv.err, first: __cv.items[0] ? { id: __cv.items[0].id, title: __cv.items[0].title, vertical: __cv.items[0].vertical, cat: __cv.items[0].cat } : null }); });
   app.get("/api/posts", async function (req, res) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });
@@ -360,7 +427,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       var owners = all.map(function (x) { return x.owner; }).filter(function (x, i, arr) { return arr.indexOf(x) === i; });
       var names = await nameMap(owners);
       res.set("Cache-Control", "no-store");
-      res.json({ items: all.map(function (x) { return toItem(x, names[x.owner], d); }), hasMore: more, nextBefore: all.length ? all[all.length - 1].createdMs : null });
+      res.json(__cvMix({ items: all.map(function (x) { return toItem(x, names[x.owner], d); }), hasMore: more, nextBefore: all.length ? all[all.length - 1].createdMs : null }, scope, before));
     } catch (e) { console.error("posts feed:", e.message); res.status(500).json({ error: "Could not load posts." }); }
   });
 

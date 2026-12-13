@@ -329,13 +329,14 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                         }
                         Text("$likes", color = Color.White, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
-                        IconButton(onClick = { commentFor = p.id }) { Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = "Comments", tint = Color.White, modifier = Modifier.size(28.dp)) }
-                        Text("${p.comments}", color = Color.White, fontSize = 13.sp)
+                        if (!p.id.startsWith("cv_")) IconButton(onClick = { commentFor = p.id }) { Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = "Comments", tint = Color.White, modifier = Modifier.size(28.dp)) }
+                        if (!p.id.startsWith("cv_")) Text("${p.comments}", color = Color.White, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
                         IconButton(onClick = {
                             val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Watch this MILAN Reel: https://milanlife.in/r/${p.id}")
                             ctx.startActivity(Intent.createChooser(i, "Share"))
                         }) { Icon(Icons.Outlined.Share, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(28.dp)) }
+                        if (p.id.startsWith("cv_")) { Spacer(Modifier.height(14.dp)); Text("Coverr", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x80000000)).clickable { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://coverr.co/?utm_source=milan&utm_medium=app"))) } catch (e: Exception) { } }.padding(horizontal = 8.dp, vertical = 4.dp)) }
                         Spacer(Modifier.height(14.dp))
                         IconButton(onClick = { muted = !muted }) {
                             Icon(if (muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp, contentDescription = "Sound", tint = Color.White)
