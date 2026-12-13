@@ -129,7 +129,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                         ProfileButton(if (f) "Following" else "Follow", Modifier.weight(1f), primary = !f) {
                             scope.launch { try { if (f) Api.unfollow(did) else Api.follow(did); reload++ } catch (e: Exception) { info = e.message ?: "Could not update follow." } }
                         }
-                        ProfileButton("Message", Modifier.weight(1f)) { info = "Messages are coming to the app in the next update." }
+                        ProfileButton("Message", Modifier.weight(1f)) { ChatNav.open(did, displayName) }
                     }
                 }
                 if (isMe) {

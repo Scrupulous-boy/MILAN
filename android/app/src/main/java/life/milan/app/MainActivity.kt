@@ -154,6 +154,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { try { me = Api.me() } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { } }
     LaunchedEffect(Unit) { while (true) { try { unread = Api.unreadCount() } catch (e: Exception) { }; delay(30000) } }
+    LaunchedEffect(ChatNav.target.value) { if (ChatNav.target.value != null) { openUser = null; notifOpen = false; settingsOpen = false; tab = 2 } }
     BackHandler(enabled = openUser != null || notifOpen || settingsOpen || drawer.isOpen || tab != 0) {
         when {
             drawer.isOpen -> scope.launch { drawer.close() }
@@ -184,7 +185,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null, showHeader = false, onAuthFail = onAuthFail)
                 when (tab) {
-                    2 -> Placeholder("Messages", "Chats are coming to the app in the next update.")
+                    2 -> MessagesScreen(onAuthFail)
                     3 -> PeopleScreen2(onAuthFail) { d, n -> openUser = d to n }
                     4 -> MyProfile(me, onAuthFail)
                 }

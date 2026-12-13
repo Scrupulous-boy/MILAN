@@ -169,5 +169,44 @@ object Api {
     suspend fun deletePost(id: String) { call("/api/posts/$id", "DELETE") }
     suspend fun updateName(name: String) { call("/api/profile", "PUT", JSONObject().put("name", name)) }
 
+    private fun jstr(o: JSONObject, k: String): String = if (o.isNull(k)) "" else o.optString(k)
+    private fun chatMsg(o: JSONObject) = ChatMsg(jstr(o, "messageId").ifEmpty { jstr(o, "id") }, jstr(o, "text"), jstr(o, "senderDid"), jstr(o, "sentAt"), jstr(o, "readAt"), o.optBoolean("deletedForEveryone"))
+
+    suspend fun chatConversations(): List<Conv> {
+        val a = JSONObject(call("/api/chat/conversations")).optJSONArray("conversations") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { i ->
+            val o = a.optJSONObject(i) ?: return@mapNotNull null
+            val p = o.optJSONObject("person") ?: return@mapNotNull null
+            val d = jstr(p, "did")
+            if (d.isEmpty()) null else Conv(d, jstr(p, "name"), jstr(o, "lastMessage"), jstr(o, "lastMessageAt"), jstr(o, "lastSenderDid"))
+        }.distinctBy { it.did }
+    }
+
+    suspend fun chatFriends(): List<ChatFriend> {
+        val s = call("/api/chat/people").trim()
+        val a = if (s.startsWith("[")) JSONArray(s) else JSONObject(s).let { it.optJSONArray("people") ?: it.optJSONArray("friends") ?: it.optJSONArray("items") ?: JSONArray() }
+        return (0 until a.length()).mapNotNull { i ->
+            val o = a.optJSONObject(i) ?: return@mapNotNull null
+            val p = o.optJSONObject("person") ?: o
+            val d = jstr(p, "did")
+            if (d.isEmpty()) null else ChatFriend(d, jstr(p, "name"))
+        }.distinctBy { it.did }
+    }
+
+    suspend fun chatMessages(did: String, after: String?): List<ChatMsg> {
+        val q = if (after.isNullOrEmpty()) "" else "?after=" + enc(after)
+        val a = JSONObject(call("/api/chat/with/" + enc(did) + q)).optJSONArray("messages") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> chatMsg(o) } }.filter { it.id.isNotEmpty() }
+    }
+
+    suspend fun sendChat(did: String, text: String, cid: String): ChatMsg {
+        val o = JSONObject(call("/api/chat/with/" + enc(did) + "/messages", "POST", JSONObject().put("text", text).put("clientMessageId", cid)))
+        return chatMsg(o.optJSONObject("message") ?: JSONObject())
+    }
+
+    suspend fun markChatRead(did: String, ids: List<String>) {
+        call("/api/chat/with/" + enc(did) + "/read", "POST", JSONObject().put("messageIds", JSONArray(ids)))
+    }
+
     suspend fun postCount(did: String): Int = JSONObject(call("/api/posts/count?did=" + enc(did))).optInt("posts")
 }
