@@ -154,6 +154,52 @@ h1 .w{display:inline-block;opacity:0;transform:translateY(42px) rotateX(40deg);f
 .faq details p{color:var(--soft);margin-top:12px;font-size:15px}
 @media(max-width:1000px){.spot{display:none}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}h1 .w{opacity:1;transform:none;filter:none}.js .r{opacity:1;transform:none}}
+#intro{position:fixed;inset:0;z-index:200;background:#050e2b;display:flex;align-items:center;justify-content:center;transition:opacity .7s ease,visibility .7s ease;animation:introAuto .6s 2.6s forwards}
+#intro.done{opacity:0;visibility:hidden}
+@keyframes introAuto{to{opacity:0;visibility:hidden}}
+.ld{position:relative;width:190px;height:190px;display:flex;align-items:center;justify-content:center}
+.ld:before,.ld:after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid transparent;border-top-color:#7c3aed;border-right-color:#06b6d4;animation:rot 1.1s linear infinite}
+.ld:after{inset:18px;border-top-color:#06b6d4;border-right-color:transparent;border-left-color:#a78bfa;animation-duration:1.6s;animation-direction:reverse}
+.ld b{font-weight:800;font-size:22px;letter-spacing:2px;background:linear-gradient(90deg,#c4b5fd,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent;animation:ls 1.4s ease forwards}
+@keyframes ls{from{letter-spacing:-6px;opacity:0;filter:blur(6px)}to{letter-spacing:7px;opacity:1;filter:none}}
+@keyframes rot{to{transform:rotate(360deg)}}
+.blob{position:fixed;width:520px;height:520px;border-radius:50%;filter:blur(110px);z-index:-2;opacity:.28;pointer-events:none}
+.b1{background:#7c3aed;top:20%;left:-160px;animation:drift1 22s ease-in-out infinite}
+.b2{background:#06b6d4;bottom:-120px;right:10%;opacity:.2;animation:drift2 26s ease-in-out infinite}
+@keyframes drift1{50%{transform:translate(260px,140px) scale(1.15)}}
+@keyframes drift2{50%{transform:translate(-300px,-180px) scale(1.2)}}
+.cur{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:1.5px solid rgba(167,139,250,.8);pointer-events:none;z-index:150;transition:width .25s,height .25s,margin .25s,background .25s,border-color .25s;mix-blend-mode:screen;display:none}
+.cur.big{width:64px;height:64px;margin:-32px 0 0 -32px;background:rgba(124,58,237,.18);border-color:rgba(103,232,249,.9)}
+.chips{transition:transform .25s ease-out}
+.flow:after{content:"";position:absolute;top:24px;left:8%;width:90px;height:8px;border-radius:8px;background:radial-gradient(closest-side,#67e8f9,transparent);filter:blur(1px);animation:run 3.2s ease-in-out infinite}
+@keyframes run{from{left:8%;opacity:0}15%{opacity:1}85%{opacity:1}to{left:84%;opacity:0}}
+.sig{max-width:760px;margin:56px auto 0;border:1px solid var(--line);border-radius:22px;background:rgba(0,0,0,.25);padding:22px 26px;font:500 14px var(--mono)}
+.sig .hd{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:14px}
+.sig .hd i{font-style:normal;color:#34d399}
+.sig .ln{display:grid;grid-template-columns:120px 1fr;gap:12px;padding:8px 0;border-top:1px dashed var(--line)}
+.sig .ln span{color:var(--muted)}
+.sig code{color:#c4b5fd;word-break:break-all}
+.sig .ok code{color:#34d399}
+.orbit{position:relative;width:420px;height:420px;margin:0 auto}
+.orbit .core{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(circle,rgba(124,58,237,.45),rgba(124,58,237,.08));border:1px solid rgba(167,139,250,.5);box-shadow:0 0 60px rgba(124,58,237,.45);animation:pulse 3s ease-in-out infinite}
+.orbit .core b{font-size:18px}.orbit .core small{font:500 11px var(--mono);color:#a5b4fc}
+@keyframes pulse{50%{box-shadow:0 0 90px rgba(6,182,212,.45)}}
+.ring{position:absolute;inset:0;border:1px dashed rgba(167,139,250,.28);border-radius:50%;animation:rot 36s linear infinite}
+.ring2{inset:70px;animation-duration:24s;animation-direction:reverse;border-color:rgba(103,232,249,.22)}
+.ring .o{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(var(--d)) translate(210px) rotate(calc(-1 * var(--d)))}
+.ring2 .o{transform:rotate(var(--d)) translate(140px) rotate(calc(-1 * var(--d)))}
+.ring .o span{display:block;transform:translate(-50%,-50%);animation:rot 36s linear infinite reverse;font:600 12px var(--mono);padding:7px 12px;border-radius:999px;white-space:nowrap;background:rgba(5,14,43,.9);border:1px solid rgba(167,139,250,.4);color:#c4b5fd}
+.ring2 .o span{animation-duration:24s;animation-direction:normal;color:#67e8f9;border-color:rgba(103,232,249,.4)}
+.ops{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:48px}
+.ops .c .k{color:#67e8f9}
+.princ{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.princ .c b{display:block;font:800 40px var(--mono);background:linear-gradient(90deg,#7c3aed,#06b6d4);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1;margin-bottom:14px}
+.gl{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.gl div{border:1px solid var(--line);border-radius:16px;padding:18px 20px;background:var(--card)}
+.gl dt{font:700 15px var(--mono);color:#c4b5fd;margin-bottom:6px}
+.gl dd{color:var(--soft);font-size:14px}
+@media(max-width:1000px){.ops,.princ{grid-template-columns:1fr 1fr}.orbit{transform:scale(.8)}.flow:after{display:none}}
+@media(max-width:560px){.ops,.princ,.gl{grid-template-columns:1fr}.orbit{transform:scale(.68);margin:-60px auto}.sig .ln{grid-template-columns:1fr}}
 </style>
 <script>document.documentElement.className='js'</script>
 <script type="application/ld+json">
@@ -173,9 +219,9 @@ h1 .w{display:inline-block;opacity:0;transform:translateY(42px) rotateX(40deg);f
 </script>
 </head>
 <body>
-<div class="bgfx"></div><div class="grid-bg"></div><canvas id="net" aria-hidden="true"></canvas><div class="spot" aria-hidden="true"></div><div class="prog" aria-hidden="true"></div>
+<div id="intro" aria-hidden="true"><div class="ld"><b>MILAN</b></div></div><div class="blob b1"></div><div class="blob b2"></div><div class="cur" aria-hidden="true"></div><div class="bgfx"></div><div class="grid-bg"></div><canvas id="net" aria-hidden="true"></canvas><div class="spot" aria-hidden="true"></div><div class="prog" aria-hidden="true"></div>
 <header class="top"><div class="wrap">
-<a class="brand" href="#"><img src="/assets/favicon-96x96.png?v=6" alt="MILAN logo">MILAN</a>
+<a class="brand" href="/" title="Reload MILAN" onclick="event.preventDefault();window.scrollTo(0,0);location.reload()"><img src="/assets/favicon-96x96.png?v=6" alt="MILAN logo">MILAN</a>
 <nav class="links"><a href="#web5">Web5</a><a href="#did">DID</a><a href="#dwn">DWN</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#privacy">Privacy</a><a class="pill" data-apk href="https://github.com/Scrupulous-boy/MILAN/releases/latest">Download</a></nav>
 </div></header>
 <main>
@@ -240,6 +286,13 @@ h1 .w{display:inline-block;opacity:0;transform:translateY(42px) rotateX(40deg);f
 <div class="st r"><b>3</b><h4>Verify the proof</h4><p>The server checks the signature against the public key registered to your DID.</p></div>
 <div class="st r"><b>4</b><h4>You are in</h4><p>A session starts. No password was typed, sent or stored for this sign-in.</p></div>
 </div>
+<div class="sig r" aria-label="Simulated Sign in with DID">
+<div class="hd"><span>Sign in with DID &middot; simulated demo</span><i id="sg-st">running</i></div>
+<div class="ln"><span>did</span><code>did:milan:7f3a9c2e5b18d4a06c91e2f37ab05d84</code></div>
+<div class="ln"><span>challenge</span><code id="sg-n">&nbsp;</code></div>
+<div class="ln"><span>signature</span><code id="sg-s">&nbsp;</code></div>
+<div class="ln ok"><span>result</span><code id="sg-r">&nbsp;</code></div>
+</div>
 </section>
 <section class="sec" id="dwn">
 <div class="two">
@@ -263,6 +316,35 @@ h1 .w{display:inline-block;opacity:0;transform:translateY(42px) rotateX(40deg);f
 </div>
 </div>
 </section>
+<section class="sec" id="dwn-inside">
+<p class="eyebrow r">Deep dive &middot; DWN</p>
+<h2 class="r">Inside a <span class="grad">Decentralized Web Node</span></h2>
+<p class="intro r">A DWN is a data store addressed by a DID. Apps do not keep private tables full of your life. They send messages to your node, and your node applies your rules: what can be written, who can read it, and what can be deleted.</p>
+<div class="two">
+<div class="orbit r" aria-hidden="true">
+<div class="ring"><div class="o" style="--d:0deg"><span>posts</span></div><div class="o" style="--d:120deg"><span>stories</span></div><div class="o" style="--d:240deg"><span>media</span></div></div>
+<div class="ring ring2"><div class="o" style="--d:60deg"><span>messages</span></div><div class="o" style="--d:180deg"><span>profile</span></div><div class="o" style="--d:300deg"><span>follows</span></div></div>
+<div class="core"><b>Your DWN</b><small>did:milan:7f3a...</small></div>
+</div>
+<div>
+<p class="eyebrow r">How a MILAN post travels</p>
+<ul class="list">
+<li class="r">You choose a photo or video, write a caption and pick who can see it.</li>
+<li class="r">MILAN stores it as a record in your DWN space, together with the access rule you chose.</li>
+<li class="r">When friends open MILAN, their view only includes records your rules allow them to see.</li>
+<li class="r">Delete the post and the record is removed from your space.</li>
+</ul>
+</div>
+</div>
+<div class="ops">
+<div class="c r"><p class="k">RecordsWrite</p><h3>Create and update</h3><p>Adds a record such as a post, story or profile change. Every write is tied to the DID that made it.</p></div>
+<div class="c r"><p class="k">RecordsQuery</p><h3>Find</h3><p>Lists records by type or date, filtered to what the person asking is allowed to see.</p></div>
+<div class="c r"><p class="k">RecordsRead</p><h3>Open</h3><p>Fetches a single record and its data, only if the access rules permit it.</p></div>
+<div class="c r"><p class="k">RecordsDelete</p><h3>Remove</h3><p>Deletes a record from the node. Your content leaves when you decide it should.</p></div>
+<div class="c r"><p class="k">ProtocolsConfigure</p><h3>Set the rules</h3><p>Defines record types and who may do what with them, so apps follow structure instead of guesswork.</p></div>
+<div class="c r"><p class="k">Permissions</p><h3>Grant and revoke</h3><p>Public, Only me and friends-only conversations are all expressed as access rules on your data.</p></div>
+</div>
+</section>
 <section class="sec" id="web5-compare">
 <p class="eyebrow r">Web2 &middot; Web3 &middot; Web5</p>
 <h2 class="r">Why <span class="grad">decentralization</span> matters</h2>
@@ -280,6 +362,33 @@ h1 .w{display:inline-block;opacity:0;transform:translateY(42px) rotateX(40deg);f
 <div class="c r"><p class="k">PORTABILITY</p><h3>Data organized around you</h3><p>Your content lives in a space tied to your DID, so it is structured to stay yours rather than locked inside an app.</p></div>
 <div class="c r"><p class="k">PRIVACY</p><h3>Private by your choice</h3><p>Every record carries your access rules. Share publicly, or keep it for yourself with Only me.</p></div>
 </div>
+</section>
+<section class="sec" id="principles">
+<p class="eyebrow r">Decentralization</p>
+<h2 class="r">Six principles of a <span class="grad">decentralized</span> social network</h2>
+<p class="intro r">Decentralization is not about a technology buzzword. It is about where power sits. These are the principles behind the Web5 model that MILAN is built on.</p>
+<div class="princ">
+<div class="c r"><b>01</b><h3>Self-sovereign identity</h3><p>You hold your identifier and the keys that prove it. Identity is something you own, not something you are issued.</p></div>
+<div class="c r"><b>02</b><h3>Data ownership</h3><p>Your content is organized in a space that belongs to your DID, instead of being scattered across an app's databases.</p></div>
+<div class="c r"><b>03</b><h3>Cryptographic trust</h3><p>Verify, do not assume. Signatures prove who wrote what and who is signing in, without sharing a secret.</p></div>
+<div class="c r"><b>04</b><h3>Open standards</h3><p>DIDs follow the W3C DID Core standard and DWNs follow the Decentralized Identity Foundation specification.</p></div>
+<div class="c r"><b>05</b><h3>Consent first</h3><p>Nothing is shared without a rule you set. Visibility is a decision you make for every post.</p></div>
+<div class="c r"><b>06</b><h3>Minimal data</h3><p>Collect only what the product needs. Keys stay on devices, and passwords are not needed for DID sign-in.</p></div>
+</div>
+<p class="eyebrow r" style="margin-top:80px">Glossary</p>
+<h2 class="r" style="font-size:32px">Web5 terms, explained simply</h2>
+<dl class="gl">
+<div class="r"><dt>DID</dt><dd>Decentralized identifier. A globally unique identifier you control, such as did:milan followed by a unique string.</dd></div>
+<div class="r"><dt>DID document</dt><dd>The public description of a DID, including the public keys that can prove control of it.</dd></div>
+<div class="r"><dt>DWN</dt><dd>Decentralized Web Node. A personal data store addressed by your DID, holding your records and your access rules.</dd></div>
+<div class="r"><dt>Record</dt><dd>One unit of data in a DWN, such as a post, a story or a message, stored with its metadata and permissions.</dd></div>
+<div class="r"><dt>Protocol</dt><dd>A set of rules installed on a DWN that defines record types and who may create, read or delete them.</dd></div>
+<div class="r"><dt>Public key</dt><dd>The shareable half of a key pair. Anyone can use it to check a signature.</dd></div>
+<div class="r"><dt>Private key</dt><dd>The secret half of a key pair. On MILAN it is created in your phone's secure hardware and never leaves it.</dd></div>
+<div class="r"><dt>Nonce</dt><dd>A random, single-use challenge. Signing it proves you are present right now, so old signatures cannot be replayed.</dd></div>
+<div class="r"><dt>Self-sovereign identity</dt><dd>The idea that people should own and control their digital identity without depending on one provider.</dd></div>
+<div class="r"><dt>Verifiable credential</dt><dd>A tamper-evident digital claim, such as a verified badge, that anyone can check cryptographically.</dd></div>
+</dl>
 </section>
 <section class="sec" id="install">
 <p class="eyebrow r">04 &middot; Get MILAN</p>
@@ -396,6 +505,36 @@ x.fillStyle='rgba(196,181,253,.75)';x.beginPath();x.arc(a.x,a.y,a.r,0,6.2832);x.
 function loop(){if(document.hidden||reduce){run=false;return;}draw();requestAnimationFrame(loop);}
 function start(){if(!run&&!reduce){run=true;requestAnimationFrame(loop);}}
 rs();addEventListener('resize',rs);document.addEventListener('visibilitychange',start);start();
+})();
+</script>
+<script>
+(function(){
+try{history.scrollRestoration='manual'}catch(e){}
+var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function hideIntro(){var i=document.getElementById('intro');if(i){i.classList.add('done');setTimeout(function(){if(i.parentNode)i.parentNode.removeChild(i)},900)}}
+if(document.readyState==='complete')setTimeout(hideIntro,reduce?0:1100);else addEventListener('load',function(){setTimeout(hideIntro,reduce?0:1100)});
+var fine=window.matchMedia&&matchMedia('(pointer:fine)').matches;
+if(fine&&!reduce){
+var cur=document.querySelector('.cur');cur.style.display='block';var cx=-100,cy=-100,tx=-100,ty=-100;
+addEventListener('mousemove',function(e){tx=e.clientX;ty=e.clientY},{passive:true});
+(function f(){cx+=(tx-cx)*.18;cy+=(ty-cy)*.18;cur.style.transform='translate('+cx+'px,'+cy+'px)';requestAnimationFrame(f)})();
+[].forEach.call(document.querySelectorAll('a,button,summary,.c,.btn'),function(el){el.addEventListener('mouseenter',function(){cur.classList.add('big')});el.addEventListener('mouseleave',function(){cur.classList.remove('big')})});
+[].forEach.call(document.querySelectorAll('.primary,.pill'),function(b){b.addEventListener('mousemove',function(e){var r=b.getBoundingClientRect();b.style.transform='translate('+((e.clientX-r.left-r.width/2)*.18)+'px,'+((e.clientY-r.top-r.height/2)*.28)+'px)'});b.addEventListener('mouseleave',function(){b.style.transform=''})});
+var ch=document.querySelector('.chips');if(ch)addEventListener('mousemove',function(e){ch.style.transform='translate('+((e.clientX/innerWidth-.5)*-28)+'px,'+((e.clientY/innerHeight-.5)*-22)+'px)'},{passive:true});
+}
+var G='ABCDEF0123456789:/#';
+function scramble(el){var t=el.textContent,n=0,len=t.length;var iv=setInterval(function(){var o='';for(var i=0;i<len;i++){o+=(i<n||t[i]===' ')?t[i]:G[Math.floor(Math.random()*G.length)]}el.textContent=o;n+=Math.max(1,len/18);if(n>=len){clearInterval(iv);el.textContent=t}},35)}
+if(!reduce&&'IntersectionObserver' in window){var so=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){scramble(e.target);so.unobserve(e.target)}})},{threshold:.6});[].forEach.call(document.querySelectorAll('.eyebrow'),function(e){so.observe(e)})}
+function hex(n){var h='';for(var i=0;i<n;i++)h+='0123456789abcdef'[Math.floor(Math.random()*16)];return h}
+var dp=document.querySelector('.did .i .p');
+function typeTo(el,txt,ms,cb){var i=0;el.textContent='';var iv=setInterval(function(){i++;el.textContent=txt.slice(0,i);if(i>=txt.length){clearInterval(iv);if(cb)cb()}},ms)}
+if(dp&&!reduce){setInterval(function(){typeTo(dp,hex(8)+'...',55)},3200)}
+var n=document.getElementById('sg-n'),sg=document.getElementById('sg-s'),r=document.getElementById('sg-r'),st=document.getElementById('sg-st');
+function demo(){if(!n)return;n.textContent=' ';sg.textContent=' ';r.textContent=' ';st.textContent='requesting challenge';
+setTimeout(function(){typeTo(n,hex(48),12,function(){st.textContent='signing on device';
+setTimeout(function(){typeTo(sg,hex(64).replace(/(.{8})/g,'$1'),8,function(){st.textContent='verifying';
+setTimeout(function(){r.textContent='\u2713 verified \u00b7 session started';st.textContent='done'},700)})},500)})},500)}
+if(n){if(reduce){n.textContent=hex(48);sg.textContent=hex(64);r.textContent='\u2713 verified \u00b7 session started';st.textContent='done'}else{demo();setInterval(demo,7000)}}
 })();
 </script>
 </body>
