@@ -126,7 +126,7 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
 
   app.post("/api/billing/payu/return", express.urlencoded({ extended: false, limit: "64kb" }), wrap(async function (req, res) {
     var b = req.body || {}, k = keys(), txnid = String(b.txnid || ""), plan = String(b.udf1 || "");
-    function go(r) { res.redirect(303, plan === "wallet" ? "/wallet?result=" + r : plan === "verified" ? "/verified?result=" + r : "/milan-pay?result=" + r + (PLANS[plan] ? "&plan=" + plan : "")); }
+    function go(r) { res.redirect(303, "/?pay=" + r + "&for=" + encodeURIComponent(plan)); }
     if (!enabled() || !/^[A-Z0-9]{6,40}$/i.test(txnid)) return go("error");
     var s = [k.salt, b.status || "", "", "", "", "", "", b.udf5 || "", b.udf4 || "", b.udf3 || "", b.udf2 || "", b.udf1 || "", b.email || "", b.firstname || "", b.productinfo || "", b.amount || "", txnid, k.key].join("|");
     if (b.additionalCharges) s = b.additionalCharges + "|" + s;

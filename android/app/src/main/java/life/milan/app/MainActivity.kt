@@ -113,6 +113,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
     LaunchedEffect(Unit) { while (true) { try { unread = Api.unreadCount() } catch (e: Exception) { }; delay(30000) } }
     val didCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { try { DidDevice.ensureEnrolled(didCtx) } catch (e: Exception) { } }
+    LaunchedEffect(StorageNav.open.value) { if (StorageNav.open.value) drawer.close() }
     LaunchedEffect(ChatNav.target.value) { if (ChatNav.target.value != null) { openUser = null; notifOpen = false; settingsOpen = false; tab = 2 } }
     BackHandler(enabled = openUser != null || notifOpen || settingsOpen || drawer.isOpen || tab != 0) {
         when {
@@ -142,13 +143,14 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
             if (tab != 1) MilanTopBar(unread, onHeart = { notifOpen = true; unread = 0 }, onMenu = { scope.launch { drawer.open() } })
             if (tab == 0 && !notifOpen && !settingsOpen) StoriesRow(me, onAuthFail)
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null, showHeader = false, onAuthFail = onAuthFail)
+                ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value, showHeader = false, onAuthFail = onAuthFail)
                 when (tab) {
                     2 -> MessagesScreen(onAuthFail)
                     3 -> PeopleScreen2(onAuthFail) { d, n -> openUser = d to n }
                     4 -> MyProfile(me, onAuthFail)
                 }
                 if (settingsOpen) SettingsScreen(onAuthFail, onLogout) { settingsOpen = false }
+                if (StorageNav.open.value) StorageScreen(onAuthFail) { StorageNav.open.value = false }
                 if (notifOpen) NotificationsScreen(onAuthFail) { notifOpen = false }
                 openUser?.let { (d, n) -> ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } }
             }

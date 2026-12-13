@@ -1,5 +1,7 @@
 package life.milan.app
 
+import androidx.compose.material.icons.outlined.Cloud
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -249,11 +251,11 @@ fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
         val rows = listOf(
             Triple("home", Icons.Outlined.Home, "Home Feed"), Triple("reels", Icons.Outlined.Slideshow, "Reels"),
             Triple("people", Icons.Outlined.People, "People"), Triple("notifs", Icons.Outlined.Notifications, "Notifications"),
-            Triple("profile", Icons.Outlined.Person, "My Profile"), Triple("settings", Icons.Outlined.Settings, "Settings")
+            Triple("profile", Icons.Outlined.Person, "My Profile"), Triple("storage", Icons.Outlined.Cloud, "Upgrade storage"), Triple("settings", Icons.Outlined.Settings, "Settings")
         )
         val colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent, unselectedTextColor = Color.White, unselectedIconColor = Color.White)
         rows.forEach { (k, ic, label) ->
-            NavigationDrawerItem(label = { Text(label) }, selected = false, onClick = { onPick(k) }, icon = { Icon(ic, contentDescription = null) }, colors = colors, modifier = Modifier.padding(horizontal = 12.dp))
+            NavigationDrawerItem(label = { Text(label) }, selected = false, onClick = { if (k == "storage") { StorageNav.open.value = true; return@NavigationDrawerItem }; onPick(k) }, icon = { Icon(ic, contentDescription = null) }, colors = colors, modifier = Modifier.padding(horizontal = 12.dp))
         }
         Spacer(Modifier.weight(1f))
         NavigationDrawerItem(

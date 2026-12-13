@@ -264,5 +264,8 @@ object Api {
     suspend fun didChallenge(did: String): String = call("/api/did/device/challenge", "POST", JSONObject().put("did", did))
     suspend fun didLogin(body: JSONObject): String = call("/api/did/device/login", "POST", body)
 
+    suspend fun billingPlans(): String = call("/api/billing/plans")
+    suspend fun billingCheckout(plan: String): String = call("/api/billing/checkout", "POST", JSONObject().put("plan", plan))
+
     suspend fun postCount(did: String): Int = JSONObject(call("/api/posts/count?did=" + enc(did))).optInt("posts")
 }
