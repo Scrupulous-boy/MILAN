@@ -6,6 +6,8 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.math.BigInteger
 import java.security.KeyPairGenerator
@@ -17,9 +19,11 @@ import java.security.spec.ECGenParameterSpec
 
 object DidDevice {
     private const val ALIAS = "milan_did_device"
+    private val http = okhttp3.OkHttpClient()
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("milan_did", Context.MODE_PRIVATE)
     fun savedDid(ctx: Context): String = prefs(ctx).getString("did", "") ?: ""
     fun savedName(ctx: Context): String = if (isReady(ctx)) prefs(ctx).getString("name", "") ?: "" else ""
+    fun lastError(ctx: Context): String = if (isReady(ctx)) "" else prefs(ctx).getString("err", "") ?: ""
     private fun keyId(ctx: Context): String = prefs(ctx).getString("keyId", "") ?: ""
     private fun ks(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     private fun keyExists(): Boolean = try { ks().containsAlias(ALIAS) } catch (e: Exception) { false }
@@ -70,18 +74,49 @@ object DidDevice {
         return b64u(derToP1363(s.sign()))
     }
 
-    suspend fun ensureEnrolled(ctx: Context) {
-        val me = Api.me()
-        val did = me.did
-        if (!Regex("^did:milan:[0-9a-f]{32}$").matches(did)) return
+    private fun send(method: String, path: String, token: String, body: JSONObject?): String {
+        val rb = okhttp3.Request.Builder().url("https://milanlife.in" + path).header("Authorization", "Bearer " + token)
+        if (body != null) rb.method(method, body.toString().toRequestBody("application/json".toMediaType())) else rb.get()
+        http.newCall(rb.build()).execute().use { r ->
+            val t = r.body?.string() ?: ""
+            if (!r.isSuccessful) {
+                val m = try { JSONObject(t).optString("error") } catch (e: Exception) { "" }
+                throw Exception(m.ifEmpty { "Server answered " + r.code })
+            }
+            return t
+        }
+    }
+
+    private suspend fun enrollCore(ctx: Context, did: String, name: String, register: suspend (String, String) -> String) {
+        if (!Regex("^did:milan:[0-9a-f]{32}$").matches(did)) throw Exception("Your account has no MILAN DID yet.")
         if (isReady(ctx) && savedDid(ctx) == did) return
         val pub = withContext(Dispatchers.Default) {
             if (savedDid(ctx).isNotEmpty() && savedDid(ctx) != did) { try { ks().deleteEntry(ALIAS) } catch (e: Exception) { } }
             newKey()
         }
-        val kid = Api.registerDevice(b64u(fixed32(pub.w.affineX)), b64u(fixed32(pub.w.affineY)))
-        if (kid.isEmpty()) return
-        prefs(ctx).edit().putString("did", did).putString("keyId", kid).putString("name", me.name).apply()
+        val kid = register(b64u(fixed32(pub.w.affineX)), b64u(fixed32(pub.w.affineY)))
+        if (kid.isEmpty()) throw Exception("Server did not return a device key.")
+        prefs(ctx).edit().putString("did", did).putString("keyId", kid).putString("name", name).remove("err").apply()
+    }
+
+    suspend fun enrollWith(ctx: Context, token: String) {
+        try {
+            withContext(Dispatchers.IO) {
+                val raw = JSONObject(send("GET", "/api/auth/me", token, null))
+                val u = raw.optJSONObject("user") ?: raw
+                enrollCore(ctx, u.optString("did"), u.optString("name")) { x, y ->
+                    val jwk = JSONObject().put("kty", "EC").put("crv", "P-256").put("x", x).put("y", y)
+                    JSONObject(send("POST", "/api/did/device/register", token, JSONObject().put("publicJwk", jwk))).optString("keyId")
+                }
+            }
+        } catch (e: Exception) { prefs(ctx).edit().putString("err", e.message ?: "DID setup failed.").apply(); throw e }
+    }
+
+    suspend fun ensureEnrolled(ctx: Context) {
+        try {
+            val me = Api.me()
+            enrollCore(ctx, me.did, me.name) { x, y -> Api.registerDevice(x, y) }
+        } catch (e: Exception) { prefs(ctx).edit().putString("err", niceErr(e, "DID setup failed.")).apply(); throw e }
     }
 
     suspend fun login(ctx: Context): String {

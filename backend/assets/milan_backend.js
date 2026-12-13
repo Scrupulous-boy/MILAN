@@ -948,7 +948,7 @@ app.post(["/did/device/register", "/api/did/device/register"], async function (r
     var keyId = crypto.createHash("sha256").update(j.x + "." + j.y).digest("hex").slice(0, 32);
     var [ex] = await pool.execute("SELECT id FROM device_keys WHERE key_id = ?", [keyId]);
     if (!ex.length) {
-      if (Number(cnt[0].n) >= 10) return res.status(400).json({ error: "Too many devices registered" });
+      if (Number(cnt[0].n) >= 10) await pool.execute("DELETE FROM device_keys WHERE user_id = ? ORDER BY COALESCE(last_used_at, created_at) ASC LIMIT " + Math.max(1, Number(cnt[0].n) - 9), [d.id]);
       await pool.execute("INSERT INTO device_keys (user_id, did, key_id, public_jwk) VALUES (?,?,?,?)", [d.id, ur[0].did, keyId, JSON.stringify({ kty: j.kty, crv: j.crv, x: j.x, y: j.y })]);
     }
     res.json({ ok: true, keyId: keyId });

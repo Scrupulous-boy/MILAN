@@ -104,6 +104,7 @@ fun PremiumLogin(onToken: (String) -> Unit) {
     var didInfo by remember { mutableStateOf(false) }
     var didBusy by remember { mutableStateOf(false) }
     val didName = remember { DidDevice.savedName(ctx) }
+    val didErr = remember { DidDevice.lastError(ctx) }
     var rname by remember { mutableStateOf("") }
     var remail by remember { mutableStateOf("") }
     var rpass by remember { mutableStateOf("") }
@@ -117,7 +118,7 @@ fun PremiumLogin(onToken: (String) -> Unit) {
         if (e.isEmpty() || pass.isEmpty()) { err = "Enter your email and password."; return }
         focus.clearFocus(); busy = true; err = ""
         scope.launch {
-            try { val tok: String = Api.login(e, pass); onToken(tok) }
+            try { val tok: String = Api.login(e, pass); try { DidDevice.enrollWith(ctx, tok) } catch (z: Exception) { }; onToken(tok) }
             catch (x: Exception) { err = niceErr(x, "Email or password is incorrect."); busy = false }
         }
     }
@@ -141,9 +142,9 @@ fun PremiumLogin(onToken: (String) -> Unit) {
             try {
                 val r = org.json.JSONObject(Api.register(org.json.JSONObject().put("name", n).put("email", e).put("password", rpass)))
                 val t = r.optString("token")
-                if (t.isNotEmpty()) { onToken(t); return@launch }
+                if (t.isNotEmpty()) { try { DidDevice.enrollWith(ctx, t) } catch (z: Exception) { }; onToken(t); return@launch }
                 val tok: String = try { Api.login(e, rpass) } catch (x: Exception) { "" }
-                if (tok.isNotEmpty()) onToken(tok)
+                if (tok.isNotEmpty()) { try { DidDevice.enrollWith(ctx, tok) } catch (z: Exception) { }; onToken(tok) }
                 else { info = r.optString("message").ifEmpty { "Your MILAN space is ready. Verify your email if asked, then log in." }; email = e; tab = 0; busy = false }
             } catch (x: Exception) { err = niceErr(x, "Could not create your account."); busy = false }
         }
@@ -233,6 +234,7 @@ fun PremiumLogin(onToken: (String) -> Unit) {
                     Text("Sign in with DID", color = Color.White, fontWeight = FontWeight.SemiBold, fontFamily = Sans, modifier = Modifier.padding(start = 10.dp))
                 }
                 if (didName.isNotEmpty()) Text("This phone is linked to " + didName, color = Muted, fontSize = 12.sp, fontFamily = Sans, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                if (didName.isEmpty() && didErr.isNotEmpty()) Text("DID setup: " + didErr, color = Color(0xFFF87171), fontSize = 12.sp, fontFamily = Sans, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
             Row(Modifier.padding(top = 22.dp)) {
                 Text(if (tab == 0) "Don't have an account? " else "Already have an account? ", color = Muted, fontFamily = Sans)
