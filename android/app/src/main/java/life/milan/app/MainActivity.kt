@@ -72,6 +72,7 @@ fun Root() {
     Surface(Modifier.fillMaxSize(), color = Bg) {
         if (!loggedIn) LoginScreen { t -> Api.save(ctx, t); loggedIn = true }
         else MainScreen(onAuthFail = logout, onLogout = logout)
+        UpdateCheck()
     }
 }
 
@@ -325,4 +326,25 @@ fun Placeholder(title: String, msg: String) {
         Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Text(msg, color = Muted, modifier = Modifier.padding(top = 10.dp))
     }
+}
+
+@Composable
+fun UpdateCheck() {
+    val ctx = LocalContext.current
+    var upd by remember { mutableStateOf<AppUpdate?>(null) }
+    var state by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { upd = Updater.check() }
+    val u = upd ?: return
+    AlertDialog(
+        onDismissRequest = { if (state.isEmpty()) upd = null },
+        title = { Text("Update available") },
+        text = { Text(if (state.isNotEmpty()) state else "MILAN ${u.name} is ready. Update now to get the latest improvements.") },
+        confirmButton = {
+            if (state.isEmpty()) TextButton(onClick = {
+                state = "Downloading..."
+                Updater.download(ctx, u) { ok -> state = if (ok) "Opening installer..." else "Download failed. Please try again later." }
+            }) { Text("Update") }
+        },
+        dismissButton = { TextButton(onClick = { upd = null }) { Text(if (state.isEmpty()) "Later" else "Close") } }
+    )
 }

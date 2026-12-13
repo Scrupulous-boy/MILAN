@@ -1,10 +1,8 @@
 name: Android APK
 on:
-  push:
-    paths:
-      - 'android/**'
-      - '.github/workflows/android.yml'
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,10 +15,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
+      - name: Signing key
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: echo "$KS" | base64 -d > "$RUNNER_TEMP/milan.p12"
+      - name: Build signed APK
         working-directory: android
-        run: gradle assembleDebug --no-daemon --stacktrace
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MILAN-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+        env:
+          MILAN_KEYSTORE: ${{ runner.temp }}/milan.p12
+          MILAN_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Version
+        id: v
+        run: |
+          echo "code=$(grep -o 'versionCode = [0-9]*' android/app/build.gradle.kts | grep -o '[0-9]*$')" >> "$GITHUB_OUTPUT"
+          echo "name=$(grep -o 'versionName = "[^"]*"' android/app/build.gradle.kts | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
+      - name: Publish release (the app updates itself from here)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk "MILAN-${{ steps.v.outputs.code }}.apk"
+          gh release create "v${{ steps.v.outputs.name }}" "MILAN-${{ steps.v.outputs.code }}.apk" --title "MILAN ${{ steps.v.outputs.name }}" --notes "Android build ${{ steps.v.outputs.code }}" --latest
