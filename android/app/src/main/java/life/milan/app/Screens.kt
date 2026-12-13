@@ -73,7 +73,7 @@ fun StoryCircle(did: String?, label: String, ring: Boolean, plus: Boolean, onCli
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp).clickable { onClick() }) {
         Box(Modifier.size(68.dp)) {
             Box(Modifier.fillMaxSize().clip(CircleShape).background(if (ring) StoryRing else SolidColor(Color(0x33FFFFFF))).padding(3.dp)) {
-                Box(Modifier.fillMaxSize().clip(CircleShape).background(Bg).padding(2.dp)) { Avatar(did, label, 58.dp) }
+                Box(Modifier.fillMaxSize().clip(CircleShape).milanBg().padding(2.dp)) { Avatar(did, label, 58.dp) }
             }
             if (plus) Box(
                 Modifier.align(Alignment.BottomEnd).size(22.dp).clip(CircleShape).background(Purple).border(2.dp, Bg, CircleShape),
@@ -169,7 +169,7 @@ fun NotificationsScreen(onAuthFail: () -> Unit, onClose: () -> Unit) {
     LaunchedEffect(Unit) {
         try { list = Api.notifications(); Api.readAll() } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { list = emptyList() }
     }
-    Column(Modifier.fillMaxSize().background(Bg)) {
+    Column(Modifier.fillMaxSize().milanBg()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
             Text("Notifications", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)

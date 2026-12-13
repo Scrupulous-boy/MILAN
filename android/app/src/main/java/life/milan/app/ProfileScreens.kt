@@ -67,7 +67,7 @@ fun ProfileButton(text: String, modifier: Modifier, primary: Boolean = false, on
 
 @Composable
 fun MyProfile(me: Me?, onAuthFail: () -> Unit) {
-    if (me == null) { Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Purple) }; return }
+    if (me == null) { Box(Modifier.fillMaxSize().milanBg(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Purple) }; return }
     ProfileView(me.did, me.name, true, onAuthFail)
 }
 
@@ -98,7 +98,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
     }
     val list = if (reelsTab) posts.filter { it.isVideo } else posts
     LazyVerticalGrid(
-        columns = GridCells.Fixed(3), modifier = Modifier.fillMaxSize().background(Bg),
+        columns = GridCells.Fixed(3), modifier = Modifier.fillMaxSize().milanBg(),
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -109,7 +109,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                 }
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(90.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))).padding(3.dp)) {
-                        Box(Modifier.fillMaxSize().clip(CircleShape).background(Bg).padding(2.dp)) { Avatar(did, displayName, 80.dp) }
+                        Box(Modifier.fillMaxSize().clip(CircleShape).milanBg().padding(2.dp)) { Avatar(did, displayName, 80.dp) }
                     }
                     Column(Modifier.padding(start = 14.dp).weight(1f)) {
                         Text(displayName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -260,7 +260,7 @@ fun PeopleScreen2(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
         catch (e: AuthException) { onAuthFail() } catch (e: Exception) { }
         loaded = true
     }
-    Column(Modifier.fillMaxSize().background(Bg)) {
+    Column(Modifier.fillMaxSize().milanBg()) {
         OutlinedTextField(
             value = q, onValueChange = { q = it }, placeholder = { Text("Search people") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }, singleLine = true,

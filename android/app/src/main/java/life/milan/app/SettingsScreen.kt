@@ -42,7 +42,7 @@ fun SettingsScreen(onAuthFail: () -> Unit, onLogout: () -> Unit, onBack: () -> U
         "account" -> "Account"; "password" -> "Password"; "blocked" -> "Blocked accounts"
         "data" -> "Your data"; "delete" -> "Delete account"; "about" -> "About MILAN"; "privacy" -> "Privacy"; "notif" -> "Notifications"; else -> "Settings"
     }
-    Column(Modifier.fillMaxSize().background(Bg)) {
+    Column(Modifier.fillMaxSize().milanBg()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { goBack() }) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
             Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)

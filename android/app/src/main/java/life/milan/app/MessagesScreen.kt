@@ -87,7 +87,7 @@ fun ConversationList(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
     LaunchedEffect(picking) {
         if (picking && friends == null) friends = try { Api.chatFriends() } catch (e: AuthException) { onAuthFail(); emptyList() } catch (e: Exception) { emptyList() }
     }
-    Column(Modifier.fillMaxSize().background(Bg)) {
+    Column(Modifier.fillMaxSize().milanBg()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (picking) "New message" else "Messages", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             IconButton(onClick = { picking = !picking }) {
@@ -186,7 +186,7 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
             catch (e: Exception) { msgs = msgs.filter { it.id != cid }; input = t; err = niceErr(e, "Message could not be sent.") }
         }
     }
-    Column(Modifier.fillMaxSize().background(Bg)) {
+    Column(Modifier.fillMaxSize().milanBg()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
             Avatar(did, name, 36.dp)

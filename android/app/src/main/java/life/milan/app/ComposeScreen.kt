@@ -107,7 +107,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
         }
     }
     Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(Bg)) {
+        Column(Modifier.fillMaxSize().milanBg()) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { if (!busy) onClose() }) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White) }
                 Text("New post", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))

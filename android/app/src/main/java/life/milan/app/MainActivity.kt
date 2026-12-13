@@ -1,5 +1,11 @@
 package life.milan.app
 
+import androidx.compose.runtime.CompositionLocalProvider
+
+import androidx.compose.ui.unit.Density
+
+import androidx.compose.ui.platform.LocalDensity
+
 import androidx.compose.animation.AnimatedContent
 
 import android.Manifest
@@ -79,7 +85,10 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = 0xFF090B14.toInt()
         Api.load(this)
         setContent {
+            val milanD = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(milanD.density * 0.9f, milanD.fontScale * 0.92f)) {
             MaterialTheme(colorScheme = darkColorScheme(primary = Purple, background = Bg, surface = Bg)) { Root() }
+        }
         }
     }
 }
@@ -171,6 +180,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 MilanOverlay(settingsOpen) { SettingsScreen(onAuthFail, onLogout) { settingsOpen = false } }
                 MilanOverlay(StorageNav.open.value) { StorageScreen(onAuthFail) { StorageNav.open.value = false } }
                 if (NotifPrefs.open.value) NotifPrefsScreen(onOpenList = { NotifPrefs.open.value = false; notifOpen = true }) { NotifPrefs.open.value = false }
+                MilanClockDriver()
                 StorageAlert()
                 MilanOverlay(notifOpen) { NotificationsScreen(onAuthFail) { notifOpen = false } }
                 openUser?.let { (d, n) -> ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } }
@@ -185,12 +195,12 @@ val MilanGradient = Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFC4B
 @Composable
 fun MilanTopBar(unread: Int, onHeart: () -> Unit, onMenu: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF111426)), contentAlignment = Alignment.Center) {
-            Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(44.dp).milanLogoIn())
+        Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF111426)), contentAlignment = Alignment.Center) {
+            Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(36.dp).milanLogoIn())
         }
-        Text("Milan", modifier = Modifier.padding(start = 10.dp).weight(1f), fontSize = 26.sp, fontWeight = FontWeight.Bold, style = TextStyle(brush = milanShimmerBrush()))
+        Text("Milan", modifier = Modifier.padding(start = 10.dp).weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold, style = TextStyle(brush = milanShimmerBrush()))
         Box(
-            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF151827)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(14.dp)).clickable { onHeart() },
+            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF151827)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(12.dp)).clickable { onHeart() },
             contentAlignment = Alignment.Center
         ) {
             Icon(Icons.Outlined.FavoriteBorder, contentDescription = "Notifications", tint = Color.White)
@@ -201,7 +211,7 @@ fun MilanTopBar(unread: Int, onHeart: () -> Unit, onMenu: () -> Unit) {
         }
         Spacer(Modifier.width(8.dp))
         Box(
-            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF151827)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(14.dp)).clickable { onMenu() },
+            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF151827)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(12.dp)).clickable { onMenu() },
             contentAlignment = Alignment.Center
         ) { Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = Color.White) }
     }

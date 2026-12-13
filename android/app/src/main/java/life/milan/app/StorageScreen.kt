@@ -204,7 +204,7 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
     val ring by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "ring")
     val fillA = remember { Animatable(0f) }
     LaunchedEffect(frac, gb) { fillA.animateTo((if (frac >= 0f) frac else (gb / 10.0).toFloat()).coerceIn(0.03f, 1f), spring(dampingRatio = 0.6f, stiffness = 90f)) }
-    Box(Modifier.fillMaxSize().background(Bg)) {
+    Box(Modifier.fillMaxSize().milanBg()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }

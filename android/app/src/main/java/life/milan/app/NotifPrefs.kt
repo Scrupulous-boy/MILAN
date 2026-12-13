@@ -75,7 +75,7 @@ fun NotifPrefsScreen(onOpenList: () -> Unit, onBack: () -> Unit) {
     LaunchedEffect(Unit) { delay(220); c2.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 240f)) }
     val iconBg by animateColorAsState(if (on) Purple else Color(0xFF3A3F55), spring(stiffness = 300f), label = "ib")
     val bell by animateFloatAsState(if (on) 1f else 0.85f, spring(dampingRatio = 0.35f, stiffness = 400f), label = "bell")
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = a.value.coerceIn(0f, 1f); translationX = (1f - a.value) * 120.dp.toPx() }.background(Bg).pointerInput(Unit) {}) {
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = a.value.coerceIn(0f, 1f); translationX = (1f - a.value) * 120.dp.toPx() }.milanBg().pointerInput(Unit) {}) {
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
