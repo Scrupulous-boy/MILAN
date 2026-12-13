@@ -1,5 +1,7 @@
 package life.milan.app
 
+import androidx.compose.animation.AnimatedContent
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -114,6 +116,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
     val didCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { try { DidDevice.ensureEnrolled(didCtx) } catch (e: Exception) { } }
     LaunchedEffect(StorageNav.open.value) { if (StorageNav.open.value) drawer.close() }
+    LaunchedEffect(drawer.targetValue) { if (drawer.targetValue == androidx.compose.material3.DrawerValue.Open) MotionNav.drawerPulse.intValue++ }
     LaunchedEffect(ChatNav.target.value) { if (ChatNav.target.value != null) { openUser = null; notifOpen = false; settingsOpen = false; tab = 2 } }
     BackHandler(enabled = openUser != null || notifOpen || settingsOpen || drawer.isOpen || tab != 0) {
         when {
@@ -144,15 +147,17 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
             if (tab == 0 && !notifOpen && !settingsOpen) StoriesRow(me, onAuthFail)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value, showHeader = false, onAuthFail = onAuthFail)
-                when (tab) {
-                    2 -> MessagesScreen(onAuthFail)
-                    3 -> PeopleScreen2(onAuthFail) { d, n -> openUser = d to n }
-                    4 -> MyProfile(me, onAuthFail)
+                AnimatedContent(targetState = tab, modifier = Modifier.fillMaxSize(), transitionSpec = { milanScreenSpec(initialState, targetState) }, label = "tabs") { t ->
+                    when (t) {
+                        2 -> MessagesScreen(onAuthFail)
+                        3 -> PeopleScreen2(onAuthFail) { d, n -> openUser = d to n }
+                        4 -> MyProfile(me, onAuthFail)
+                    }
                 }
-                if (settingsOpen) SettingsScreen(onAuthFail, onLogout) { settingsOpen = false }
-                if (StorageNav.open.value) StorageScreen(onAuthFail) { StorageNav.open.value = false }
+                MilanOverlay(settingsOpen) { SettingsScreen(onAuthFail, onLogout) { settingsOpen = false } }
+                MilanOverlay(StorageNav.open.value) { StorageScreen(onAuthFail) { StorageNav.open.value = false } }
                 StorageAlert()
-                if (notifOpen) NotificationsScreen(onAuthFail) { notifOpen = false }
+                MilanOverlay(notifOpen) { NotificationsScreen(onAuthFail) { notifOpen = false } }
                 openUser?.let { (d, n) -> ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } }
             }
             MilanBottomBar(tab, me) { tab = it; notifOpen = false; settingsOpen = false; openUser = null }
@@ -166,9 +171,9 @@ val MilanGradient = Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFC4B
 fun MilanTopBar(unread: Int, onHeart: () -> Unit, onMenu: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF111426)), contentAlignment = Alignment.Center) {
-            Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(44.dp))
+            Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(44.dp).milanLogoIn())
         }
-        Text("Milan", modifier = Modifier.padding(start = 10.dp).weight(1f), fontSize = 26.sp, fontWeight = FontWeight.Bold, style = TextStyle(brush = MilanGradient))
+        Text("Milan", modifier = Modifier.padding(start = 10.dp).weight(1f), fontSize = 26.sp, fontWeight = FontWeight.Bold, style = TextStyle(brush = milanShimmerBrush()))
         Box(
             Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF151827)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(14.dp)).clickable { onHeart() },
             contentAlignment = Alignment.Center
@@ -199,13 +204,13 @@ fun MilanBottomBar(tab: Int, me: Me?, onTab: (Int) -> Unit) {
             icons.forEachIndexed { i, ic ->
                 Box(
                     Modifier.weight(1f).fillMaxHeight().padding(vertical = 7.dp).clip(RoundedCornerShape(26.dp))
-                        .background(if (tab == i) Color(0xFF23263A) else Color.Transparent).clickable { onTab(i) },
+                        .milanTabPop(tab == i).background(milanTabColor(tab == i)).clickable { onTab(i) },
                     contentAlignment = Alignment.Center
                 ) { Icon(ic, contentDescription = null, tint = Color.White, modifier = Modifier.size(27.dp)) }
             }
             Column(
                 Modifier.weight(1f).fillMaxHeight().padding(vertical = 5.dp).clip(RoundedCornerShape(26.dp))
-                    .background(if (tab == 4) Color(0xFF23263A) else Color.Transparent).clickable { onTab(4) },
+                    .milanTabPop(tab == 4).background(milanTabColor(tab == 4)).clickable { onTab(4) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
             ) {
                 Box(Modifier.size(30.dp).clip(CircleShape).background(Card), contentAlignment = Alignment.Center) {
@@ -291,10 +296,10 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         IconButton(onClick = doLike) {
-                            Icon(
+                            Box(Modifier.milanLikeBurst(liked), contentAlignment = Alignment.Center) { Icon(
                                 if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = "Like",
                                 tint = if (liked) Color(0xFFEF4444) else Color.White, modifier = Modifier.size(30.dp)
-                            )
+                            ) }
                         }
                         Text("$likes", color = Color.White, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))

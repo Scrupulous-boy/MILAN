@@ -241,7 +241,7 @@ fun CommentsSheet(postId: String, onClose: () -> Unit) {
 fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
     ModalDrawerSheet(drawerContainerColor = Color(0xFF0D1020)) {
         Column(Modifier.padding(20.dp)) {
-            Box(Modifier.size(84.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))).padding(3.dp)) {
+            Box(Modifier.size(84.dp).milanHalo(MotionNav.drawerPulse.intValue).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))).padding(3.dp)) {
                 Avatar(me?.did, me?.name ?: "", 78.dp)
             }
             Text(me?.name ?: "", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
@@ -254,13 +254,14 @@ fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
             Triple("profile", Icons.Outlined.Person, "My Profile"), Triple("storage", Icons.Outlined.Cloud, "Upgrade storage"), Triple("settings", Icons.Outlined.Settings, "Settings")
         )
         val colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent, unselectedTextColor = Color.White, unselectedIconColor = Color.White)
-        rows.forEach { (k, ic, label) ->
-            NavigationDrawerItem(label = { Text(label) }, selected = false, onClick = { if (k == "storage") { StorageNav.open.value = true; return@NavigationDrawerItem }; onPick(k) }, icon = { Icon(ic, contentDescription = null) }, colors = colors, modifier = Modifier.padding(horizontal = 12.dp))
+        val pulse = MotionNav.drawerPulse.intValue
+        rows.forEachIndexed { idx, (k, ic, label) ->
+            Box(Modifier.milanStagger(idx, pulse)) { NavigationDrawerItem(label = { Text(label) }, selected = false, onClick = { if (k == "storage") { StorageNav.open.value = true; return@NavigationDrawerItem }; onPick(k) }, icon = { Icon(ic, contentDescription = null) }, colors = colors, modifier = Modifier.padding(horizontal = 12.dp)) }
         }
         Spacer(Modifier.weight(1f))
         NavigationDrawerItem(
             label = { Text("Log out") }, selected = false, onClick = { onPick("logout") },
-            icon = { Icon(Icons.Outlined.Logout, contentDescription = null) }, colors = colors, modifier = Modifier.padding(12.dp)
+            icon = { Icon(Icons.Outlined.Logout, contentDescription = null) }, colors = colors, modifier = Modifier.padding(12.dp).milanStagger(7, MotionNav.drawerPulse.intValue)
         )
     }
 }
