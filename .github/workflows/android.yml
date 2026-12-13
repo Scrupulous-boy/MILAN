@@ -36,3 +36,14 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk "MILAN-${{ steps.v.outputs.code }}.apk"
           gh release create "v${{ steps.v.outputs.name }}" "MILAN-${{ steps.v.outputs.code }}.apk" --title "MILAN ${{ steps.v.outputs.name }}" --notes "Android build ${{ steps.v.outputs.code }}" --latest
+
+      - name: Also publish as milanlife.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          T=$(gh release view -R "${{ github.repository }}" --json tagName -q .tagName)
+          mkdir -p /tmp/mlapk
+          gh release download "$T" -R "${{ github.repository }}" -p 'MILAN-*.apk' -D /tmp/mlapk
+          cp /tmp/mlapk/MILAN-*.apk /tmp/mlapk/milanlife.apk
+          gh release upload "$T" /tmp/mlapk/milanlife.apk -R "${{ github.repository }}" --clobber
