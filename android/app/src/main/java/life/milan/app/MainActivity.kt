@@ -90,7 +90,7 @@ fun Root() {
     Surface(Modifier.fillMaxSize(), color = Bg) {
         if (!loggedIn) LoginScreen { t -> Api.save(ctx, t); loggedIn = true }
         else MainScreen(onAuthFail = logout, onLogout = logout)
-        UpdateCheck()
+        UpdatePopup()
     }
 }
 

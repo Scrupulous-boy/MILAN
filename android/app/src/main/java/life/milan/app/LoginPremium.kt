@@ -145,7 +145,7 @@ fun PremiumLogin(onToken: (String) -> Unit) {
     var rshown by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf("") }
     val appear = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { appear.animateTo(1f, tween(650)) }
+    LaunchedEffect(Unit) { delay(1250); appear.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 160f)) }
     val inf = rememberInfiniteTransition(label = "login")
     val spin by inf.animateFloat(0f, 6.2832f, infiniteRepeatable(tween(5000, easing = LinearEasing)), label = "spin")
     val bob by inf.animateFloat(-1f, 1f, infiniteRepeatable(tween(3500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob")
@@ -213,8 +213,29 @@ fun PremiumLogin(onToken: (String) -> Unit) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(28.dp))
-            Box(Modifier.size(92.dp)) {
+            Spacer(Modifier.height(4.dp))
+            val logoIn = remember { Animatable(0f) }
+            val titleIn = remember { Animatable(0f) }
+            val tagIn = remember { Animatable(0f) }
+            val tapSpin = remember { Animatable(0f) }
+            val pulseL by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pl")
+            LaunchedEffect(Unit) {
+                delay(1150)
+                launch { logoIn.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 180f)) }
+                delay(180); launch { titleIn.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 160f)) }
+                delay(160); tagIn.animateTo(1f, tween(600))
+            }
+            Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = logoIn.value.coerceIn(0f, 1f) }) {
+                val c = center; val r0 = size.minDimension / 2f
+                drawCircle(Brush.radialGradient(listOf(Purple.copy(alpha = 0.30f + 0.25f * pulseL), Color.Transparent), center = c, radius = r0), radius = r0, center = c)
+                for (k in 0..1) {
+                    val ang = spin * (if (k == 0) 1f else -1.35f) + k * 3.1416f; val rr = r0 * 0.74f
+                    drawCircle(if (k == 0) Cyan else Color(0xFFC4B5FD), 3.5.dp.toPx(), Offset(c.x + kotlin.math.cos(ang) * rr, c.y + kotlin.math.sin(ang) * rr))
+                }
+            }
+            Box(Modifier.size(92.dp).graphicsLayer { val v = logoIn.value; val k = 0.4f + 0.6f * v; scaleX = k; scaleY = k; alpha = v.coerceIn(0f, 1f); rotationZ = (1f - v) * -25f + tapSpin.value }
+                .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { scope.launch { tapSpin.snapTo(0f); tapSpin.animateTo(360f, spring(dampingRatio = 0.6f, stiffness = 120f)) } }) {
             Box(Modifier.matchParentSize().graphicsLayer { rotationZ = spin * 57.2958f }.clip(CircleShape).background(Brush.sweepGradient(listOf(Purple, Cyan, Color(0xFF6366F1), Purple))))
             Box(Modifier.fillMaxSize().padding(3.dp)) {
                 Box(Modifier.fillMaxSize().clip(CircleShape).background(Color.Black), contentAlignment = Alignment.Center) {
@@ -225,13 +246,14 @@ fun PremiumLogin(onToken: (String) -> Unit) {
                 }
             }
             }
+            }
             Text(
-                "MILAN", modifier = Modifier.padding(top = 14.dp),
-                style = TextStyle(brush = Brush.linearGradient(listOf(Color(0xFFC4B5FD), Color(0xFF67E8F9), Color(0xFFC4B5FD)), start = Offset(shimmer, 0f), end = Offset(shimmer + 450f, 120f), tileMode = androidx.compose.ui.graphics.TileMode.Mirror), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 5.sp, fontFamily = Sans)
+                "MILAN", modifier = Modifier.padding(top = 4.dp).graphicsLayer { alpha = titleIn.value.coerceIn(0f, 1f); translationY = (1f - titleIn.value) * 20.dp.toPx() },
+                style = TextStyle(brush = Brush.linearGradient(listOf(Color(0xFFC4B5FD), Color(0xFF67E8F9), Color(0xFFC4B5FD)), start = Offset(shimmer, 0f), end = Offset(shimmer + 450f, 120f), tileMode = androidx.compose.ui.graphics.TileMode.Mirror), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (5f + 9f * (1f - titleIn.value.coerceIn(0f, 1f))).sp, fontFamily = Sans)
             )
-            Text("Your Space. Your People.", color = Color(0xFF94A3B8), fontSize = 14.sp, fontFamily = Sans, modifier = Modifier.padding(top = 4.dp))
+            Text("Your Space. Your People.", color = Color(0xFF94A3B8), fontSize = 14.sp, fontFamily = Sans, modifier = Modifier.padding(top = 4.dp).graphicsLayer { alpha = tagIn.value })
             Column(
-                Modifier.graphicsLayer { alpha = appear.value; translationY = (1f - appear.value) * 60f + bob * 5.dp.toPx(); translationX = shake.value.dp.toPx() }.fillMaxWidth().padding(top = 26.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x14FFFFFF))
+                Modifier.graphicsLayer { alpha = appear.value.coerceIn(0f, 1f); translationY = (1f - appear.value) * 60f + bob * 5.dp.toPx(); translationX = shake.value.dp.toPx() }.fillMaxWidth().padding(top = 26.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x14FFFFFF))
                     .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(24.dp)).drawWithContent { drawContent(); val c = Offset(size.width / 2f, size.height / 2f); val d = Offset(kotlin.math.cos(spin) * size.width, kotlin.math.sin(spin) * size.height); drawRoundRect(Brush.linearGradient(listOf(Purple, Cyan, Color.Transparent, Color.Transparent, Purple), start = c + d, end = c - d), cornerRadius = CornerRadius(24.dp.toPx()), style = Stroke(1.6.dp.toPx())) }.padding(20.dp)
             ) {
                 Text(if (tab == 0) "Login to your account" else "Create your account", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = Sans)
@@ -393,7 +415,7 @@ private fun LoginIntro() {
 
 private fun Modifier.reveal(i: Int): Modifier = composed {
     val a = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { delay(350L + i * 70L); a.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessLow)) }
+    LaunchedEffect(Unit) { delay(1450L + i * 70L); a.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessLow)) }
     graphicsLayer {
         alpha = a.value.coerceIn(0f, 1f)
         translationY = (1f - a.value) * 38.dp.toPx()
