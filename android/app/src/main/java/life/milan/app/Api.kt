@@ -255,5 +255,7 @@ object Api {
         }
     }
 
+    suspend fun register(body: JSONObject): String = call("/api/auth/register", "POST", body)
+
     suspend fun postCount(did: String): Int = JSONObject(call("/api/posts/count?did=" + enc(did))).optInt("posts")
 }

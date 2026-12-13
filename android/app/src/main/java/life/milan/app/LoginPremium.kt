@@ -38,6 +38,10 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 
 private val Navy = Color(0xFF050E2B)
 private val Sans = FontFamily.SansSerif
@@ -94,6 +98,13 @@ fun PremiumLogin(onToken: (String) -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf("") }
     var didInfo by remember { mutableStateOf(false) }
+    var rname by remember { mutableStateOf("") }
+    var remail by remember { mutableStateOf("") }
+    var rpass by remember { mutableStateOf("") }
+    var rshown by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf("") }
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, tween(650)) }
     fun open(url: String) { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { } }
     fun doLogin() {
         val e = email.trim()
@@ -102,6 +113,22 @@ fun PremiumLogin(onToken: (String) -> Unit) {
         scope.launch {
             try { val tok: String = Api.login(e, pass); onToken(tok) }
             catch (x: Exception) { err = niceErr(x, "Email or password is incorrect."); busy = false }
+        }
+    }
+    fun doRegister() {
+        val n = rname.trim(); val e = remail.trim()
+        if (n.isEmpty() || e.isEmpty() || rpass.isEmpty()) { err = "Fill in your name, email and password."; return }
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()) { err = "Enter a valid email address."; return }
+        focus.clearFocus(); busy = true; err = ""; info = ""
+        scope.launch {
+            try {
+                val r = org.json.JSONObject(Api.register(org.json.JSONObject().put("name", n).put("email", e).put("password", rpass)))
+                val t = r.optString("token")
+                if (t.isNotEmpty()) { onToken(t); return@launch }
+                val tok: String = try { Api.login(e, rpass) } catch (x: Exception) { "" }
+                if (tok.isNotEmpty()) onToken(tok)
+                else { info = r.optString("message").ifEmpty { "Your MILAN space is ready. Verify your email if asked, then log in." }; email = e; tab = 0; busy = false }
+            } catch (x: Exception) { err = niceErr(x, "Could not create your account."); busy = false }
         }
     }
     Box(Modifier.fillMaxSize().background(Navy)) {
@@ -126,7 +153,7 @@ fun PremiumLogin(onToken: (String) -> Unit) {
             )
             Text("Your Space. Your People.", color = Color(0xFF94A3B8), fontSize = 14.sp, fontFamily = Sans, modifier = Modifier.padding(top = 4.dp))
             Column(
-                Modifier.fillMaxWidth().padding(top = 26.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x14FFFFFF))
+                Modifier.graphicsLayer { alpha = appear.value; translationY = (1f - appear.value) * 60f }.fillMaxWidth().padding(top = 26.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x14FFFFFF))
                     .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(24.dp)).padding(20.dp)
             ) {
                 Text(if (tab == 0) "Login to your account" else "Create your account", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = Sans)
@@ -141,7 +168,7 @@ fun PremiumLogin(onToken: (String) -> Unit) {
                         ) { Text(label, color = if (tab == i) Color.White else Muted, fontWeight = FontWeight.SemiBold, fontFamily = Sans) }
                     }
                 }
-                if (tab == 0) {
+                Crossfade(targetState = tab, animationSpec = tween(250), label = "auth") { t -> Column(Modifier.fillMaxWidth()) { if (t == 0) {
                     LoginField(email, { email = it; err = "" }, "Email address", Icons.Outlined.Email,
                         keyboard = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
                     Spacer(Modifier.height(12.dp))
@@ -152,12 +179,24 @@ fun PremiumLogin(onToken: (String) -> Unit) {
                         "Forgot password?", color = Color(0xFFC4B5FD), fontSize = 14.sp, fontFamily = Sans,
                         modifier = Modifier.align(Alignment.End).padding(top = 10.dp, bottom = 14.dp).clickable { open("https://milanlife.in/reset-password") }
                     )
+                    if (info.isNotEmpty()) Text(info, color = Color(0xFF34D399), fontSize = 13.sp, fontFamily = Sans, modifier = Modifier.padding(bottom = 10.dp))
                     if (err.isNotEmpty()) Text(err, color = Color(0xFFF87171), fontSize = 13.sp, fontFamily = Sans, modifier = Modifier.padding(bottom = 10.dp))
                     GradientButton("Login  \u2192", busy) { doLogin() }
                 } else {
-                    Text("Create your MILAN space on milanlife.in, then come back and log in here.", color = Color(0xFFCBD5E1), fontSize = 14.sp, fontFamily = Sans, modifier = Modifier.padding(bottom = 16.dp))
-                    GradientButton("Create my MILAN space", false) { open("https://milanlife.in/#register") }
+                    LoginField(rname, { rname = it.take(80); err = "" }, "Full name", Icons.Outlined.Person,
+                        keyboard = KeyboardOptions(imeAction = ImeAction.Next))
+                    Spacer(Modifier.height(12.dp))
+                    LoginField(remail, { remail = it; err = "" }, "Email address", Icons.Outlined.Email,
+                        keyboard = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
+                    Spacer(Modifier.height(12.dp))
+                    LoginField(rpass, { rpass = it; err = "" }, "Password", Icons.Outlined.Lock, password = true, shown = rshown, onToggle = { rshown = !rshown },
+                        keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        actions = KeyboardActions(onDone = { doRegister() }))
+                    Spacer(Modifier.height(16.dp))
+                    if (err.isNotEmpty()) Text(err, color = Color(0xFFF87171), fontSize = 13.sp, fontFamily = Sans, modifier = Modifier.padding(bottom = 10.dp))
+                    GradientButton("Create my MILAN space", busy) { doRegister() }
                 }
+                } }
                 Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     HorizontalDivider(Modifier.weight(1f), color = Color(0x26FFFFFF))
                     Text("OR", color = Muted, fontSize = 12.sp, fontFamily = Sans, modifier = Modifier.padding(horizontal = 12.dp))
