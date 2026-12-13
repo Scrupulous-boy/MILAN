@@ -4,6 +4,7 @@
 module.exports = function (app, pool, jwt, JWT_SECRET) {
   var https = require("https"), crypto = require("crypto"), qs = require("querystring"), express = require("express");
   var GB = 1024 * 1024 * 1024, SITE = "https://milanlife.in";
+  /* PAID_ONLY: a 5 GB / 10 GB plan counts only when a real PayU payment for it is marked paid */
   var PLANS = {
     free:   { id: "free",   name: "Free",        bytes: 1.5 * GB, price: 0,    days: 0 },
     plus5:  { id: "plus5",  name: "MILAN 5 GB",  bytes: 5 * GB,   price: 1999,  days: 90 },
@@ -19,7 +20,7 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
   pool.query("CREATE TABLE IF NOT EXISTS payments (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, plan VARCHAR(20) NOT NULL, amount INT NOT NULL, currency CHAR(3) NOT NULL DEFAULT 'INR', order_id VARCHAR(40) NOT NULL UNIQUE, payment_id VARCHAR(40) NULL UNIQUE, method VARCHAR(20) NULL, status VARCHAR(12) NOT NULL DEFAULT 'created', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, paid_at DATETIME NULL, INDEX (user_id), INDEX (status))").catch(function (e) { console.error("payments table:", e.message); });
   pool.query("CREATE TABLE IF NOT EXISTS user_plans (user_id INT PRIMARY KEY, plan VARCHAR(20) NOT NULL, quota_bytes BIGINT NOT NULL, expires_at DATETIME NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)").catch(function (e) { console.error("user_plans:", e.message); });
   async function refreshQuota() {
-    try { var [r] = await pool.query("SELECT u.space_id, p.quota_bytes FROM user_plans p JOIN users u ON u.id = p.user_id WHERE p.expires_at > NOW()"); var m = {}; r.forEach(function (x) { if (x.space_id) m[x.space_id] = Number(x.quota_bytes); }); global.MILAN_PLAN_QUOTA = m; }
+    try { var [r] = await pool.query("SELECT u.space_id, p.quota_bytes FROM user_plans p JOIN users u ON u.id = p.user_id WHERE p.expires_at > NOW() AND EXISTS (SELECT 1 FROM payments y WHERE y.user_id = p.user_id AND y.status = 'paid' AND y.plan IN ('plus5','plus10'))"); var m = {}; r.forEach(function (x) { if (x.space_id) m[x.space_id] = Number(x.quota_bytes); }); global.MILAN_PLAN_QUOTA = m; }
     catch (e) { console.error("plan quota refresh:", e.message); }
   }
   pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS pay_phone VARCHAR(15) NULL").catch(function (e) { console.error("pay_phone column:", e.message); });
@@ -36,7 +37,7 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
   }
   function pub(p) { return { id: p.id, name: p.name, gb: p.bytes / GB, price: p.price, days: p.days }; }
   async function myPlan(u) {
-    var [r] = await pool.execute("SELECT plan, quota_bytes, expires_at FROM user_plans WHERE user_id = ? AND expires_at > NOW()", [u.id]);
+    var [r] = await pool.execute("SELECT plan, quota_bytes, expires_at FROM user_plans WHERE user_id = ? AND expires_at > NOW() AND EXISTS (SELECT 1 FROM payments y WHERE y.user_id = user_plans.user_id AND y.status = 'paid' AND y.plan IN ('plus5','plus10'))", [u.id]);
     return r.length ? { plan: r[0].plan, gb: Number(r[0].quota_bytes) / GB, expires_at: r[0].expires_at } : { plan: "free", gb: 1.5, expires_at: null };
   }
   function sha512(s) { return crypto.createHash("sha512").update(String(s), "utf8").digest("hex"); }
