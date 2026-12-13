@@ -1,3 +1,5 @@
+/* inside the MILAN Android app there is nothing to install */
+if(!/MILANApp/.test(navigator.userAgent)){
 /* MILAN PWA install banner v2: native prompt, Android fallback, iOS guide */
 (function () {
   'use strict';
@@ -152,3 +154,5 @@
 
   window.milanShowInstall = function () { try { localStorage.removeItem(KEY); } catch (e) {} shown = false; show(); };
 })();
+
+}
