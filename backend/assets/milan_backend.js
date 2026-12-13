@@ -1140,7 +1140,7 @@ app.get("*", (req, res) => {
   var f = path.join(__dirname, "../../frontend", req.path === "/" ? "index.html" : req.path);
   if (!fs.existsSync(f) && fs.existsSync(f + ".html")) f = f + ".html";
   if (fs.existsSync(f) && fs.statSync(f).isFile()) return res.sendFile(f);
-  res.status(404).sendFile(path.join(__dirname, "../../frontend/404.html"));
+  res.status(404).type("text").send("Not found");
 });
 var PORT = Number(process.env.PORT || 5001);
 app.listen(PORT, () => console.log("MILAN running at http://localhost:" + PORT));

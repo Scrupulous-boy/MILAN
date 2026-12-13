@@ -367,9 +367,10 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       if (Date.now() - __cv.at > 3600000) __cvRefresh(false).catch(function () {});
       if (scope !== "public" || before || !out || !Array.isArray(out.items) || !__cv.items.length) return out;
       var tpl = out.items.find(function (x) { return x && x.media && /video/i.test(String(x.media.mime || "")); });
-      if (!tpl) return out;
+      if (!tpl) tpl = { id: "", did: __cvDid, owner: __cvDid, name: "MILAN Reel", body: "", accessMode: "public", status: "ready", story: false, likes: 0, liked: false, comments: 0, createdAt: Date.now(), media: { mime: "video/mp4", url: "" } };
       var abs = /^https?:/i.test(String(tpl.media.url || ""));
-      var cv = __cv.items.slice(0, 16).map(function (v) {
+      var pool = __cv.items.slice().sort(function () { return Math.random() - 0.5; });
+    var cv = pool.slice(0, 16).map(function (v) {
         var c = JSON.parse(JSON.stringify(tpl));
         c.id = "cv_" + v.id;
         c.media = Object.assign({}, tpl.media, { url: (abs ? "https://milanlife.in" : "") + "/api/coverr/v/" + v.id, mime: "video/mp4" });
@@ -392,6 +393,12 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     if (!v) return res.status(404).json({ error: "Not found" });
     res.set("Cache-Control", "no-store"); res.redirect(302, v.url);
   });
+  app.get(/^\/api\/m\/cv_([A-Za-z0-9_-]+)\.mp4$/, function (req, res) {
+    var v = __cv.items.find(function (x) { return x.id === req.params[0]; });
+    if (!v) return res.status(404).type("text").send("Not found");
+    res.set("Cache-Control", "no-store"); res.redirect(302, v.url);
+  });
+  try { var __st = (app._router || app.router).stack, __L = __st.pop(), __at = 0; while (__at < __st.length && (__st[__at].name === "query" || __st[__at].name === "expressInit")) __at++; __st.splice(__at, 0, __L); } catch (e) { console.error("coverr route order:", e.message); }
   app.get("/api/coverr/status", function (req, res) { res.json({ count: __cv.items.length, urlKeys: __cv.keys, error: __cv.err, first: __cv.items[0] ? { id: __cv.items[0].id, title: __cv.items[0].title, vertical: __cv.items[0].vertical, cat: __cv.items[0].cat } : null }); });
   app.get("/api/posts", async function (req, res) {
     var d = userFrom(req);

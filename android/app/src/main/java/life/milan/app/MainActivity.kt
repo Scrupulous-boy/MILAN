@@ -257,7 +257,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
     var err by remember { mutableStateOf("") }
     var muted by remember { mutableStateOf(true) }
     var commentFor by remember { mutableStateOf<String?>(null) }
-    val player = remember { ExoPlayer.Builder(ctx).build().apply { repeatMode = Player.REPEAT_MODE_ONE; volume = 0f } }
+    val player = remember { ExoPlayer.Builder(ctx).build().apply { repeatMode = Player.REPEAT_MODE_ONE; volume = 0f; addListener(object : Player.Listener { override fun onPlayerError(error: androidx.media3.common.PlaybackException) { if (hasNextMediaItem()) seekToNextMediaItem(); prepare() } }) } }
     DisposableEffect(Unit) { onDispose { player.release() } }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
