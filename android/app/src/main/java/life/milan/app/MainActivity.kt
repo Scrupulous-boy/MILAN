@@ -1,6 +1,16 @@
 package life.milan.app
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.view.ViewGroup
+import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
@@ -64,6 +74,8 @@ val Card = Color(0xFF1A1D2E)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = 0xFF090B14.toInt()
+        window.navigationBarColor = 0xFF090B14.toInt()
         Api.load(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Purple, background = Bg, surface = Bg)) { Root() }
@@ -77,8 +89,7 @@ fun Root() {
     var loggedIn by remember { mutableStateOf(Api.token.isNotEmpty()) }
     val logout: () -> Unit = { Api.save(ctx, ""); WebStorage.getInstance().deleteAllData(); CookieManager.getInstance().removeAllCookies(null); loggedIn = false }
     Surface(Modifier.fillMaxSize(), color = Bg) {
-        if (!loggedIn) WebLogin { t -> Api.save(ctx, t); loggedIn = true }
-        else MainScreen(onAuthFail = logout, onLogout = logout)
+        WebApp()
         UpdateCheck()
     }
 }
@@ -398,5 +409,88 @@ fun WebLogin(onToken: (String) -> Unit) {
         })
         if (loading) CircularProgressIndicator(color = Purple, modifier = Modifier.align(Alignment.Center))
         if (showHelp) TextButton(onClick = { useNative = true }, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)) { Text("Trouble signing in? Use quick login", color = Muted, fontSize = 13.sp) }
+    }
+}
+
+@Composable
+fun WebApp() {
+    val ctx = LocalContext.current
+    val activity = ctx as ComponentActivity
+    var loading by remember { mutableStateOf(true) }
+    var fileCb by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+    var pendingPerm by remember { mutableStateOf<PermissionRequest?>(null) }
+    val injected = remember { booleanArrayOf(false) }
+    val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val cb = fileCb; fileCb = null
+        cb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res.resultCode, res.data))
+    }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        val req = pendingPerm; pendingPerm = null
+        if (req != null) { if (r.values.all { it }) req.grant(req.resources) else req.deny() }
+    }
+    val web = remember {
+        WebView(ctx).apply {
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            setBackgroundColor(android.graphics.Color.parseColor("#090B14"))
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.userAgentString = settings.userAgentString + " MILANApp/" + BuildConfig.VERSION_NAME
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean {
+                    val u = req.url
+                    val host = u.host ?: ""
+                    val scheme = u.scheme ?: ""
+                    if ((scheme == "http" || scheme == "https") && host.endsWith("milanlife.in")) return false
+                    try { ctx.startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: Exception) { }
+                    return true
+                }
+                override fun onPageFinished(v: WebView, url: String) {
+                    loading = false
+                    val t = Api.token
+                    if (!injected[0] && t.isNotEmpty()) {
+                        injected[0] = true
+                        v.evaluateJavascript("(function(t){try{if(!localStorage.getItem('milan_token')){localStorage.setItem('milan_token',t);location.replace('/app.html');}}catch(e){}})('" + t + "')", null)
+                    }
+                    v.evaluateJavascript("(function(){try{return localStorage.getItem('milan_token')||''}catch(e){return ''}})()") { r ->
+                        val tok = (r ?: "").trim().removeSurrounding("\"")
+                        if (tok.length > 20 && tok != Api.token) Api.save(ctx, tok)
+                    }
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                    fileCb?.onReceiveValue(null)
+                    fileCb = cb
+                    return try { fileLauncher.launch(p.createIntent()); true } catch (e: Exception) { fileCb = null; false }
+                }
+                override fun onPermissionRequest(req: PermissionRequest) {
+                    val need = mutableListOf<String>()
+                    if (req.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) need.add(Manifest.permission.RECORD_AUDIO)
+                    if (req.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) need.add(Manifest.permission.CAMERA)
+                    if (need.isEmpty()) { req.deny(); return }
+                    if (need.all { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }) req.grant(req.resources)
+                    else { pendingPerm = req; permLauncher.launch(need.toTypedArray()) }
+                }
+            }
+            loadUrl("$BASE/")
+        }
+    }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val obs = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_PAUSE) web.onPause()
+            else if (e == Lifecycle.Event.ON_RESUME) web.onResume()
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    BackHandler { if (web.canGoBack()) web.goBack() else activity.moveTaskToBack(true) }
+    Box(Modifier.fillMaxSize().background(Bg)) {
+        AndroidView(factory = { web }, modifier = Modifier.fillMaxSize())
+        if (loading) CircularProgressIndicator(color = Purple, modifier = Modifier.align(Alignment.Center))
     }
 }
