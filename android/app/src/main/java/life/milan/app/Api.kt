@@ -257,5 +257,12 @@ object Api {
 
     suspend fun register(body: JSONObject): String = call("/api/auth/register", "POST", body)
 
+    suspend fun registerDevice(x: String, y: String): String {
+        val jwk = JSONObject().put("kty", "EC").put("crv", "P-256").put("x", x).put("y", y)
+        return JSONObject(call("/api/did/device/register", "POST", JSONObject().put("publicJwk", jwk))).optString("keyId")
+    }
+    suspend fun didChallenge(did: String): String = call("/api/did/device/challenge", "POST", JSONObject().put("did", did))
+    suspend fun didLogin(body: JSONObject): String = call("/api/did/device/login", "POST", body)
+
     suspend fun postCount(did: String): Int = JSONObject(call("/api/posts/count?did=" + enc(did))).optInt("posts")
 }

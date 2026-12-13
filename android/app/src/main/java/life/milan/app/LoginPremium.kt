@@ -102,6 +102,8 @@ fun PremiumLogin(onToken: (String) -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf("") }
     var didInfo by remember { mutableStateOf(false) }
+    var didBusy by remember { mutableStateOf(false) }
+    val didName = remember { DidDevice.savedName(ctx) }
     var rname by remember { mutableStateOf("") }
     var remail by remember { mutableStateOf("") }
     var rpass by remember { mutableStateOf("") }
@@ -117,6 +119,17 @@ fun PremiumLogin(onToken: (String) -> Unit) {
         scope.launch {
             try { val tok: String = Api.login(e, pass); onToken(tok) }
             catch (x: Exception) { err = niceErr(x, "Email or password is incorrect."); busy = false }
+        }
+    }
+    fun doDid() {
+        focus.clearFocus(); didBusy = true; err = ""; info = ""
+        scope.launch {
+            try { val tok = DidDevice.login(ctx); onToken(tok) }
+            catch (x: Exception) {
+                val m = x.message ?: ""
+                err = if (m.startsWith("This phone") || m.startsWith("Could not start") || m.startsWith("DID sign-in failed")) m else niceErr(x, "DID sign-in failed. Try again.")
+                didBusy = false; tab = 0
+            }
         }
     }
     fun doRegister() {
@@ -213,12 +226,13 @@ fun PremiumLogin(onToken: (String) -> Unit) {
                 }
                 Row(
                     Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0x557C3AED), RoundedCornerShape(14.dp))
-                        .background(Color(0x0D7C3AED)).clickable { didInfo = true },
+                        .background(Color(0x0D7C3AED)).clickable(enabled = !didBusy && !busy) { doDid() },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
                 ) {
-                    Icon(Icons.Outlined.Fingerprint, contentDescription = null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(18.dp))
+                    if (didBusy) CircularProgressIndicator(color = Color(0xFFC4B5FD), strokeWidth = 2.dp, modifier = Modifier.size(18.dp)) else Icon(Icons.Outlined.Fingerprint, contentDescription = null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(18.dp))
                     Text("Sign in with DID", color = Color.White, fontWeight = FontWeight.SemiBold, fontFamily = Sans, modifier = Modifier.padding(start = 10.dp))
                 }
+                if (didName.isNotEmpty()) Text("This phone is linked to " + didName, color = Muted, fontSize = 12.sp, fontFamily = Sans, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
             Row(Modifier.padding(top = 22.dp)) {
                 Text(if (tab == 0) "Don't have an account? " else "Already have an account? ", color = Muted, fontFamily = Sans)
