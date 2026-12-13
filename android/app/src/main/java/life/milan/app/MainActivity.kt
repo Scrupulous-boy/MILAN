@@ -96,44 +96,7 @@ fun Root() {
 
 @Composable
 fun LoginScreen(onToken: (String) -> Unit) {
-    var email by remember { mutableStateOf("") }
-    var pass by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var err by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-    Column(
-        Modifier.fillMaxSize().background(Bg).padding(28.dp),
-        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(110.dp))
-        Text("Milan", fontSize = 40.sp, fontWeight = FontWeight.Bold, style = TextStyle(brush = MilanGradient))
-        Text("Your Space. Your People.", color = Muted, modifier = Modifier.padding(top = 4.dp, bottom = 32.dp))
-        OutlinedTextField(
-            value = email, onValueChange = { email = it.trim() }, label = { Text("Email") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = pass, onValueChange = { pass = it }, label = { Text("Password") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth()
-        )
-        if (err.isNotEmpty()) Text(err, color = Color(0xFFF87171), modifier = Modifier.padding(top = 12.dp))
-        Spacer(Modifier.height(20.dp))
-        Button(
-            onClick = {
-                if (!busy) {
-                    busy = true; err = ""
-                    scope.launch {
-                        try { onToken(Api.login(email, pass)) } catch (e: Exception) { err = e.message ?: "Login failed" }
-                        busy = false
-                    }
-                }
-            },
-            enabled = email.isNotEmpty() && pass.isNotEmpty() && !busy,
-            modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)
-        ) { Text(if (busy) "Signing in..." else "Log in", fontWeight = FontWeight.SemiBold) }
-    }
+    PremiumLogin(onToken)
 }
 
 @Composable
