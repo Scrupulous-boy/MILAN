@@ -1,13 +1,3 @@
-# MILAN — crawler policy
-# https://milanlife.in
-
 User-agent: *
 Allow: /
-Disallow: /api/
-Disallow: /admin
-
 Sitemap: https://milanlife.in/sitemap.xml
-Sitemap: https://milanlife.in/sitemap-cities.xml
-Sitemap: https://milanlife.in/sitemap-live.xml
-Sitemap: https://milanlife.in/sitemap-live-countries.xml
-Sitemap: https://milanlife.in/sitemap-index.xml
