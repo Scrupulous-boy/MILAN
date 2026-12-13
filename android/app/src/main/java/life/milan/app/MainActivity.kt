@@ -148,14 +148,16 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
     var me by remember { mutableStateOf<Me?>(null) }
     var notifOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var openUser by remember { mutableStateOf<Pair<String, String>?>(null) }
     var unread by remember { mutableIntStateOf(0) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { try { me = Api.me() } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { } }
     LaunchedEffect(Unit) { while (true) { try { unread = Api.unreadCount() } catch (e: Exception) { }; delay(30000) } }
-    BackHandler(enabled = notifOpen || settingsOpen || drawer.isOpen || tab != 0) {
+    BackHandler(enabled = openUser != null || notifOpen || settingsOpen || drawer.isOpen || tab != 0) {
         when {
             drawer.isOpen -> scope.launch { drawer.close() }
+            openUser != null -> openUser = null
             notifOpen -> notifOpen = false
             settingsOpen -> settingsOpen = false
             else -> tab = 0
@@ -180,16 +182,17 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
             if (tab != 1) MilanTopBar(unread, onHeart = { notifOpen = true; unread = 0 }, onMenu = { scope.launch { drawer.open() } })
             if (tab == 0 && !notifOpen && !settingsOpen) StoriesRow(me, onAuthFail)
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen, showHeader = false, onAuthFail = onAuthFail)
+                ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null, showHeader = false, onAuthFail = onAuthFail)
                 when (tab) {
                     2 -> Placeholder("Messages", "Chats are coming to the app in the next update.")
-                    3 -> PeopleScreen(onAuthFail)
-                    4 -> ProfileScreen(onAuthFail, onLogout)
+                    3 -> PeopleScreen2(onAuthFail) { d, n -> openUser = d to n }
+                    4 -> MyProfile(me, onAuthFail)
                 }
                 if (settingsOpen) Placeholder("Settings", "Account, privacy and security settings are coming to the app in the next update.")
                 if (notifOpen) NotificationsScreen(onAuthFail) { notifOpen = false }
+                openUser?.let { (d, n) -> ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } }
             }
-            MilanBottomBar(tab, me) { tab = it; notifOpen = false; settingsOpen = false }
+            MilanBottomBar(tab, me) { tab = it; notifOpen = false; settingsOpen = false; openUser = null }
         }
     }
 }

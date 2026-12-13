@@ -26,6 +26,7 @@ data class Post(
 
 data class Person(val did: String, val name: String, val status: String)
 data class Me(val name: String, val did: String, val email: String)
+data class FollowStats(val followers: Int, val following: Int, val iFollow: Boolean, val self: Boolean)
 data class StoryUser(val did: String, val name: String, val items: List<Post>)
 data class Notif(val id: String, val type: String, val text: String, val fromDid: String, val fromName: String, val read: Boolean, val createdAt: String)
 data class Comment(val id: String, val did: String, val name: String, val text: String)
@@ -145,6 +146,28 @@ object Api {
     suspend fun view(id: String) { try { call("/api/posts/$id/view", "POST") } catch (e: Exception) { } }
     suspend fun follow(did: String) { call("/api/follow", "POST", JSONObject().put("did", did)) }
     suspend fun unfollow(did: String) { call("/api/follow/" + enc(did), "DELETE") }
+
+    suspend fun followStats(did: String): FollowStats {
+        val o = JSONObject(call("/api/follow/stats?did=" + enc(did)))
+        return FollowStats(o.optInt("followers"), o.optInt("following"), o.optBoolean("iFollow"), o.optBoolean("self"))
+    }
+
+    suspend fun friendsCount(did: String): Int = JSONObject(call("/api/social/friends-count?did=" + enc(did))).optInt("friends")
+
+    suspend fun followingSet(): Set<String> {
+        val s = call("/api/follow/following").trim()
+        val a = if (s.startsWith("[")) JSONArray(s) else JSONObject(s).let { it.optJSONArray("items") ?: it.optJSONArray("following") ?: JSONArray() }
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("did")?.ifEmpty { null } }.toSet()
+    }
+
+    suspend fun viewCounts(ids: List<String>): Map<String, Int> {
+        if (ids.isEmpty()) return emptyMap()
+        val v = JSONObject(call("/api/posts/views?ids=" + enc(ids.take(100).joinToString(",")))).optJSONObject("views") ?: return emptyMap()
+        return v.keys().asSequence().associateWith { v.optInt(it) }
+    }
+
+    suspend fun deletePost(id: String) { call("/api/posts/$id", "DELETE") }
+    suspend fun updateName(name: String) { call("/api/profile", "PUT", JSONObject().put("name", name)) }
 
     suspend fun postCount(did: String): Int = JSONObject(call("/api/posts/count?did=" + enc(did))).optInt("posts")
 }
