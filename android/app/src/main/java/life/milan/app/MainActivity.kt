@@ -220,33 +220,7 @@ fun MilanTopBar(unread: Int, onHeart: () -> Unit, onMenu: () -> Unit) {
 
 @Composable
 fun MilanBottomBar(tab: Int, me: Me?, onTab: (Int) -> Unit) {
-    val icons = listOf(Icons.Outlined.Home, Icons.Outlined.Slideshow, Icons.Outlined.ChatBubbleOutline, Icons.Outlined.Search)
-    Box(Modifier.fillMaxWidth().background(Bg).padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Row(
-            Modifier.fillMaxWidth().height(66.dp).clip(RoundedCornerShape(33.dp)).background(Color(0xFF0B0E1A))
-                .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(33.dp)).padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            icons.forEachIndexed { i, ic ->
-                Box(
-                    Modifier.weight(1f).fillMaxHeight().padding(vertical = 7.dp).clip(RoundedCornerShape(26.dp))
-                        .milanTabPop(tab == i).background(milanTabColor(tab == i)).clickable { onTab(i) },
-                    contentAlignment = Alignment.Center
-                ) { Icon(ic, contentDescription = null, tint = Color.White, modifier = Modifier.size(27.dp)) }
-            }
-            Column(
-                Modifier.weight(1f).fillMaxHeight().padding(vertical = 5.dp).clip(RoundedCornerShape(26.dp))
-                    .milanTabPop(tab == 4).background(milanTabColor(tab == 4)).clickable { onTab(4) },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
-            ) {
-                Box(Modifier.size(30.dp).clip(CircleShape).background(Card), contentAlignment = Alignment.Center) {
-                    Text((me?.name ?: "").trim().take(1).uppercase(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    AsyncImage(model = me?.let { Api.avatarUrl(it.did) }, contentDescription = "Profile", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
-                }
-                Text((me?.name ?: "").trim().split(" ").firstOrNull() ?: "", color = Color.White, fontSize = 10.sp, maxLines = 1)
-            }
-        }
-    }
+    MilanNavBar(tab, me, onTab)
 }
 
 @Composable
