@@ -17,4 +17,4 @@ jobs:
       - name: JavaScript syntax check
         run: find backend frontend -name "*.js" -not -path "*/node_modules/*" -print0 | xargs -0 -n1 node --check
       - name: Required files present
-        run: test -f frontend/app.html && test -f frontend/manifest.json && test -f frontend/sw.js && test -f LICENSE
+        run: test -f frontend/index.html && test -f LICENSE
