@@ -90,6 +90,37 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
   }
   setTimeout(reconcile, 60000); setInterval(reconcile, 10 * 60 * 1000).unref();
 
+  const __milanPayHand = new Map();
+  const __milanTok = (x) => crypto.createHash("sha256").update(String(Math.random()) + Date.now() + String(x)).digest("hex");
+  const __milanEsc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const __milanPage = (body) => '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>MILAN LIFE | Secure payment</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#050E2B;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center}main{padding:28px;max-width:420px}.r{width:58px;height:58px;margin:0 auto 20px;border-radius:50%;border:4px solid rgba(255,255,255,.12);border-top-color:#7C3AED;border-right-color:#06B6D4;animation:s .9s linear infinite}@keyframes s{to{transform:rotate(360deg)}}h1{font-size:21px;margin:0 0 8px}p{color:#94A3B8;margin:0;font-size:15px}button{margin-top:22px;border:0;border-radius:14px;padding:15px 26px;font-weight:700;font-size:15px;color:#fff;background:linear-gradient(90deg,#7C3AED,#6366F1,#06B6D4)}</style></head><body><main>' + body + '</main></body></html>';
+  app.post("/api/payu/handoff", (req, res) => {
+    try {
+      const b = req.body || {};
+      const action = String(b.action || "");
+      if (!/^https:\/\/(secure|test)\.payu\.in\/_payment$/.test(action)) return res.status(400).json({ error: "Payment link is not valid." });
+      const f = b.fields && typeof b.fields === "object" ? b.fields : null;
+      if (!f || !f.hash || !f.txnid) return res.status(400).json({ error: "Payment details are missing." });
+      const fields = {};
+      for (const k of Object.keys(f).slice(0, 60)) if (/^[A-Za-z0-9_]{1,40}$/.test(k)) fields[k] = String(f[k] == null ? "" : f[k]).slice(0, 1000);
+      const now = Date.now();
+      for (const [t, v] of __milanPayHand) if (v.exp < now) __milanPayHand.delete(t);
+      if (__milanPayHand.size > 2000) return res.status(429).json({ error: "Too many payments right now. Try again in a minute." });
+      const t = __milanTok(fields.txnid + fields.hash);
+      __milanPayHand.set(t, { action, fields, exp: now + 20 * 60 * 1000 });
+      res.json({ url: "https://milanlife.in/api/payu/go/" + t });
+    } catch (e) { res.status(500).json({ error: "Payment could not start." }); }
+  });
+  app.get("/api/payu/go/:t", (req, res) => {
+    const v = __milanPayHand.get(String(req.params.t || ""));
+    const n = __milanTok("nonce").slice(0, 24);
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Robots-Tag", "noindex");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-" + n + "'");
+    if (!v || v.exp < Date.now()) return res.status(410).type("html").send(__milanPage('<h1>This payment link has expired</h1><p>Go back to the MILAN app and tap Pay again.</p>'));
+    const inputs = Object.keys(v.fields).map((k) => '<input type="hidden" name="' + __milanEsc(k) + '" value="' + __milanEsc(v.fields[k]) + '">').join("");
+    res.type("html").send(__milanPage('<div class="r"></div><h1>Opening PayU secure checkout</h1><p>UPI, Google Pay, cards and netbanking</p><form id="f" method="post" action="' + __milanEsc(v.action) + '">' + inputs + '<button type="submit">Continue to PayU</button></form><script nonce="' + n + '">setTimeout(function(){document.getElementById("f").submit()},350)</script>'));
+  });
   app.get("/api/billing/plans", wrap(async function (req, res) {
     res.set("Cache-Control", "no-store");
     var out = { plans: Object.keys(PLANS).filter(function (k) { return !PLANS[k].kind; }).map(function (k) { return pub(PLANS[k]); }), checkout: { enabled: enabled() } };

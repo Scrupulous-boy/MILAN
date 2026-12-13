@@ -266,6 +266,7 @@ object Api {
 
     suspend fun billingPlans(): String = call("/api/billing/plans")
     suspend fun billingCheckout(plan: String): String = call("/api/billing/checkout", "POST", JSONObject().put("plan", plan))
+    suspend fun payHandoff(body: JSONObject): String = call("/api/payu/handoff", "POST", body)
 
     suspend fun postCount(did: String): Int = JSONObject(call("/api/posts/count?did=" + enc(did))).optInt("posts")
 }
