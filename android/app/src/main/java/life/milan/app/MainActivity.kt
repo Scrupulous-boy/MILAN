@@ -52,6 +52,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 val Bg = Color(0xFF090B14)
@@ -358,10 +359,17 @@ fun UpdateCheck() {
 @Composable
 fun WebLogin(onToken: (String) -> Unit) {
     var loading by remember { mutableStateOf(true) }
+    var useNative by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(8000); showHelp = true }
+    if (useNative) { LoginScreen(onToken); return }
     val done = remember { booleanArrayOf(false) }
     Box(Modifier.fillMaxSize().background(Bg)) {
         AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
             WebView(c).apply {
+                layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                settings.useWideViewPort = true
+                settings.loadWithOverviewMode = true
                 setBackgroundColor(android.graphics.Color.parseColor("#090B14"))
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
@@ -389,5 +397,6 @@ fun WebLogin(onToken: (String) -> Unit) {
             }
         })
         if (loading) CircularProgressIndicator(color = Purple, modifier = Modifier.align(Alignment.Center))
+        if (showHelp) TextButton(onClick = { useNative = true }, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)) { Text("Trouble signing in? Use quick login", color = Muted, fontSize = 13.sp) }
     }
 }
