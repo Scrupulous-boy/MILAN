@@ -1,6 +1,12 @@
 package life.milan.app
 
+import android.content.Intent
 import android.os.Bundle
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebStorage
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -68,9 +74,9 @@ class MainActivity : ComponentActivity() {
 fun Root() {
     val ctx = LocalContext.current
     var loggedIn by remember { mutableStateOf(Api.token.isNotEmpty()) }
-    val logout: () -> Unit = { Api.save(ctx, ""); loggedIn = false }
+    val logout: () -> Unit = { Api.save(ctx, ""); WebStorage.getInstance().deleteAllData(); CookieManager.getInstance().removeAllCookies(null); loggedIn = false }
     Surface(Modifier.fillMaxSize(), color = Bg) {
-        if (!loggedIn) LoginScreen { t -> Api.save(ctx, t); loggedIn = true }
+        if (!loggedIn) WebLogin { t -> Api.save(ctx, t); loggedIn = true }
         else MainScreen(onAuthFail = logout, onLogout = logout)
         UpdateCheck()
     }
@@ -347,4 +353,41 @@ fun UpdateCheck() {
         },
         dismissButton = { TextButton(onClick = { upd = null }) { Text(if (state.isEmpty()) "Later" else "Close") } }
     )
+}
+
+@Composable
+fun WebLogin(onToken: (String) -> Unit) {
+    var loading by remember { mutableStateOf(true) }
+    val done = remember { booleanArrayOf(false) }
+    Box(Modifier.fillMaxSize().background(Bg)) {
+        AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
+            WebView(c).apply {
+                setBackgroundColor(android.graphics.Color.parseColor("#090B14"))
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.userAgentString = settings.userAgentString + " MILANApp/" + BuildConfig.VERSION_NAME
+                fun grab(v: WebView) {
+                    v.evaluateJavascript("(function(){try{return localStorage.getItem('milan_token')||''}catch(e){return ''}})()") { r ->
+                        val t = (r ?: "").trim().removeSurrounding("\"")
+                        if (t.length > 20 && !done[0]) { done[0] = true; onToken(t) }
+                    }
+                }
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean {
+                        val u = req.url
+                        val host = u.host ?: ""
+                        if (host.isNotEmpty() && !host.endsWith("milanlife.in")) {
+                            try { c.startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: Exception) { }
+                            return true
+                        }
+                        if ((u.path ?: "").startsWith("/app")) { grab(v); return true }
+                        return false
+                    }
+                    override fun onPageFinished(v: WebView, url: String) { loading = false; grab(v) }
+                }
+                loadUrl("$BASE/")
+            }
+        })
+        if (loading) CircularProgressIndicator(color = Purple, modifier = Modifier.align(Alignment.Center))
+    }
 }
