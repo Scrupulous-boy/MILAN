@@ -151,6 +151,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 }
                 if (settingsOpen) SettingsScreen(onAuthFail, onLogout) { settingsOpen = false }
                 if (StorageNav.open.value) StorageScreen(onAuthFail) { StorageNav.open.value = false }
+                StorageAlert()
                 if (notifOpen) NotificationsScreen(onAuthFail) { notifOpen = false }
                 openUser?.let { (d, n) -> ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } }
             }

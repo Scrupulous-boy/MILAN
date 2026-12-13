@@ -6,8 +6,8 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
   var GB = 1024 * 1024 * 1024, SITE = "https://milanlife.in";
   var PLANS = {
     free:   { id: "free",   name: "Free",        bytes: 1.5 * GB, price: 0,    days: 0 },
-    plus5:  { id: "plus5",  name: "MILAN 5 GB",  bytes: 5 * GB,   price: 1999,  days: 365 },
-    plus10: { id: "plus10", name: "MILAN 10 GB", bytes: 10 * GB,  price: 3500, days: 365 },
+    plus5:  { id: "plus5",  name: "MILAN 5 GB",  bytes: 5 * GB,   price: 1999,  days: 90 },
+    plus10: { id: "plus10", name: "MILAN 10 GB", bytes: 10 * GB,  price: 3500, days: 90 },
     verified: { id: "verified", name: "MILAN Verified", bytes: 0, price: 2500, days: 30, kind: "verified" },
     wallet: { id: "wallet", name: "MILAN Wallet top-up", bytes: 0, price: 0, days: 0, kind: "wallet" }
   };
@@ -125,8 +125,8 @@ module.exports = function (app, pool, jwt, JWT_SECRET) {
     res.set("Cache-Control", "no-store");
     var out = { plans: Object.keys(PLANS).filter(function (k) { return !PLANS[k].kind; }).map(function (k) { return pub(PLANS[k]); }), checkout: { enabled: enabled() } };
     var t = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-    if (t) { try { var d = jwt.verify(t, JWT_SECRET); var [r] = await pool.execute("SELECT id, email, pay_phone FROM users WHERE id = ?", [d.id]);
-      if (r.length) { out.current = await myPlan(r[0]); out.isAdmin = isAdmin(r[0]); out.phoneLast4 = r[0].pay_phone ? String(r[0].pay_phone).replace(/\D/g, "").slice(-4) : null;
+    if (t) { try { var d = jwt.verify(t, JWT_SECRET); var [r] = await pool.execute("SELECT id, email, pay_phone, space_id FROM users WHERE id = ?", [d.id]);
+      if (r.length) { out.current = await myPlan(r[0]); if (typeof global.MILAN_USAGE === "function" && r[0].space_id) { try { out.usage = await global.MILAN_USAGE(r[0].space_id); } catch (e) {} } out.isAdmin = isAdmin(r[0]); out.phoneLast4 = r[0].pay_phone ? String(r[0].pay_phone).replace(/\D/g, "").slice(-4) : null;
         var [o] = await pool.execute("SELECT plan, amount, currency, payment_id, method, created_at, paid_at FROM payments WHERE user_id = ? AND status = 'paid' AND plan IN ('plus5','plus10') ORDER BY id DESC LIMIT 10", [r[0].id]);
         out.payments = o.map(function (x) { x.amount = x.amount / 100; return x; }); } } catch (e) {} }
     res.json(out);
