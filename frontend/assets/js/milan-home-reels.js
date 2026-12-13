@@ -144,3 +144,18 @@ function show(){if(!document.body.classList.contains('mhr-menu'))return;document
 document.addEventListener('pointerdown',function(e){var x=e.target&&e.target.closest&&e.target.closest('#milanHamburger,.mig-k-menu,[aria-label="Menu"],[aria-label="menu"]');if(x){t=Date.now();hide()}},true);
 setInterval(function(){if(!document.body)return;if(dOpen())hide();else if(Date.now()-t>800)show()},150);
 })();
+
+/* MHR-PARK v2: while home reels are on top, videos hidden behind them do not download */
+(function(){
+var parked=[];
+function vis(){var m=document.getElementById('mhr');if(!m)return false;var cs=getComputedStyle(m);if(cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)===0)return false;var r=m.getBoundingClientRect();if(!(r.height>50&&r.width>50))return false;var e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!(e&&(m===e||m.contains(e)))}
+function seen(v){var r=v.getBoundingClientRect();if(r.width<10||r.height<10||r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth)return false;var e=document.elementFromPoint(Math.min(innerWidth-1,Math.max(0,r.left+r.width/2)),Math.min(innerHeight-1,Math.max(0,r.top+r.height/2)));return !!(e&&(e===v||v.contains(e)||e.contains(v)))}
+function hasSrc(v){return !!(v.getAttribute('src')||v.querySelector('source[src]'))}
+function park(v){if(v.__pk||!v.isConnected||(v.closest&&v.closest('#mhr'))||!hasSrc(v))return;var st={src:v.getAttribute('src'),srcs:[]};[].forEach.call(v.querySelectorAll('source[src]'),function(s){st.srcs.push([s,s.getAttribute('src')]);s.removeAttribute('src')});v.__pk=st;try{v.pause()}catch(e){}v.preload='none';if(st.src)v.removeAttribute('src');try{v.load()}catch(e){}parked.push(v)}
+function unpark(v){var st=v.__pk;v.__pk=null;if(!st)return;v.preload='metadata';st.srcs.forEach(function(x){x[0].setAttribute('src',x[1])});if(st.src)v.setAttribute('src',st.src);else try{v.load()}catch(e){}}
+function check(v){try{if(v&&v.tagName==='VIDEO'&&!v.__pk&&!(v.closest&&v.closest('#mhr'))&&hasSrc(v)&&vis()&&!seen(v))park(v)}catch(e){}}
+document.addEventListener('loadstart',function(e){check(e.target)},true);
+document.addEventListener('play',function(e){check(e.target)},true);
+setInterval(function(){if(document.hidden||!document.body)return;try{var on=vis();if(on){var vs=document.querySelectorAll('video');for(var i=0;i<vs.length;i++)check(vs[i])}
+ for(var k=parked.length-1;k>=0;k--){var p=parked[k];if(!p.isConnected){parked.splice(k,1);continue}if(!on||seen(p)){parked.splice(k,1);unpark(p)}}}catch(e){}},600);
+})();
