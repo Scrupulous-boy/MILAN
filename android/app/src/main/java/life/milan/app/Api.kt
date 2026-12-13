@@ -26,6 +26,9 @@ data class Post(
 
 data class Person(val did: String, val name: String, val status: String)
 data class Me(val name: String, val did: String, val email: String)
+data class StoryUser(val did: String, val name: String, val items: List<Post>)
+data class Notif(val id: String, val type: String, val text: String, val fromDid: String, val fromName: String, val read: Boolean, val createdAt: String)
+data class Comment(val id: String, val did: String, val name: String, val text: String)
 
 object Api {
     private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
@@ -97,6 +100,51 @@ object Api {
             Person(o.optString("did"), o.optString("name"), o.optString("connectionStatus"))
         }
     }
+
+    suspend fun stories(): List<StoryUser> {
+        val a = JSONObject(call("/api/stories")).optJSONArray("users") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { i ->
+            val u = a.optJSONObject(i) ?: return@mapNotNull null
+            val arr = u.optJSONArray("items") ?: u.optJSONArray("stories") ?: u.optJSONArray("posts") ?: JSONArray()
+            val items = (0 until arr.length()).mapNotNull { j -> arr.optJSONObject(j)?.let { parsePost(it) } }
+            StoryUser(u.optString("did"), u.optString("name"), items)
+        }
+    }
+
+    suspend fun unreadCount(): Int = JSONObject(call("/api/notifications/unread-count")).optInt("unread")
+
+    suspend fun notifications(): List<Notif> {
+        val a = JSONObject(call("/api/notifications?limit=50")).optJSONArray("items") ?: JSONArray()
+        return (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            val f = o.optJSONObject("from")
+            val r = o.opt("read_at")
+            Notif(
+                o.optString("id"), o.optString("type"), o.optString("text"),
+                f?.optString("did") ?: o.optString("from_did"), f?.optString("name") ?: "",
+                r != null && r != JSONObject.NULL && r.toString().isNotBlank() && r.toString() != "null",
+                o.optString("created_at")
+            )
+        }
+    }
+
+    suspend fun readAll() { call("/api/notifications/read-all", "POST") }
+
+    suspend fun comments(id: String): List<Comment> {
+        val o = JSONObject(call("/api/posts/$id/comments"))
+        val a = o.optJSONArray("items") ?: o.optJSONArray("comments") ?: JSONArray()
+        val names = o.optJSONObject("names")
+        return (0 until a.length()).map { i ->
+            val c = a.getJSONObject(i)
+            val d = c.optString("did")
+            Comment(c.optString("id"), d, (names?.optString(d) ?: "").ifEmpty { c.optString("name") }, c.optString("text"))
+        }
+    }
+
+    suspend fun addComment(id: String, text: String) { call("/api/posts/$id/comments", "POST", JSONObject().put("text", text)) }
+    suspend fun view(id: String) { try { call("/api/posts/$id/view", "POST") } catch (e: Exception) { } }
+    suspend fun follow(did: String) { call("/api/follow", "POST", JSONObject().put("did", did)) }
+    suspend fun unfollow(did: String) { call("/api/follow/" + enc(did), "DELETE") }
 
     suspend fun postCount(did: String): Int = JSONObject(call("/api/posts/count?did=" + enc(did))).optInt("posts")
 }

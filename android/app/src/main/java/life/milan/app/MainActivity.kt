@@ -146,33 +146,76 @@ fun LoginScreen(onToken: (String) -> Unit) {
 fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var me by remember { mutableStateOf<Me?>(null) }
+    var notifOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    var unread by remember { mutableIntStateOf(0) }
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { try { me = Api.me() } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { } }
-    BackHandler(enabled = tab != 0) { tab = 0 }
-    Column(Modifier.fillMaxSize().background(Bg)) {
-        if (tab != 1) MilanTopBar()
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            ReelsScreen(active = tab <= 1, showHeader = false, onAuthFail = onAuthFail)
-            when (tab) {
-                2 -> Placeholder("Messages", "Chats are coming to the app in the next update.")
-                3 -> PeopleScreen(onAuthFail)
-                4 -> ProfileScreen(onAuthFail, onLogout)
+    LaunchedEffect(Unit) { while (true) { try { unread = Api.unreadCount() } catch (e: Exception) { }; delay(30000) } }
+    BackHandler(enabled = notifOpen || settingsOpen || drawer.isOpen || tab != 0) {
+        when {
+            drawer.isOpen -> scope.launch { drawer.close() }
+            notifOpen -> notifOpen = false
+            settingsOpen -> settingsOpen = false
+            else -> tab = 0
+        }
+    }
+    ModalNavigationDrawer(drawerState = drawer, drawerContent = {
+        MilanDrawer(me) { what ->
+            scope.launch { drawer.close() }
+            notifOpen = false; settingsOpen = false
+            when (what) {
+                "home" -> tab = 0
+                "reels" -> tab = 1
+                "people" -> tab = 3
+                "profile" -> tab = 4
+                "notifs" -> { notifOpen = true; unread = 0 }
+                "settings" -> settingsOpen = true
+                "logout" -> onLogout()
             }
         }
-        MilanBottomBar(tab, me) { tab = it }
+    }) {
+        Column(Modifier.fillMaxSize().background(Bg)) {
+            if (tab != 1) MilanTopBar(unread, onHeart = { notifOpen = true; unread = 0 }, onMenu = { scope.launch { drawer.open() } })
+            if (tab == 0 && !notifOpen && !settingsOpen) StoriesRow(me, onAuthFail)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen, showHeader = false, onAuthFail = onAuthFail)
+                when (tab) {
+                    2 -> Placeholder("Messages", "Chats are coming to the app in the next update.")
+                    3 -> PeopleScreen(onAuthFail)
+                    4 -> ProfileScreen(onAuthFail, onLogout)
+                }
+                if (settingsOpen) Placeholder("Settings", "Account, privacy and security settings are coming to the app in the next update.")
+                if (notifOpen) NotificationsScreen(onAuthFail) { notifOpen = false }
+            }
+            MilanBottomBar(tab, me) { tab = it; notifOpen = false; settingsOpen = false }
+        }
     }
 }
 
 val MilanGradient = Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFC4B5FD), Color(0xFFA78BFA)))
 
 @Composable
-fun MilanTopBar() {
+fun MilanTopBar(unread: Int, onHeart: () -> Unit, onMenu: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF111426)), contentAlignment = Alignment.Center) {
             Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(44.dp))
         }
         Text("Milan", modifier = Modifier.padding(start = 10.dp).weight(1f), fontSize = 26.sp, fontWeight = FontWeight.Bold, style = TextStyle(brush = MilanGradient))
         Box(
-            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF151827)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(14.dp)),
+            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF151827)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(14.dp)).clickable { onHeart() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Outlined.FavoriteBorder, contentDescription = "Notifications", tint = Color.White)
+            if (unread > 0) Box(
+                Modifier.align(Alignment.TopEnd).padding(5.dp).size(17.dp).clip(CircleShape).background(Color(0xFFEF4444)),
+                contentAlignment = Alignment.Center
+            ) { Text(if (unread > 9) "9+" else "$unread", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF151827)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(14.dp)).clickable { onMenu() },
             contentAlignment = Alignment.Center
         ) { Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = Color.White) }
     }
@@ -216,6 +259,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
     var reels by remember { mutableStateOf<List<Post>>(emptyList()) }
     var err by remember { mutableStateOf("") }
     var muted by remember { mutableStateOf(true) }
+    var commentFor by remember { mutableStateOf<String?>(null) }
     val player = remember { ExoPlayer.Builder(ctx).build().apply { repeatMode = Player.REPEAT_MODE_ONE; volume = 0f } }
     DisposableEffect(Unit) { onDispose { player.release() } }
     val owner = LocalLifecycleOwner.current
@@ -241,6 +285,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
     }
     LaunchedEffect(active) { player.playWhenReady = active }
     LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f }
+    LaunchedEffect(pager.currentPage, reels.size) { if (reels.isNotEmpty()) { val id = reels[pager.currentPage.coerceIn(0, reels.size - 1)].id; delay(2000); Api.view(id) } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (reels.isEmpty()) {
             Text(if (err.isNotEmpty()) err else "Loading reels...", color = Muted, modifier = Modifier.align(Alignment.Center))
@@ -286,6 +331,14 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                             )
                         }
                         Text("$likes", color = Color.White, fontSize = 13.sp)
+                        Spacer(Modifier.height(10.dp))
+                        IconButton(onClick = { commentFor = p.id }) { Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = "Comments", tint = Color.White, modifier = Modifier.size(28.dp)) }
+                        Text("${p.comments}", color = Color.White, fontSize = 13.sp)
+                        Spacer(Modifier.height(10.dp))
+                        IconButton(onClick = {
+                            val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Watch this on MILAN: https://milanlife.in/reels")
+                            ctx.startActivity(Intent.createChooser(i, "Share"))
+                        }) { Icon(Icons.Outlined.Share, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(28.dp)) }
                         Spacer(Modifier.height(14.dp))
                         IconButton(onClick = { muted = !muted }) {
                             Icon(if (muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp, contentDescription = "Sound", tint = Color.White)
@@ -294,6 +347,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                 }
             }
         }
+        commentFor?.let { id -> CommentsSheet(id) { commentFor = null } }
         if (showHeader) {
             Text("MILAN", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart).padding(16.dp))
         }
