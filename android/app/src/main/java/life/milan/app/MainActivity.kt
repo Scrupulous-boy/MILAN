@@ -20,7 +20,10 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,7 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,6 +51,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -89,7 +94,8 @@ fun Root() {
     var loggedIn by remember { mutableStateOf(Api.token.isNotEmpty()) }
     val logout: () -> Unit = { Api.save(ctx, ""); WebStorage.getInstance().deleteAllData(); CookieManager.getInstance().removeAllCookies(null); loggedIn = false }
     Surface(Modifier.fillMaxSize(), color = Bg) {
-        WebApp()
+        if (!loggedIn) LoginScreen { t -> Api.save(ctx, t); loggedIn = true }
+        else MainScreen(onAuthFail = logout, onLogout = logout)
         UpdateCheck()
     }
 }
@@ -105,7 +111,8 @@ fun LoginScreen(onToken: (String) -> Unit) {
         Modifier.fillMaxSize().background(Bg).padding(28.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("MILAN", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(110.dp))
+        Text("Milan", fontSize = 40.sp, fontWeight = FontWeight.Bold, style = TextStyle(brush = MilanGradient))
         Text("Your Space. Your People.", color = Muted, modifier = Modifier.padding(top = 4.dp, bottom = 32.dp))
         OutlinedTextField(
             value = email, onValueChange = { email = it.trim() }, label = { Text("Email") }, singleLine = true,
@@ -138,32 +145,65 @@ fun LoginScreen(onToken: (String) -> Unit) {
 @Composable
 fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var me by remember { mutableStateOf<Me?>(null) }
+    LaunchedEffect(Unit) { try { me = Api.me() } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { } }
     BackHandler(enabled = tab != 0) { tab = 0 }
-    val tabs = listOf(
-        Icons.Filled.Home to "Home", Icons.Filled.Slideshow to "Reels", Icons.Filled.ChatBubble to "Messages",
-        Icons.Filled.Search to "Search", Icons.Filled.Person to "Profile"
-    )
-    Scaffold(containerColor = Bg, bottomBar = {
-        NavigationBar(containerColor = Color(0xFF0D1020)) {
-            tabs.forEachIndexed { i, (icon, label) ->
-                NavigationBarItem(
-                    selected = tab == i, onClick = { tab = i },
-                    icon = { Icon(icon, contentDescription = label) },
-                    label = { Text(label, fontSize = 11.sp) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.White, selectedTextColor = Color.White,
-                        indicatorColor = Purple.copy(alpha = 0.35f), unselectedIconColor = Muted, unselectedTextColor = Muted
-                    )
-                )
-            }
-        }
-    }) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad)) {
-            ReelsScreen(active = tab <= 1, showHeader = tab == 0, onAuthFail = onAuthFail)
+    Column(Modifier.fillMaxSize().background(Bg)) {
+        if (tab != 1) MilanTopBar()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            ReelsScreen(active = tab <= 1, showHeader = false, onAuthFail = onAuthFail)
             when (tab) {
-                2 -> Placeholder("Messages", "Messages are coming to the app soon. Use milanlife.in for chats meanwhile.")
+                2 -> Placeholder("Messages", "Chats are coming to the app in the next update.")
                 3 -> PeopleScreen(onAuthFail)
                 4 -> ProfileScreen(onAuthFail, onLogout)
+            }
+        }
+        MilanBottomBar(tab, me) { tab = it }
+    }
+}
+
+val MilanGradient = Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFC4B5FD), Color(0xFFA78BFA)))
+
+@Composable
+fun MilanTopBar() {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF111426)), contentAlignment = Alignment.Center) {
+            Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(44.dp))
+        }
+        Text("Milan", modifier = Modifier.padding(start = 10.dp).weight(1f), fontSize = 26.sp, fontWeight = FontWeight.Bold, style = TextStyle(brush = MilanGradient))
+        Box(
+            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF151827)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = Color.White) }
+    }
+}
+
+@Composable
+fun MilanBottomBar(tab: Int, me: Me?, onTab: (Int) -> Unit) {
+    val icons = listOf(Icons.Outlined.Home, Icons.Outlined.Slideshow, Icons.Outlined.ChatBubbleOutline, Icons.Outlined.Search)
+    Box(Modifier.fillMaxWidth().background(Bg).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(66.dp).clip(RoundedCornerShape(33.dp)).background(Color(0xFF0B0E1A))
+                .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(33.dp)).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            icons.forEachIndexed { i, ic ->
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().padding(vertical = 7.dp).clip(RoundedCornerShape(26.dp))
+                        .background(if (tab == i) Color(0xFF23263A) else Color.Transparent).clickable { onTab(i) },
+                    contentAlignment = Alignment.Center
+                ) { Icon(ic, contentDescription = null, tint = Color.White, modifier = Modifier.size(27.dp)) }
+            }
+            Column(
+                Modifier.weight(1f).fillMaxHeight().padding(vertical = 5.dp).clip(RoundedCornerShape(26.dp))
+                    .background(if (tab == 4) Color(0xFF23263A) else Color.Transparent).clickable { onTab(4) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+            ) {
+                Box(Modifier.size(30.dp).clip(CircleShape).background(Card), contentAlignment = Alignment.Center) {
+                    Text((me?.name ?: "").trim().take(1).uppercase(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    AsyncImage(model = me?.let { Api.avatarUrl(it.did) }, contentDescription = "Profile", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
+                }
+                Text((me?.name ?: "").trim().split(" ").firstOrNull() ?: "", color = Color.White, fontSize = 10.sp, maxLines = 1)
             }
         }
     }
