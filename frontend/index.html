@@ -250,6 +250,13 @@ html,body{overflow-x:hidden;max-width:100%}
 .wrap{padding:0 18px}h1{font-size:44px}h2{font-size:30px}
 .strip div{padding:20px}
 }
+#gl{position:fixed;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
+#gl.on{opacity:.9}
+@media(max-width:1000px){
+.js .r{transform:perspective(900px) translateY(34px) rotateX(18deg) scale(.95);transform-origin:50% 100%}
+.js .r.in{transform:none}
+.chips,.glowb,.ring,.track,.mbar,.cur{will-change:transform}
+}
 </style>
 <script>document.documentElement.className='js'</script>
 <script type="application/ld+json">
@@ -269,7 +276,7 @@ html,body{overflow-x:hidden;max-width:100%}
 </script>
 </head>
 <body>
-<div id="intro" aria-hidden="true"><div class="ld"><b>MILAN</b></div></div><div class="blob b1"></div><div class="blob b2"></div><div class="cur" aria-hidden="true"></div><div class="bgfx"></div><div class="grid-bg"></div><canvas id="net" aria-hidden="true"></canvas><div class="spot" aria-hidden="true"></div><div class="prog" aria-hidden="true"></div>
+<div id="intro" aria-hidden="true"><div class="ld"><b>MILAN</b></div></div><div class="blob b1"></div><div class="blob b2"></div><div class="cur" aria-hidden="true"></div><div class="bgfx"></div><canvas id="gl" aria-hidden="true"></canvas><div class="grid-bg"></div><canvas id="net" aria-hidden="true"></canvas><div class="spot" aria-hidden="true"></div><div class="prog" aria-hidden="true"></div>
 <header class="top"><div class="wrap">
 <a class="brand" href="/" title="Reload MILAN" onclick="event.preventDefault();window.scrollTo(0,0);location.reload()"><img src="/assets/favicon-96x96.png?v=6" alt="MILAN logo">MILAN</a>
 <nav class="links"><a href="#web5">Web5</a><a href="#did">DID</a><a href="#dwn">DWN</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#privacy">Privacy</a><a class="pill" data-apk href="https://github.com/Scrupulous-boy/MILAN/releases/latest">Download</a></nav>
@@ -612,6 +619,39 @@ var q=document.querySelector('.qr'),b1=document.querySelector('.b1');
 addEventListener('deviceorientation',function(e){if(e.gamma==null)return;var gx=Math.max(-20,Math.min(20,e.gamma)),gy=Math.max(-20,Math.min(20,(e.beta||0)-45));
 if(q)q.style.transform='perspective(700px) rotateY('+(gx*.9)+'deg) rotateX('+(-gy*.7)+'deg)';if(b1)b1.style.translate=(gx*4)+'px '+(gy*4)+'px'},{passive:true});}
 }
+})();
+</script>
+<script>
+(function(){
+var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+var mobile=window.matchMedia&&(matchMedia('(max-width:1000px)').matches||!matchMedia('(pointer:fine)').matches);
+var c=document.getElementById('gl');if(!c||reduce||!mobile)return;
+var g=c.getContext('webgl',{antialias:false,alpha:false,powerPreference:'low-power'});if(!g)return;
+var vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.0,1.0);}';
+var fs='precision mediump float;uniform vec2 r;uniform float t;uniform float sc;uniform vec3 tc;'+
+'void main(){vec2 uv=gl_FragCoord.xy/r;vec2 p=uv*3.0+vec2(0.0,sc*0.0006);'+
+'for(int i=1;i<5;i++){float f=float(i);p+=vec2(0.6/f*sin(f*p.y+t*0.35+0.3*f),0.5/f*cos(f*p.x+t*0.3+0.2*f));}'+
+'float v=0.5+0.5*sin(p.x+p.y);vec3 col=vec3(0.02,0.055,0.17);'+
+'col=mix(col,vec3(0.49,0.23,0.93),smoothstep(0.35,1.0,v)*0.55);'+
+'col=mix(col,vec3(0.02,0.71,0.83),smoothstep(0.6,1.0,0.5+0.5*sin(p.x*1.3-p.y*0.7+t*0.2))*0.35);'+
+'float age=t-tc.z;float d=length((gl_FragCoord.xy-tc.xy)/r.y);'+
+'float ring=exp(-pow((d-age*0.55)*14.0,2.0))*exp(-age*1.4);col+=vec3(0.55,0.75,1.0)*ring*0.7;'+
+'col*=0.6+0.4*uv.y;gl_FragColor=vec4(col,1.0);}';
+function sh(type,src){var o=g.createShader(type);g.shaderSource(o,src);g.compileShader(o);return g.getShaderParameter(o,g.COMPILE_STATUS)?o:null}
+var a=sh(g.VERTEX_SHADER,vs),b=sh(g.FRAGMENT_SHADER,fs);if(!a||!b)return;
+var pr=g.createProgram();g.attachShader(pr,a);g.attachShader(pr,b);g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))return;g.useProgram(pr);
+var buf=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,buf);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);
+var loc=g.getAttribLocation(pr,'p');g.enableVertexAttribArray(loc);g.vertexAttribPointer(loc,2,g.FLOAT,false,0,0);
+var uR=g.getUniformLocation(pr,'r'),uT=g.getUniformLocation(pr,'t'),uS=g.getUniformLocation(pr,'sc'),uC=g.getUniformLocation(pr,'tc');
+var Q=0.5,t0=performance.now(),tc=[-9999,-9999,-99],run=false;
+function rs(){c.width=Math.max(1,Math.floor(innerWidth*Q));c.height=Math.max(1,Math.floor(innerHeight*Q));g.viewport(0,0,c.width,c.height)}
+rs();addEventListener('resize',rs);
+addEventListener('pointerdown',function(e){tc=[e.clientX*Q,(innerHeight-e.clientY)*Q,(performance.now()-t0)/1000]},{passive:true});
+function frame(){if(document.hidden){run=false;return}var t=(performance.now()-t0)/1000;
+g.uniform2f(uR,c.width,c.height);g.uniform1f(uT,t);g.uniform1f(uS,window.scrollY||0);g.uniform3f(uC,tc[0],tc[1],tc[2]);
+g.drawArrays(g.TRIANGLE_STRIP,0,4);requestAnimationFrame(frame)}
+function start(){if(!run){run=true;requestAnimationFrame(frame)}}
+document.addEventListener('visibilitychange',start);start();c.classList.add('on');
 })();
 </script>
 </body>
