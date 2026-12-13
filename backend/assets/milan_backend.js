@@ -59,7 +59,27 @@ function spAvatarUrl(did, spaceId) {
   var v = pfAvatarVer[String(spaceId)];
   return v ? "/api/social/avatar/" + did + "?v=" + encodeURIComponent(v) : "";
 }
+/* MILAN-REEL-LINK: shared reel links open the app, or the download page when the app is not installed */
+app.get(["/r/:id", "/api/reel/:id"], function (req, res) {
+  var id = String(req.params.id || "");
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) return res.status(404).type("text").send("Not found");
+  var n = crypto.randomBytes(12).toString("hex"), dl = "https://milanlife.in/?get=android", url = "https://milanlife.in" + req.path;
+  var intent = "intent://reel/" + id + "#Intent;scheme=milanlife;package=life.milan.app;S.browser_fallback_url=" + encodeURIComponent(dl) + ";end";
+  res.set("Cache-Control", "public, max-age=300");
+  res.set("Content-Security-Policy", "default-src 'none'; img-src https://milanlife.in data:; style-src 'unsafe-inline'; script-src 'nonce-" + n + "'");
+  res.type("html").send('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MILAN Reel</title>'
+    + '<meta property="og:site_name" content="MILAN LIFE"><meta property="og:type" content="video.other"><meta property="og:title" content="MILAN Reel"><meta property="og:description" content="Watch this reel on MILAN, the Web5 social app.">'
+    + '<meta property="og:image" content="https://milanlife.in/assets/og-milan-life.png?v=2"><meta property="og:url" content="' + url + '"><meta name="twitter:card" content="summary_large_image"><meta name="robots" content="noindex"><link rel="icon" href="https://milanlife.in/assets/favicon-48x48.png">'
+    + '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 30% 20%,#2a1460,#050E2B 60%);color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center}main{padding:28px;max-width:380px}'
+    + '.logo{width:84px;height:84px;border-radius:50%;box-shadow:0 0 0 6px rgba(124,58,237,.18),0 0 50px rgba(6,182,212,.35);animation:p 2.4s ease-in-out infinite}@keyframes p{50%{transform:scale(1.06)}}'
+    + 'h1{font-size:22px;margin:18px 0 6px}p{color:#94A3B8;margin:0 0 22px;font-size:14px}a{display:block;margin:10px 0;padding:14px;border-radius:14px;font-weight:700;font-size:15px;text-decoration:none;color:#fff}'
+    + '.b1{background:linear-gradient(90deg,#7C3AED,#6366F1,#06B6D4)}.b2{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}</style></head><body><main>'
+    + '<img class="logo" src="https://milanlife.in/assets/favicon-192x192.png" alt="MILAN"><h1>MILAN Reel</h1><p id="msg">Opening in the MILAN app...</p>'
+    + '<a class="b1" id="open" href="' + intent + '">Open in MILAN app</a><a class="b2" href="' + dl + '">Download MILAN for Android</a></main>'
+    + '<script nonce="' + n + '">(function(){if(/Android/i.test(navigator.userAgent)){setTimeout(function(){location.href=document.getElementById("open").href},250)}else{document.getElementById("msg").textContent="MILAN is available for Android. Download it to watch this reel.";document.getElementById("open").style.display="none"}})();</script></body></html>');
+});
 app.get(["/social/avatar/:did", "/api/social/avatar/:did", "/api/avatar/:did"], async function (req, res) {
+  if (String(req.params.did) === "did:milan:204304d6531908fb7511f68df9072881") { res.set("Cache-Control", "public, max-age=86400"); return res.sendFile(require("path").resolve(__dirname, "../../frontend/assets/favicon-512x512.png")); }
   try {
     var did = String(req.params.did || "");
     if (!SP_DID.test(did)) return res.status(400).end();
