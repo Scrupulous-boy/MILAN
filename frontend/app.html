@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script>/*VIDEO-ATTR-GUARD v2: stop scripts fighting over video attributes*/(function(){try{var P=Element.prototype,sa=P.setAttribute;
+<head><script>/*DESK-FRAME v1: wide desktop screens show the phone app centered*/(function(){try{if(window.top===window&&innerWidth>=900&&matchMedia("(hover:hover) and (pointer:fine)").matches&&!/[?&](desk|frame)=1/.test(location.search)){document.documentElement.style.display="none";location.replace("/desk.html"+location.search+location.hash)}}catch(e){}})();</script><script>/*VIDEO-ATTR-GUARD v2: stop scripts fighting over video attributes*/(function(){try{var P=Element.prototype,sa=P.setAttribute;
 function mine(e){return !!(e.closest&&e.closest('#mhr,#migp2'))}
 P.setAttribute=function(n,v){if(this.tagName==='VIDEO'){var k=String(n).toLowerCase();if(this.getAttribute(k)===String(v))return;if(k==='controls'&&mine(this))return}return sa.apply(this,arguments)};var ra=P.removeAttribute;P.removeAttribute=function(n){if(this.tagName==='VIDEO'){var k=String(n).toLowerCase();if(k==='controlslist'||k==='disablepictureinpicture')return;if(!this.hasAttribute(k))return}return ra.apply(this,arguments)};
 var d=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'controls');
