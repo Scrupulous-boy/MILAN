@@ -83,6 +83,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
     var shown by remember { mutableStateOf<Post?>(null) }
     var info by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf(false) }
+    var composing by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     LaunchedEffect(did, reload) {
         try {
@@ -120,6 +121,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (isMe) {
+                        ProfileButton("New post", Modifier.weight(1f), primary = true) { composing = true }
                         ProfileButton("Edit profile", Modifier.weight(1f)) { editing = true }
                         ProfileButton("Share profile", Modifier.weight(1f)) {
                             ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Join me on MILAN: https://milanlife.in"), "Share"))
@@ -183,6 +185,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
     shown?.let { p ->
         PostViewer(p, canDelete = isMe, onClose = { shown = null }, onDeleted = { posts = posts.filter { it.id != p.id }; shown = null; reload++ })
     }
+    if (composing) Composer(onClose = { composing = false }, onPosted = { composing = false; reload++ })
     info?.let { msg -> AlertDialog(onDismissRequest = { info = null }, confirmButton = { TextButton(onClick = { info = null }) { Text("OK") } }, text = { Text(msg) }) }
     if (editing) {
         var v by remember { mutableStateOf(displayName) }

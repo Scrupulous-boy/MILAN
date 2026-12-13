@@ -40,7 +40,7 @@ fun SettingsScreen(onAuthFail: () -> Unit, onLogout: () -> Unit, onBack: () -> U
     BackHandler { goBack() }
     val title = when (page) {
         "account" -> "Account"; "password" -> "Password"; "blocked" -> "Blocked accounts"
-        "data" -> "Your data"; "delete" -> "Delete account"; "about" -> "About MILAN"; else -> "Settings"
+        "data" -> "Your data"; "delete" -> "Delete account"; "about" -> "About MILAN"; "privacy" -> "Privacy"; "notif" -> "Notifications"; else -> "Settings"
     }
     Column(Modifier.fillMaxSize().background(Bg)) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -51,6 +51,8 @@ fun SettingsScreen(onAuthFail: () -> Unit, onLogout: () -> Unit, onBack: () -> U
             "account" -> AccountSettings(onAuthFail)
             "password" -> PasswordSettings(onAuthFail)
             "blocked" -> BlockedSettings(onAuthFail)
+            "privacy" -> PrivacySettings(onAuthFail)
+            "notif" -> NotifSettings(onAuthFail)
             "data", "delete", "about" -> InfoSettings(page)
             else -> SettingsHome(onLogout) { page = it }
         }
@@ -75,6 +77,8 @@ private fun SettingsHome(onLogout: () -> Unit, open: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         SettingRow(Icons.Outlined.Person, "Account") { open("account") }
         SettingRow(Icons.Outlined.Lock, "Password") { open("password") }
+        SettingRow(Icons.Outlined.Shield, "Privacy") { open("privacy") }
+        SettingRow(Icons.Outlined.Notifications, "Notifications") { open("notif") }
         SettingRow(Icons.Outlined.Block, "Blocked accounts") { open("blocked") }
         SettingRow(Icons.Outlined.Download, "Your data") { open("data") }
         SettingRow(Icons.Outlined.DeleteForever, "Delete account") { open("delete") }
@@ -116,10 +120,12 @@ private fun AccountSettings(onAuthFail: () -> Unit) {
     LaunchedEffect(Unit) {
         try {
             val s = Api.settingsRaw()
-            val a = s.optJSONObject("account") ?: s
-            name = a.pick("display_name", "displayName", "name"); user = a.pick("username")
-            bio = a.pick("bio"); web = a.pick("website"); lang = a.pick("language").ifEmpty { "en-US" }
-            found = listOf("username", "bio", "website").filter { a.has(it) }.toSet()
+            val a = s.optJSONObject("account") ?: JSONObject()
+            val pr = s.optJSONObject("profile") ?: JSONObject()
+            name = pr.pick("display_name", "displayName", "name").ifEmpty { try { Api.me().name } catch (e: Exception) { "" } }
+            user = a.pick("username"); bio = pr.pick("bio"); web = pr.pick("website", "url")
+            lang = a.pick("language").ifEmpty { "en-US" }
+            found = setOf("username", "bio", "website")
         } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { msg = niceErr(e, "Could not load your settings.") }
         loaded = true
     }
@@ -229,5 +235,74 @@ private fun InfoSettings(page: String) {
                 Text("milanlife.in", color = Color(0xFFC4B5FD))
             }
         }
+    }
+}
+
+@Composable
+private fun ToggleRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Switch(checked = on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = Purple))
+    }
+}
+
+private fun niceKey(k: String): String = k.replace(Regex("([a-z])([A-Z])"), "$1 $2").replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+
+@Composable
+private fun PrivacySettings(onAuthFail: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val keys = listOf("showInPeopleDiscovery" to "Show me in People", "showActivityStatus" to "Show when I am active", "searchableByEmail" to "Let people find me by email")
+    var vals by remember { mutableStateOf<Map<String, Boolean>?>(null) }
+    var msg by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        vals = try {
+            val p = Api.settingsRaw().optJSONObject("privacy") ?: JSONObject()
+            keys.associate { (k, _) -> k to p.optBoolean(k, k != "searchableByEmail") }
+        } catch (e: AuthException) { onAuthFail(); emptyMap() } catch (e: Exception) { msg = niceErr(e, "Could not load privacy settings."); emptyMap() }
+    }
+    val v = vals
+    if (v == null) { Busy(); return }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        keys.forEach { (k, label) ->
+            ToggleRow(label, v[k] == true) { nv ->
+                val before = vals ?: emptyMap()
+                vals = before + (k to nv)
+                scope.launch {
+                    try { Api.savePrivacy(JSONObject().put(k, nv)); msg = "Saved." }
+                    catch (e: AuthException) { onAuthFail() } catch (e: Exception) { vals = before; msg = niceErr(e, "Could not save.") }
+                }
+            }
+        }
+        if (msg.isNotEmpty()) Text(msg, color = if (msg == "Saved.") Ok else Bad, modifier = Modifier.padding(top = 10.dp))
+    }
+}
+
+@Composable
+private fun NotifSettings(onAuthFail: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var vals by remember { mutableStateOf<Map<String, Boolean>?>(null) }
+    var msg by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        vals = try {
+            val n = Api.settingsRaw().optJSONObject("notifications") ?: JSONObject()
+            n.keys().asSequence().toList().sorted().associateWith { n.optBoolean(it) }
+        } catch (e: AuthException) { onAuthFail(); emptyMap() } catch (e: Exception) { msg = niceErr(e, "Could not load notification settings."); emptyMap() }
+    }
+    val v = vals
+    if (v == null) { Busy(); return }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        if (v.isEmpty()) Text("Notification options appear here after you set them once in Settings on milanlife.in.", color = Muted)
+        v.forEach { (k, on) ->
+            ToggleRow(niceKey(k), on) { nv ->
+                val before = vals ?: emptyMap()
+                val next = before + (k to nv)
+                vals = next
+                scope.launch {
+                    try { val o = JSONObject(); next.forEach { (kk, vv) -> o.put(kk, vv) }; Api.saveNotifs(o); msg = "Saved." }
+                    catch (e: AuthException) { onAuthFail() } catch (e: Exception) { vals = before; msg = niceErr(e, "Could not save.") }
+                }
+            }
+        }
+        if (msg.isNotEmpty()) Text(msg, color = if (msg == "Saved.") Ok else Bad, modifier = Modifier.padding(top = 10.dp))
     }
 }

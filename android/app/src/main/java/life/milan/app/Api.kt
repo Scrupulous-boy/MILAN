@@ -1,5 +1,7 @@
 package life.milan.app
 
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -214,6 +216,44 @@ object Api {
     suspend fun blocked(): JSONArray = JSONObject(call("/api/settings/blocking")).optJSONArray("blocked") ?: JSONArray()
     suspend fun block(v: String) { val t = v.trim(); call("/api/settings/blocking", "POST", JSONObject().put(if (t.startsWith("did:")) "did" else "email", t)) }
     suspend fun unblock(id: String) { call("/api/settings/blocking/" + enc(id), "DELETE") }
+
+    suspend fun savePrivacy(o: JSONObject) { call("/api/settings/privacy", "PUT", o) }
+    suspend fun saveNotifs(o: JSONObject) { call("/api/settings/notifications", "PUT", o) }
+
+    suspend fun createPost(text: String, mode: String, mime: String?, size: Long, name: String, story: Boolean): Pair<String, String?> {
+        val b = JSONObject().put("text", text).put("accessMode", mode)
+        if (mime != null) b.put("media", JSONObject().put("mime", mime).put("size", size).put("name", name)).put("story", story)
+        val o = JSONObject(call("/api/posts", "POST", b))
+        return o.optString("id") to (if (o.isNull("upload")) null else o.optString("upload").ifEmpty { null })
+    }
+
+    private val upClient = okhttp3.OkHttpClient.Builder()
+        .writeTimeout(15, java.util.concurrent.TimeUnit.MINUTES).readTimeout(3, java.util.concurrent.TimeUnit.MINUTES).build()
+
+    suspend fun uploadMedia(ctx: android.content.Context, path: String, uri: android.net.Uri, mime: String, size: Long, progress: (Float) -> Unit) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val body = object : okhttp3.RequestBody() {
+                override fun contentType(): okhttp3.MediaType? = mime.toMediaTypeOrNull()
+                override fun contentLength(): Long = size
+                override fun writeTo(sink: okio.BufferedSink) {
+                    val inp = ctx.contentResolver.openInputStream(uri) ?: throw java.io.IOException("Could not read the file.")
+                    inp.use {
+                        val buf = ByteArray(64 * 1024); var done = 0L
+                        while (true) {
+                            val n = it.read(buf); if (n < 0) break
+                            sink.write(buf, 0, n); done += n
+                            progress((done.toFloat() / size.toFloat()).coerceIn(0f, 1f))
+                        }
+                    }
+                }
+            }
+            val req = okhttp3.Request.Builder().url("https://milanlife.in" + path).put(body).header("Authorization", "Bearer " + (token)).build()
+            upClient.newCall(req).execute().use { r ->
+                if (r.code == 401) throw Exception("Please sign in again.")
+                if (!r.isSuccessful) throw Exception(r.body?.string() ?: ("Upload failed (" + r.code + ")."))
+            }
+        }
+    }
 
     suspend fun postCount(did: String): Int = JSONObject(call("/api/posts/count?did=" + enc(did))).optInt("posts")
 }

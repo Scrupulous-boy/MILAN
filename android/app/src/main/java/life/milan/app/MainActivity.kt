@@ -5,18 +5,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.view.ViewGroup
-import android.webkit.PermissionRequest
-import android.webkit.ValueCallback
-import android.webkit.WebChromeClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import android.os.Bundle
 import android.webkit.CookieManager
-import android.webkit.WebResourceRequest
 import android.webkit.WebStorage
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -358,91 +352,8 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
     }
 }
 
-@Composable
-fun PeopleScreen(onAuthFail: () -> Unit) {
-    var all by remember { mutableStateOf<List<Person>>(emptyList()) }
-    var q by remember { mutableStateOf("") }
-    var err by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) {
-        try { all = Api.people() } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { err = e.message ?: "" }
-    }
-    Column(Modifier.fillMaxSize().background(Bg)) {
-        OutlinedTextField(
-            value = q, onValueChange = { q = it }, placeholder = { Text("Search people") },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }, singleLine = true,
-            shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(14.dp)
-        )
-        if (err.isNotEmpty()) Text(err, color = Muted, modifier = Modifier.padding(16.dp))
-        LazyColumn {
-            items(all.filter { q.isBlank() || it.name.contains(q, ignoreCase = true) }, key = { it.did }) { p ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AsyncImage(
-                        model = Api.avatarUrl(p.did), contentDescription = null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(48.dp).clip(CircleShape).background(Card)
-                    )
-                    Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                        Text(p.name.ifEmpty { "MILAN member" }, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        if (p.status.isNotEmpty() && p.status != "null") Text(p.status, color = Muted, fontSize = 12.sp)
-                    }
-                }
-            }
-        }
-    }
-}
 
-@Composable
-fun ProfileScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
-    var me by remember { mutableStateOf<Me?>(null) }
-    var posts by remember { mutableStateOf<List<Post>>(emptyList()) }
-    var count by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        try {
-            val m = Api.me(); me = m
-            posts = Api.posts("mine", 60).filter { !it.story }
-            count = try { Api.postCount(m.did) } catch (e: AuthException) { throw e } catch (e: Exception) { posts.size }
-        } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { }
-    }
-    Column(Modifier.fillMaxSize().background(Bg)) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(86.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))).padding(3.dp)) {
-                AsyncImage(
-                    model = me?.let { Api.avatarUrl(it.did) }, contentDescription = null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(CircleShape).background(Card)
-                )
-            }
-            Column(Modifier.padding(start = 18.dp).weight(1f)) {
-                Text(me?.name ?: "", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text("$count posts", color = Muted, modifier = Modifier.padding(top = 4.dp))
-            }
-            TextButton(onClick = onLogout) { Text("Log out", color = Muted) }
-        }
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3), horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxSize()
-        ) {
-            items(posts, key = { it.id }) { p ->
-                Box(Modifier.aspectRatio(0.75f).background(Color(0xFF151826))) {
-                    when {
-                        p.isImage -> AsyncImage(model = Api.mediaUrl(p), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                        p.isVideo -> Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(36.dp))
-                        else -> Text(p.text, color = Color.White, fontSize = 12.sp, maxLines = 5, modifier = Modifier.padding(8.dp))
-                    }
-                }
-            }
-        }
-    }
-}
 
-@Composable
-fun Placeholder(title: String, msg: String) {
-    Column(
-        Modifier.fillMaxSize().background(Bg).padding(28.dp),
-        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text(msg, color = Muted, modifier = Modifier.padding(top = 10.dp))
-    }
-}
 
 @Composable
 fun UpdateCheck() {
@@ -465,130 +376,4 @@ fun UpdateCheck() {
     )
 }
 
-@Composable
-fun WebLogin(onToken: (String) -> Unit) {
-    var loading by remember { mutableStateOf(true) }
-    var useNative by remember { mutableStateOf(false) }
-    var showHelp by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(8000); showHelp = true }
-    if (useNative) { LoginScreen(onToken); return }
-    val done = remember { booleanArrayOf(false) }
-    Box(Modifier.fillMaxSize().background(Bg)) {
-        AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
-            WebView(c).apply {
-                layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-                settings.useWideViewPort = true
-                settings.loadWithOverviewMode = true
-                setBackgroundColor(android.graphics.Color.parseColor("#090B14"))
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.userAgentString = settings.userAgentString + " MILANApp/" + BuildConfig.VERSION_NAME
-                fun grab(v: WebView) {
-                    v.evaluateJavascript("(function(){try{return localStorage.getItem('milan_token')||''}catch(e){return ''}})()") { r ->
-                        val t = (r ?: "").trim().removeSurrounding("\"")
-                        if (t.length > 20 && !done[0]) { done[0] = true; onToken(t) }
-                    }
-                }
-                webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean {
-                        val u = req.url
-                        val host = u.host ?: ""
-                        if (host.isNotEmpty() && !host.endsWith("milanlife.in")) {
-                            try { c.startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: Exception) { }
-                            return true
-                        }
-                        if ((u.path ?: "").startsWith("/app")) { grab(v); return true }
-                        return false
-                    }
-                    override fun onPageFinished(v: WebView, url: String) { loading = false; grab(v) }
-                }
-                loadUrl("$BASE/")
-            }
-        })
-        if (loading) CircularProgressIndicator(color = Purple, modifier = Modifier.align(Alignment.Center))
-        if (showHelp) TextButton(onClick = { useNative = true }, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)) { Text("Trouble signing in? Use quick login", color = Muted, fontSize = 13.sp) }
-    }
-}
 
-@Composable
-fun WebApp() {
-    val ctx = LocalContext.current
-    val activity = ctx as ComponentActivity
-    var loading by remember { mutableStateOf(true) }
-    var fileCb by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
-    var pendingPerm by remember { mutableStateOf<PermissionRequest?>(null) }
-    val injected = remember { booleanArrayOf(false) }
-    val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        val cb = fileCb; fileCb = null
-        cb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res.resultCode, res.data))
-    }
-    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
-        val req = pendingPerm; pendingPerm = null
-        if (req != null) { if (r.values.all { it }) req.grant(req.resources) else req.deny() }
-    }
-    val web = remember {
-        WebView(ctx).apply {
-            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            setBackgroundColor(android.graphics.Color.parseColor("#090B14"))
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = false
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
-            settings.userAgentString = settings.userAgentString + " MILANApp/" + BuildConfig.VERSION_NAME
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean {
-                    val u = req.url
-                    val host = u.host ?: ""
-                    val scheme = u.scheme ?: ""
-                    if ((scheme == "http" || scheme == "https") && host.endsWith("milanlife.in")) return false
-                    try { ctx.startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: Exception) { }
-                    return true
-                }
-                override fun onPageFinished(v: WebView, url: String) {
-                    loading = false
-                    val t = Api.token
-                    if (!injected[0] && t.isNotEmpty()) {
-                        injected[0] = true
-                        v.evaluateJavascript("(function(t){try{if(!localStorage.getItem('milan_token')){localStorage.setItem('milan_token',t);location.replace('/app.html');}}catch(e){}})('" + t + "')", null)
-                    }
-                    v.evaluateJavascript("(function(){try{return localStorage.getItem('milan_token')||''}catch(e){return ''}})()") { r ->
-                        val tok = (r ?: "").trim().removeSurrounding("\"")
-                        if (tok.length > 20 && tok != Api.token) Api.save(ctx, tok)
-                    }
-                }
-            }
-            webChromeClient = object : WebChromeClient() {
-                override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
-                    fileCb?.onReceiveValue(null)
-                    fileCb = cb
-                    return try { fileLauncher.launch(p.createIntent()); true } catch (e: Exception) { fileCb = null; false }
-                }
-                override fun onPermissionRequest(req: PermissionRequest) {
-                    val need = mutableListOf<String>()
-                    if (req.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) need.add(Manifest.permission.RECORD_AUDIO)
-                    if (req.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) need.add(Manifest.permission.CAMERA)
-                    if (need.isEmpty()) { req.deny(); return }
-                    if (need.all { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }) req.grant(req.resources)
-                    else { pendingPerm = req; permLauncher.launch(need.toTypedArray()) }
-                }
-            }
-            loadUrl("$BASE/")
-        }
-    }
-    val owner = LocalLifecycleOwner.current
-    DisposableEffect(owner) {
-        val obs = LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_PAUSE) web.onPause()
-            else if (e == Lifecycle.Event.ON_RESUME) web.onResume()
-        }
-        owner.lifecycle.addObserver(obs)
-        onDispose { owner.lifecycle.removeObserver(obs) }
-    }
-    BackHandler { if (web.canGoBack()) web.goBack() else activity.moveTaskToBack(true) }
-    Box(Modifier.fillMaxSize().background(Bg)) {
-        AndroidView(factory = { web }, modifier = Modifier.fillMaxSize())
-        if (loading) CircularProgressIndicator(color = Purple, modifier = Modifier.align(Alignment.Center))
-    }
-}
