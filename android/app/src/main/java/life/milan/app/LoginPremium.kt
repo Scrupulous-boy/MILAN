@@ -55,15 +55,19 @@ private fun LoginField(
     OutlinedTextField(
         value = value, onValueChange = onChange, singleLine = true,
         placeholder = { Text(placeholder, color = Muted, fontFamily = Sans) },
-        leadingIcon = { Icon(icon, contentDescription = null, tint = Color(0xFFA78BFA)) },
+        leadingIcon = {
+            Box(Modifier.padding(start = 6.dp).size(28.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x1F7C3AED)), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(16.dp))
+            }
+        },
         trailingIcon = {
             if (password) IconButton(onClick = onToggle) {
-                Icon(if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, contentDescription = if (shown) "Hide password" else "Show password", tint = Muted)
+                Icon(if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, contentDescription = if (shown) "Hide password" else "Show password", tint = Muted, modifier = Modifier.size(18.dp))
             }
         },
         visualTransformation = if (password && !shown) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = keyboard, keyboardActions = actions, shape = RoundedCornerShape(14.dp),
-        textStyle = TextStyle(fontFamily = Sans, fontSize = 16.sp),
+        textStyle = TextStyle(fontFamily = Sans, fontSize = 15.sp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Purple, unfocusedBorderColor = Color(0x33FFFFFF),
             focusedContainerColor = Color(0x0DFFFFFF), unfocusedContainerColor = Color(0x0DFFFFFF),
@@ -165,7 +169,12 @@ fun PremiumLogin(onToken: (String) -> Unit) {
                                 .background(if (tab == i) Brush.horizontalGradient(listOf(Purple, Color(0xFF6366F1))) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)))
                                 .clickable { tab = i; err = "" },
                             contentAlignment = Alignment.Center
-                        ) { Text(label, color = if (tab == i) Color.White else Muted, fontWeight = FontWeight.SemiBold, fontFamily = Sans) }
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(if (i == 0) Icons.Outlined.Login else Icons.Outlined.PersonAdd, contentDescription = null, tint = if (tab == i) Color.White else Muted, modifier = Modifier.size(15.dp))
+                                Text(label, color = if (tab == i) Color.White else Muted, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = Sans, modifier = Modifier.padding(start = 6.dp))
+                            }
+                        }
                     }
                 }
                 Crossfade(targetState = tab, animationSpec = tween(250), label = "auth") { t -> Column(Modifier.fillMaxWidth()) { if (t == 0) {
@@ -207,7 +216,7 @@ fun PremiumLogin(onToken: (String) -> Unit) {
                         .background(Color(0x0D7C3AED)).clickable { didInfo = true },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
                 ) {
-                    Icon(Icons.Outlined.Fingerprint, contentDescription = null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(22.dp))
+                    Icon(Icons.Outlined.Fingerprint, contentDescription = null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(18.dp))
                     Text("Sign in with DID", color = Color.White, fontWeight = FontWeight.SemiBold, fontFamily = Sans, modifier = Modifier.padding(start = 10.dp))
                 }
             }
