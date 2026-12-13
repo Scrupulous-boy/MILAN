@@ -1,0 +1,328 @@
+package life.milan.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
+
+val Bg = Color(0xFF090B14)
+val Purple = Color(0xFF7C3AED)
+val Cyan = Color(0xFF06B6D4)
+val Muted = Color(0xFF94A3B8)
+val Card = Color(0xFF1A1D2E)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Api.load(this)
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Purple, background = Bg, surface = Bg)) { Root() }
+        }
+    }
+}
+
+@Composable
+fun Root() {
+    val ctx = LocalContext.current
+    var loggedIn by remember { mutableStateOf(Api.token.isNotEmpty()) }
+    val logout: () -> Unit = { Api.save(ctx, ""); loggedIn = false }
+    Surface(Modifier.fillMaxSize(), color = Bg) {
+        if (!loggedIn) LoginScreen { t -> Api.save(ctx, t); loggedIn = true }
+        else MainScreen(onAuthFail = logout, onLogout = logout)
+    }
+}
+
+@Composable
+fun LoginScreen(onToken: (String) -> Unit) {
+    var email by remember { mutableStateOf("") }
+    var pass by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    Column(
+        Modifier.fillMaxSize().background(Bg).padding(28.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("MILAN", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text("Your Space. Your People.", color = Muted, modifier = Modifier.padding(top = 4.dp, bottom = 32.dp))
+        OutlinedTextField(
+            value = email, onValueChange = { email = it.trim() }, label = { Text("Email") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = pass, onValueChange = { pass = it }, label = { Text("Password") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth()
+        )
+        if (err.isNotEmpty()) Text(err, color = Color(0xFFF87171), modifier = Modifier.padding(top = 12.dp))
+        Spacer(Modifier.height(20.dp))
+        Button(
+            onClick = {
+                if (!busy) {
+                    busy = true; err = ""
+                    scope.launch {
+                        try { onToken(Api.login(email, pass)) } catch (e: Exception) { err = e.message ?: "Login failed" }
+                        busy = false
+                    }
+                }
+            },
+            enabled = email.isNotEmpty() && pass.isNotEmpty() && !busy,
+            modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)
+        ) { Text(if (busy) "Signing in..." else "Log in", fontWeight = FontWeight.SemiBold) }
+    }
+}
+
+@Composable
+fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    BackHandler(enabled = tab != 0) { tab = 0 }
+    val tabs = listOf(
+        Icons.Filled.Home to "Home", Icons.Filled.Slideshow to "Reels", Icons.Filled.ChatBubble to "Messages",
+        Icons.Filled.Search to "Search", Icons.Filled.Person to "Profile"
+    )
+    Scaffold(containerColor = Bg, bottomBar = {
+        NavigationBar(containerColor = Color(0xFF0D1020)) {
+            tabs.forEachIndexed { i, (icon, label) ->
+                NavigationBarItem(
+                    selected = tab == i, onClick = { tab = i },
+                    icon = { Icon(icon, contentDescription = label) },
+                    label = { Text(label, fontSize = 11.sp) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color.White, selectedTextColor = Color.White,
+                        indicatorColor = Purple.copy(alpha = 0.35f), unselectedIconColor = Muted, unselectedTextColor = Muted
+                    )
+                )
+            }
+        }
+    }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad)) {
+            ReelsScreen(active = tab <= 1, showHeader = tab == 0, onAuthFail = onAuthFail)
+            when (tab) {
+                2 -> Placeholder("Messages", "Messages are coming to the app soon. Use milanlife.in for chats meanwhile.")
+                3 -> PeopleScreen(onAuthFail)
+                4 -> ProfileScreen(onAuthFail, onLogout)
+            }
+        }
+    }
+}
+
+@Composable
+fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
+    val ctx = LocalContext.current
+    val activeNow by rememberUpdatedState(active)
+    var reels by remember { mutableStateOf<List<Post>>(emptyList()) }
+    var err by remember { mutableStateOf("") }
+    var muted by remember { mutableStateOf(true) }
+    val player = remember { ExoPlayer.Builder(ctx).build().apply { repeatMode = Player.REPEAT_MODE_ONE; volume = 0f } }
+    DisposableEffect(Unit) { onDispose { player.release() } }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val obs = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_PAUSE) player.pause()
+            else if (e == Lifecycle.Event.ON_RESUME && activeNow) player.play()
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    LaunchedEffect(Unit) {
+        try { reels = Api.posts("public", 50).filter { it.isVideo && !it.story } }
+        catch (e: AuthException) { onAuthFail() }
+        catch (e: Exception) { err = e.message ?: "Could not load reels" }
+    }
+    LaunchedEffect(reels) {
+        if (reels.isNotEmpty()) { player.setMediaItems(reels.map { MediaItem.fromUri(Api.mediaUrl(it)) }); player.prepare() }
+    }
+    val pager = rememberPagerState { reels.size }
+    LaunchedEffect(pager.currentPage, reels.size) {
+        if (reels.isNotEmpty()) { player.seekToDefaultPosition(pager.currentPage); player.playWhenReady = activeNow }
+    }
+    LaunchedEffect(active) { player.playWhenReady = active }
+    LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        if (reels.isEmpty()) {
+            Text(if (err.isNotEmpty()) err else "Loading reels...", color = Muted, modifier = Modifier.align(Alignment.Center))
+        } else {
+            VerticalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+                val p = reels[page]
+                val scope = rememberCoroutineScope()
+                var liked by remember(p.id) { mutableStateOf(p.liked) }
+                var likes by remember(p.id) { mutableIntStateOf(p.likes) }
+                val doLike: () -> Unit = {
+                    scope.launch { try { val r = Api.like(p.id); liked = r.first; likes = r.second } catch (e: Exception) { } }
+                }
+                Box(Modifier.fillMaxSize().pointerInput(p.id) {
+                    detectTapGestures(
+                        onTap = { player.playWhenReady = !player.playWhenReady },
+                        onDoubleTap = { if (!liked) doLike() }
+                    )
+                }) {
+                    if (page == pager.currentPage) {
+                        AndroidView(
+                            factory = { c -> PlayerView(c).apply { useController = false; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; this.player = player } },
+                            update = { it.player = player }, modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 84.dp, bottom = 18.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AsyncImage(
+                                model = Api.avatarUrl(p.did), contentDescription = null, contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(34.dp).clip(CircleShape).background(Card)
+                            )
+                            Text(p.name.ifEmpty { "MILAN" }, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
+                        }
+                        if (p.text.isNotEmpty()) Text(p.text, color = Color.White, maxLines = 2, modifier = Modifier.padding(top = 8.dp))
+                    }
+                    Column(
+                        Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        IconButton(onClick = doLike) {
+                            Icon(
+                                if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = "Like",
+                                tint = if (liked) Color(0xFFEF4444) else Color.White, modifier = Modifier.size(30.dp)
+                            )
+                        }
+                        Text("$likes", color = Color.White, fontSize = 13.sp)
+                        Spacer(Modifier.height(14.dp))
+                        IconButton(onClick = { muted = !muted }) {
+                            Icon(if (muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp, contentDescription = "Sound", tint = Color.White)
+                        }
+                    }
+                }
+            }
+        }
+        if (showHeader) {
+            Text("MILAN", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart).padding(16.dp))
+        }
+    }
+}
+
+@Composable
+fun PeopleScreen(onAuthFail: () -> Unit) {
+    var all by remember { mutableStateOf<List<Person>>(emptyList()) }
+    var q by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        try { all = Api.people() } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { err = e.message ?: "" }
+    }
+    Column(Modifier.fillMaxSize().background(Bg)) {
+        OutlinedTextField(
+            value = q, onValueChange = { q = it }, placeholder = { Text("Search people") },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }, singleLine = true,
+            shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(14.dp)
+        )
+        if (err.isNotEmpty()) Text(err, color = Muted, modifier = Modifier.padding(16.dp))
+        LazyColumn {
+            items(all.filter { q.isBlank() || it.name.contains(q, ignoreCase = true) }, key = { it.did }) { p ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AsyncImage(
+                        model = Api.avatarUrl(p.did), contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(48.dp).clip(CircleShape).background(Card)
+                    )
+                    Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                        Text(p.name.ifEmpty { "MILAN member" }, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        if (p.status.isNotEmpty() && p.status != "null") Text(p.status, color = Muted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProfileScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
+    var me by remember { mutableStateOf<Me?>(null) }
+    var posts by remember { mutableStateOf<List<Post>>(emptyList()) }
+    var count by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        try {
+            val m = Api.me(); me = m
+            posts = Api.posts("mine", 60).filter { !it.story }
+            count = try { Api.postCount(m.did) } catch (e: AuthException) { throw e } catch (e: Exception) { posts.size }
+        } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { }
+    }
+    Column(Modifier.fillMaxSize().background(Bg)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(86.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))).padding(3.dp)) {
+                AsyncImage(
+                    model = me?.let { Api.avatarUrl(it.did) }, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape).background(Card)
+                )
+            }
+            Column(Modifier.padding(start = 18.dp).weight(1f)) {
+                Text(me?.name ?: "", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("$count posts", color = Muted, modifier = Modifier.padding(top = 4.dp))
+            }
+            TextButton(onClick = onLogout) { Text("Log out", color = Muted) }
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3), horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxSize()
+        ) {
+            items(posts, key = { it.id }) { p ->
+                Box(Modifier.aspectRatio(0.75f).background(Color(0xFF151826))) {
+                    when {
+                        p.isImage -> AsyncImage(model = Api.mediaUrl(p), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        p.isVideo -> Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(36.dp))
+                        else -> Text(p.text, color = Color.White, fontSize = 12.sp, maxLines = 5, modifier = Modifier.padding(8.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Placeholder(title: String, msg: String) {
+    Column(
+        Modifier.fillMaxSize().background(Bg).padding(28.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(msg, color = Muted, modifier = Modifier.padding(top = 10.dp))
+    }
+}

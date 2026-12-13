@@ -1,0 +1,102 @@
+package life.milan.app
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+
+const val BASE = "https://milanlife.in"
+
+class AuthException : Exception("Please sign in again.")
+
+data class Post(
+    val id: String, val did: String, val name: String, val text: String, val accessMode: String,
+    val mime: String, val mediaUrl: String, val likes: Int, val liked: Boolean, val comments: Int, val story: Boolean
+) {
+    val isVideo get() = mime.startsWith("video/")
+    val isImage get() = mime.startsWith("image/")
+}
+
+data class Person(val did: String, val name: String, val status: String)
+data class Me(val name: String, val did: String, val email: String)
+
+object Api {
+    private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
+    var token: String = ""
+
+    fun load(ctx: Context) { token = ctx.getSharedPreferences("milan", Context.MODE_PRIVATE).getString("token", "") ?: "" }
+    fun save(ctx: Context, t: String) { token = t; ctx.getSharedPreferences("milan", Context.MODE_PRIVATE).edit().putString("token", t).apply() }
+    private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+
+    private suspend fun call(path: String, method: String = "GET", body: JSONObject? = null, auth: Boolean = true): String =
+        withContext(Dispatchers.IO) {
+            val b = Request.Builder().url(BASE + path)
+            if (auth && token.isNotEmpty()) b.header("Authorization", "Bearer $token")
+            if (method == "GET") b.get() else b.method(method, (body ?: JSONObject()).toString().toRequestBody(jsonType))
+            http.newCall(b.build()).execute().use { r ->
+                val s = r.body?.string() ?: ""
+                if (r.code == 401) throw AuthException()
+                if (!r.isSuccessful) throw Exception(errorText(s) ?: "Server error ${r.code}")
+                s
+            }
+        }
+
+    private fun errorText(s: String): String? = try { JSONObject(s).optString("error").ifEmpty { null } } catch (e: Exception) { null }
+
+    suspend fun login(email: String, password: String): String {
+        val o = JSONObject(call("/api/auth/login", "POST", JSONObject().put("email", email).put("password", password), auth = false))
+        return listOf("token", "accessToken", "jwt").map { o.optString(it) }.firstOrNull { it.isNotEmpty() }
+            ?: throw Exception("Login failed")
+    }
+
+    suspend fun me(): Me {
+        val o = JSONObject(call("/api/auth/me"))
+        return Me(o.optString("name"), o.optString("did"), o.optString("email"))
+    }
+
+    suspend fun posts(scope: String, limit: Int = 30): List<Post> {
+        val a = JSONObject(call("/api/posts?scope=$scope&limit=$limit")).optJSONArray("items") ?: JSONArray()
+        return (0 until a.length()).map { parsePost(a.getJSONObject(it)) }
+    }
+
+    private fun parsePost(p: JSONObject): Post {
+        val m = p.optJSONObject("media")
+        return Post(
+            p.optString("id"), p.optString("did"), p.optString("name"), p.optString("text"), p.optString("accessMode"),
+            m?.optString("mime") ?: "", m?.optString("url") ?: "", p.optInt("likes"), p.optBoolean("liked"),
+            p.optInt("comments"), p.optBoolean("story")
+        )
+    }
+
+    fun mediaUrl(p: Post): String {
+        if (p.accessMode == "public" && p.isVideo) return "$BASE/api/m/${p.id}.mp4"
+        if (p.mediaUrl.isEmpty()) return ""
+        val u = if (p.mediaUrl.startsWith("http")) p.mediaUrl else BASE + p.mediaUrl
+        return u + (if (u.contains("?")) "&" else "?") + "t=" + enc(token)
+    }
+
+    fun avatarUrl(did: String) = "$BASE/api/social/avatar/" + enc(did)
+
+    suspend fun like(id: String): Pair<Boolean, Int> {
+        val o = JSONObject(call("/api/posts/$id/like", "POST"))
+        return o.optBoolean("liked") to o.optInt("likes")
+    }
+
+    suspend fun people(): List<Person> {
+        val a = JSONArray(call("/api/social/people"))
+        return (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            Person(o.optString("did"), o.optString("name"), o.optString("connectionStatus"))
+        }
+    }
+
+    suspend fun postCount(did: String): Int = JSONObject(call("/api/posts/count?did=" + enc(did))).optInt("posts")
+}
