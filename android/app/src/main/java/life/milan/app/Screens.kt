@@ -90,13 +90,13 @@ fun StoryCircle(did: String?, label: String, ring: Boolean, plus: Boolean, onCli
 fun StoriesRow(me: Me?, onAuthFail: () -> Unit) {
     var users by remember { mutableStateOf<List<StoryUser>>(emptyList()) }
     var open by remember { mutableStateOf<StoryUser?>(null) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(FeedNav.refresh.intValue) {
         try { users = Api.stories().filter { it.items.isNotEmpty() } } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { }
     }
     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             val mine = users.firstOrNull { it.did == me?.did }
-            StoryCircle(me?.did, (me?.name ?: "You").trim().split(" ").first(), ring = mine != null, plus = true) { if (mine != null) open = mine }
+            MyStoryCircle(me?.did, (me?.name ?: "You").trim().split(" ").first(), mine != null) { if (mine != null) open = mine }
         }
         items(users.filter { it.did != me?.did }, key = { it.did }) { u ->
             StoryCircle(u.did, u.name.trim().split(" ").first(), ring = true, plus = false) { open = u }
@@ -112,7 +112,7 @@ fun StoryViewer(u: StoryUser, onClose: () -> Unit) {
     val item = u.items.getOrNull(i)
     if (item == null) { LaunchedEffect(Unit) { onClose() }; return }
     val next: () -> Unit = { if (i < u.items.size - 1) i++ else onClose() }
-    LaunchedEffect(i) { if (!item.isVideo) { delay(5000); next() } }
+    LaunchedEffect(i, StoryHold.on.value) { if (!item.isVideo && !StoryHold.on.value) { delay(5000); next() } }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(i) {
             detectTapGestures(onTap = { o -> if (o.x < size.width / 3f) { if (i > 0) i-- } else next() })
@@ -144,6 +144,7 @@ fun StoryViewer(u: StoryUser, onClose: () -> Unit) {
                 Avatar(u.did, u.name, 32.dp)
                 Text(u.name, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
             }
+            StoryDelete(item, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 48.dp)) { onClose() }
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(top = 14.dp)) {
                 MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
             }
