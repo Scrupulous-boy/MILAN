@@ -486,8 +486,17 @@ app.post(["/auth/login", "/api/auth/login"], async (req, res) => {
 });
 /* MILAN-ACCOUNT-PAGES: email links open /account/verify and /account/reset (the old .html paths are on the removed list) */
 app.get(["/account/verify", "/account/reset"], function (req, res) {
-  res.set("X-Robots-Tag", "noindex"); res.set("Cache-Control", "no-store");
-  res.sendFile(require("path").join(__dirname, "../../frontend", req.path === "/account/verify" ? "acc-verify.html" : "acc-reset.html"));
+  /* MILAN-ACCOUNT-PANEL: the real milanlife.in home page (same intro and animations) with the verify / reset card on top */
+  try {
+    var P = require("path"), F = require("fs");
+    var html = F.readFileSync(P.join(__dirname, "../../frontend/index.html"), "utf8");
+    var panel = F.readFileSync(P.join(__dirname, "../../frontend/acc-panel.html"), "utf8");
+    var inj = '<script>window.MILAN_ACCOUNT_MODE="' + (req.path === "/account/verify" ? "verify" : "reset") + '";</script>' + panel;
+    var i = html.lastIndexOf("</body>");
+    html = i >= 0 ? html.slice(0, i) + inj + html.slice(i) : html + inj;
+    res.set("X-Robots-Tag", "noindex"); res.set("Cache-Control", "no-store");
+    res.type("html").send(html);
+  } catch (e) { console.error(e); res.status(500).type("text/plain").send("Please try again in a moment."); }
 });
 app.get(["/auth/me", "/api/auth/me"], async (req, res) => {
   try {

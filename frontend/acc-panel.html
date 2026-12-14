@@ -1,0 +1,47 @@
+<!-- MILAN-ACCOUNT-PANEL -->
+<style>
+#msu-fab{display:none!important}
+#macc-bg{position:fixed;inset:0;z-index:2147483602;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(5,7,18,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:macc-f .6s ease both}
+@keyframes macc-f{from{opacity:0}}
+#macc{width:100%;max-width:400px;box-sizing:border-box;background:linear-gradient(180deg,rgba(22,26,51,.94),rgba(11,14,30,.94));border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:28px 22px;color:#fff;text-align:center;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 40px rgba(124,58,237,.18);animation:macc-p .6s cubic-bezier(.2,.9,.3,1.25) .2s both}
+@keyframes macc-p{from{opacity:0;transform:translateY(30px) scale(.94)}}
+#macc .lg{font-size:30px;font-weight:800;letter-spacing:.5px;background:linear-gradient(135deg,#a78bfa,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:14px}
+#macc h1{font-size:21px;line-height:1.3;margin:0 0 8px;color:#fff}
+#macc p{color:#a9aec8;font-size:14px;line-height:1.5;margin:0 0 16px}
+#macc input{display:block;width:100%;box-sizing:border-box;margin:0 0 10px;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:#0f1328;color:#fff;font-size:15px;outline:none;transition:border-color .2s}
+#macc input:focus{border-color:#8b5cf6}
+#macc .bt{display:block;width:100%;box-sizing:border-box;padding:14px;border:0;border-radius:12px;font-weight:700;font-size:16px;color:#fff;background:linear-gradient(135deg,#7c3aed,#06b6d4);cursor:pointer;text-decoration:none;margin-top:8px;transition:transform .15s}
+#macc .bt:active{transform:scale(.97)}
+#macc .bt.w{background:#fff;color:#111}
+#macc .bt:disabled{opacity:.6}
+#macc .er{color:#fca5a5}
+#macc .sp{width:34px;height:34px;border:3px solid rgba(255,255,255,.2);border-top-color:#22d3ee;border-radius:50%;margin:6px auto 14px;animation:macc-r 1s linear infinite}
+@keyframes macc-r{to{transform:rotate(360deg)}}
+#macc .ok{width:56px;height:56px;margin:0 auto 12px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#06b6d4);display:flex;align-items:center;justify-content:center;font-size:30px;animation:macc-p .5s cubic-bezier(.2,.9,.3,1.4) both}
+</style>
+<div id="macc-bg"><div id="macc"><div class="lg">MILAN</div><div id="macc-v"></div></div></div>
+<script>
+(function(){
+var mode=window.MILAN_ACCOUNT_MODE||"verify",q=new URLSearchParams(location.search),em=q.get("email")||"",tk=q.get("token")||"",v=document.getElementById("macc-v");
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+var APP="intent://#Intent;package=life.milan.app;S.browser_fallback_url="+encodeURIComponent("https://milanlife.in/")+";end",DL="https://github.com/Scrupulous-boy/MILAN/releases/latest/download/milanlife.apk";
+function btns(){return (/Android/i.test(navigator.userAgent)?'<a class="bt" href="'+APP+'">Open MILAN app</a>':'')+'<a class="bt w" href="'+DL+'">Get the Android app</a>'}
+function post(u,b){return fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{s:r.status,j:j}})})}
+var tick='<div class="ok">&#10003;</div>';
+if(mode==="verify"){
+ v.innerHTML='<div class="sp"></div><h1>Verifying your email...</h1>';
+ var ok=function(){v.innerHTML=tick+'<h1>Email verified</h1><p>Welcome to MILAN! Your account is active. Open the app and sign in with '+esc(em)+'.</p>'+btns()};
+ var bad=function(m){v.innerHTML='<h1>Link expired</h1><p class="er">'+esc(m)+'</p>'+(em?'<button class="bt" id="macc-rs">Send a new link</button>':'');var b=document.getElementById("macc-rs");if(b)b.onclick=function(){b.disabled=true;post("/api/auth/resend-verification",{email:em}).then(function(x){v.innerHTML='<h1>Check your inbox</h1><p>'+esc(x.j.message||x.j.error||"Done")+'</p>'}).catch(function(){v.innerHTML='<p class="er">Network problem. Please try again.</p>'})}};
+ if(!em||!tk){bad("This link is incomplete. Please open the link from your email again.");return}
+ post("/api/auth/verify-email",{email:em,token:tk}).then(function(x){(x.s===200&&x.j.ok)?ok():bad(x.j.error||"This link is invalid or has expired.")}).catch(function(){bad("Network problem. Please try again.")});
+} else {
+ if(!em||!tk){v.innerHTML='<h1>Link incomplete</h1><p class="er">Please open the link from your email again, or request a new one in the MILAN app.</p>';return}
+ v.innerHTML='<h1>Choose a new password</h1><p>for '+esc(em)+'</p><form id="macc-f"><input id="macc-p1" type="password" placeholder="New password (at least 8 characters)" autocomplete="new-password"><input id="macc-p2" type="password" placeholder="Confirm new password" autocomplete="new-password"><button class="bt" id="macc-go" type="submit">Update password</button></form><p id="macc-m" class="er" style="margin-top:12px"></p>';
+ var m=document.getElementById("macc-m"),go=document.getElementById("macc-go");
+ document.getElementById("macc-f").addEventListener("submit",function(e){e.preventDefault();var a=document.getElementById("macc-p1").value,b=document.getElementById("macc-p2").value;
+  if(a.length<8){m.textContent="Password must be at least 8 characters.";return}if(a!==b){m.textContent="The two passwords do not match.";return}
+  go.disabled=true;go.textContent="Updating...";m.textContent="";
+  post("/api/auth/reset-password",{email:em,token:tk,password:a}).then(function(x){if(x.s===200&&x.j.ok){v.innerHTML=tick+'<h1>Password updated</h1><p>You can now sign in to MILAN with your new password.</p>'+btns()}else{go.disabled=false;go.textContent="Update password";m.textContent=x.j.error||"Could not update the password. Please try again."}}).catch(function(){go.disabled=false;go.textContent="Update password";m.textContent="Network problem. Please try again."})});
+}
+})();
+</script>
