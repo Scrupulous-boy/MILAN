@@ -29,6 +29,15 @@ module.exports = function (app, dwn) {
         });
       } catch (e) {}
       var lines = fs.readFileSync(path.join(GEO_DIR, "cities1000.txt"), "utf8").split("\n");
+      /* MILAN-TRAVEL-AREAS: add every populated place (areas, mohallas, villages) from country files such as IN.txt */
+      var seen = new Set(); lines.forEach(function (l) { var t = l.indexOf("\t"); if (t > 0) seen.add(l.slice(0, t)); });
+      try {
+        fs.readdirSync(GEO_DIR).filter(function (f) { return /^[A-Z]{2}\.txt$/.test(f); }).forEach(function (f) {
+          fs.readFileSync(path.join(GEO_DIR, f), "utf8").split("\n").forEach(function (l) {
+            var q = l.split("\t"); if (q.length >= 15 && q[6] === "P" && !seen.has(q[0])) { seen.add(q[0]); lines.push(l); }
+          });
+        });
+      } catch (e) { console.warn("MILAN travel: area places not loaded:", e.message); }
       var n = lines.length, lat = new Float32Array(n), lng = new Float32Array(n), pop = new Uint32Array(n);
       var name = [], admin = [], cc = [], cells = new Map(), k = 0;
       for (var i = 0; i < n; i++) {
@@ -104,6 +113,8 @@ module.exports = function (app, dwn) {
     };
   }
   function num(v, lo, hi) { v = Number(v); return isFinite(v) && v >= lo && v <= hi ? v : null; }
+
+  setTimeout(loadGeo, 3000);
 
   app.get("/api/travel/location", async function (req, res) {
     var c = engineFor(req, res); if (!c) return;

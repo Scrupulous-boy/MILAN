@@ -170,17 +170,22 @@ fun TravelAgentScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         var used: LocationListener? = null
         if (tracking && hasLoc && lm != null) {
-            status = if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) "Waiting for GPS signal..." else "Turn on Location (GPS) in your phone settings."
+            val provs = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { p -> try { lm.isProviderEnabled(p) } catch (e: Exception) { false } }
+            status = if (provs.isEmpty()) "Turn on Location in your phone settings." else "Finding your location..."
             val l = object : LocationListener {
                 override fun onLocationChanged(location: Location) { send(location) }
-                override fun onProviderEnabled(provider: String) { status = "Waiting for GPS signal..." }
-                override fun onProviderDisabled(provider: String) { status = "Turn on Location (GPS) in your phone settings." }
+                override fun onProviderEnabled(provider: String) { if (cur == null) status = "Finding your location..." }
+                override fun onProviderDisabled(provider: String) { }
                 @Deprecated("Deprecated in Java")
                 override fun onStatusChanged(provider: String?, st: Int, extras: Bundle?) { }
             }
             try {
-                lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { if (System.currentTimeMillis() - it.time < 120000) send(it) }
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 4000L, 8f, l, Looper.getMainLooper())
+                val best = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+                    .mapNotNull { p -> try { lm.getLastKnownLocation(p) } catch (e: Exception) { null } }
+                    .filter { System.currentTimeMillis() - it.time < 600000 }
+                    .maxByOrNull { it.time }
+                if (best != null) send(best)
+                provs.forEach { p -> lm.requestLocationUpdates(p, 3000L, 5f, l, Looper.getMainLooper()) }
                 used = l
             } catch (e: Exception) { err = "Location could not start. " + (e.message ?: "") }
         } else status = ""
@@ -227,7 +232,7 @@ fun TravelAgentScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
                 IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
                 Column(Modifier.padding(start = 6.dp)) {
                     Text("Travel Agent", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Saved only in your DWN \u00b7 GPS only", color = Muted, fontSize = 12.sp)
+                    Text("Live \u00b7 saved only in your DWN", color = Muted, fontSize = 12.sp)
                 }
             }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp))
@@ -271,7 +276,7 @@ fun TravelAgentScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
                     }
                 }
             }
-            Text("Your location is saved only in your own DWN. Place names come from MILAN's offline map, so Google or any other company does not see where you are. Live tracking runs while this screen is open.",
+            Text("Your location is saved only in your own DWN. MILAN finds area names on its own offline map and never shares your location with anyone. Live tracking runs while this screen is open.",
                 color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp))
             Text("Delete my location from DWN", color = Color(0xFFFF7C8A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(horizontal = 20.dp).clickable {
