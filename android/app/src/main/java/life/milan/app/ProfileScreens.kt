@@ -132,9 +132,12 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                             scope.launch { try { if (f) Api.unfollow(did) else Api.follow(did); reload++ } catch (e: Exception) { info = e.message ?: "Could not update follow." } }
                         }
                         ProfileButton("Message", Modifier.weight(1f)) { ChatNav.open(did, displayName) }
+                        ProfileButton("Share profile", Modifier.weight(1f)) {
+                            ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Check out $displayName on MILAN: https://milanlife.in"), "Share"))
+                        }
                     }
                 }
-                if (isMe) {
+                if (true) {
                     val pro: List<Pair<String, ImageVector>> = listOf(
                         "Smart Caption" to Icons.Outlined.AutoAwesome, "Style Filter" to Icons.Outlined.Palette, "Best Time" to Icons.Outlined.Schedule,
                         "Translate" to Icons.Outlined.Translate, "Audience" to Icons.Outlined.TrackChanges, "YouTube" to Icons.Outlined.SmartDisplay
