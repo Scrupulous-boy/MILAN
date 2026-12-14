@@ -227,11 +227,11 @@ fun SongSheet() {
     fun addVideo(s: YtSong) {
         if (adding) return
         adding = true; err = ""
-        scope.launch { try { Api.createYtPost(s); preview = null; doneMsg = "Added to your feed"; chosen = s; done = true; delay(1400); close() } catch (e: Exception) { err = niceErr(e, "Could not add the video.") }; adding = false }
+        scope.launch { try { val nid = Api.createYtPost(s); FeedNav.refresh.intValue++; if (nid.isNotEmpty()) ReelNav.target.value = nid; preview = null; doneMsg = "Added to your feed"; chosen = s; done = true; delay(1400); close() } catch (e: Exception) { err = niceErr(e, "Could not add the video.") }; adding = false }
     }
     fun attach(p: Post) {
         val s = chosen ?: return
-        scope.launch { try { Api.setSong(p.id, s); done = true; delay(1300); close() } catch (e: Exception) { err = niceErr(e, "Could not add the song.") } }
+        scope.launch { try { Api.setSong(p.id, s); FeedNav.refresh.intValue++; done = true; delay(1300); close() } catch (e: Exception) { err = niceErr(e, "Could not add the song.") } }
     }
     Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.BottomCenter) {

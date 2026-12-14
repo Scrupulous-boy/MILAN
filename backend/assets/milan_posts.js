@@ -338,6 +338,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     });
   }
   async function __cvRefresh(force) {
+    return;
     var key = process.env.COVERR_API_KEY;
     if (!key || __cv.busy || (!force && Date.now() - __cv.at < 3600000)) return;
     __cv.busy = true;
@@ -363,6 +364,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   setTimeout(function () { __cvRefresh(true).catch(function () {}); }, 4000);
   setInterval(function () { __cvRefresh(false).catch(function () {}); }, 600000).unref();
   function __cvMix(out, scope, before) {
+    return out;
     try {
       if (Date.now() - __cv.at > 3600000) __cvRefresh(false).catch(function () {});
       if (scope !== "public" || before || !out || !Array.isArray(out.items) || !__cv.items.length) return out;
@@ -437,6 +439,32 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       res.json({ text: t });
     } catch (e) { res.status(503).json({ error: "MILAN AI is busy. Try again in a moment." }); }
   });
+  /* MILAN-STORY-EXPIRY: a story is removed from its owner's DWN 24 hours after it was posted */
+  async function __storySweep() {
+    var cutoff = Date.now() - 24 * 3600 * 1000, removed = 0;
+    var dids = registry().map(function (e) { return e.did; });
+    for (var i = 0; i < dids.length; i++) {
+      var eng = engineByDid(dids[i]); if (!eng) continue;
+      var before = cutoff;
+      for (var page = 0; page < 6; page++) {
+        var r; try { r = await call(eng, "query", { protocol: PROTO, beforeMs: before, limit: 50 }); } catch (e) { break; }
+        var items = (r && r.body && r.body.items) || [];
+        if (!items.length) break;
+        for (var j = 0; j < items.length; j++) {
+          var it = items[j], pd = it.data || {};
+          if (pd.story === true && Number(it.createdMs || pd.createdMs || 0) > 0 && Number(it.createdMs || pd.createdMs) < cutoff) {
+            try { if (pd.media && pd.media.blob) await blobDelete(eng, pd.media.blob); await dropPost(eng, it.recordId); removed++; } catch (e) {}
+          }
+        }
+        var last = Number(items[items.length - 1].createdMs || 0);
+        if (!last || last >= before) break;
+        before = last;
+      }
+    }
+    if (removed) console.log("stories expired:", removed);
+  }
+  setTimeout(function () { __storySweep().catch(function () {}); }, 20000);
+  setInterval(function () { __storySweep().catch(function () {}); }, 10 * 60 * 1000).unref();
   app.get("/api/posts", async function (req, res) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });
@@ -446,7 +474,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       var before = parseInt(req.query.before, 10) || 0;
       var sources;
       if (scope === "mine") sources = [d.did];
-      else if (scope === "public") sources = registry().map(function (e) { return e.did; });
+      else if (scope === "public") sources = registry().map(function (e) { return e.did; }).filter(function (x) { return x !== "did:milan:204304d6531908fb7511f68df9072881"; });
       else sources = [d.did].concat(await friendDids(d.did));
       var seen = {};
       sources = sources.filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; });
@@ -539,6 +567,14 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       if (w.status !== 200 && w.status !== 201) return res.status(502).json({ error: "Could not update the song." });
       res.json({ ok: true, song: sg });
     } catch (e) { res.status(500).json({ error: "Could not update the song." }); }
+  });
+  app.get("/api/yt/player", function (req, res) {
+    res.set("Cache-Control", "public, max-age=3600");
+    res.set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'unsafe-inline'; img-src https: data:; connect-src https:");
+    res.type("html").send('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{width:100%;height:100%}</style></head><body><div id="p"></div>'
+      + '<script>var P=null,pend=null,ready=false;window.milanPlay=function(id){pend=id;if(ready){P.loadVideoById(id);}};window.milanPause=function(){try{if(ready)P.pauseVideo();}catch(e){}};'
+      + 'function onYouTubeIframeAPIReady(){P=new YT.Player("p",{host:"https://www.youtube-nocookie.com",width:"100%",height:"100%",playerVars:{autoplay:1,playsinline:1,rel:0,modestbranding:1},events:{onReady:function(){ready=true;if(pend)P.loadVideoById(pend);},onStateChange:function(e){if(e.data===0)P.playVideo();}}});}</script>'
+      + '<script src="https://www.youtube.com/iframe_api"></script></body></html>');
   });
   app.get("/api/yt/embed/:id", function (req, res) {
     var id = String(req.params.id || "");

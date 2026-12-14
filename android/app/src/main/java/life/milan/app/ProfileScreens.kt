@@ -165,6 +165,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
         }
         items(list, key = { it.id }) { p ->
             Box(Modifier.aspectRatio(0.75f).background(Color(0xFF151826)).clickable { shown = p }) {
+                if (p.ytId.isNotEmpty()) coil.compose.AsyncImage(model = "https://i.ytimg.com/vi/${p.ytId}/hqdefault.jpg", contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 when {
                     p.isImage -> AsyncImage(model = Api.mediaUrl(p), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     p.isVideo -> Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(34.dp))
@@ -180,7 +181,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
     shown?.let { p ->
         PostViewer(p, canDelete = isMe, onClose = { shown = null }, onDeleted = { posts = posts.filter { it.id != p.id }; shown = null; reload++ })
     }
-    if (composing) Composer(onClose = { composing = false }, onPosted = { composing = false; reload++ })
+    if (composing) Composer(onClose = { composing = false }, onPosted = { composing = false; FeedNav.refresh.intValue++; reload++ })
     info?.let { msg -> AlertDialog(onDismissRequest = { info = null }, confirmButton = { TextButton(onClick = { info = null }) { Text("OK") } }, text = { Text(msg) }) }
     if (editing) {
         var v by remember { mutableStateOf(displayName) }

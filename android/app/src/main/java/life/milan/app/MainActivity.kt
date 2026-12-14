@@ -247,7 +247,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(FeedNav.refresh.intValue) {
         try { reels = Api.posts("public", 50).filter { (it.isVideo || it.ytId.isNotEmpty()) && !it.story } }
         catch (e: AuthException) { onAuthFail() }
         catch (e: Exception) { err = e.message ?: "Could not load reels" }
@@ -256,6 +256,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
         if (reels.isNotEmpty()) { player.setMediaItems(reels.map { MediaItem.fromUri(Api.mediaUrl(it)) }); player.prepare() }
     }
     val pager = rememberPagerState { reels.size }
+    LaunchedEffect(reels, ReelNav.target.value) { val rid = ReelNav.target.value; if (rid.isNotEmpty()) { val ix = reels.indexOfFirst { it.id == rid }; if (ix >= 0) { pager.scrollToPage(ix); ReelNav.target.value = "" } } }
     LaunchedEffect(pager.currentPage, reels.size) {
         if (reels.isNotEmpty()) { val cur = reels[pager.currentPage.coerceIn(0, reels.size - 1)]; if (cur.ytId.isNotEmpty()) player.playWhenReady = false else { player.seekToDefaultPosition(pager.currentPage); player.playWhenReady = activeNow } }
     }
@@ -280,7 +281,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                         onDoubleTap = { if (!liked) doLike() }
                     )
                 }) {
-                    if (page == pager.currentPage && p.ytId.isNotEmpty()) { if (activeNow) YtPlayer(p.ytId, Modifier.fillMaxSize()) } else if (page == pager.currentPage) {
+                    if (p.ytId.isNotEmpty()) { YtCard(p.ytId) } else if (page == pager.currentPage) {
                         AndroidView(
                             factory = { c -> PlayerView(c).apply { useController = false; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; this.player = player } },
                             update = { it.player = player }, modifier = Modifier.fillMaxSize()
@@ -326,6 +327,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                     }
                 }
             }
+            ReelYtLayer(reels.getOrNull(pager.currentPage)?.ytId?.takeIf { it.isNotEmpty() }, activeNow, pager.isScrollInProgress)
         }
         commentFor?.let { id -> CommentsSheet(id) { commentFor = null } }
         if (showHeader) {
