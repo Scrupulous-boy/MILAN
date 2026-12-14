@@ -182,6 +182,8 @@ object Api {
     private fun jstr(o: JSONObject, k: String): String = if (o.isNull(k)) "" else o.optString(k)
     private fun chatMsg(o: JSONObject) = ChatMsg(jstr(o, "messageId").ifEmpty { jstr(o, "id") }, jstr(o, "text"), jstr(o, "senderDid"), jstr(o, "sentAt"), jstr(o, "readAt"), o.optBoolean("deletedForEveryone"))
 
+    suspend fun msgRequest(did: String): String = JSONObject(call("/api/connections", "POST", JSONObject().put("toDid", did))).optString("status")
+
     suspend fun chatConversations(): List<Conv> {
         val a = JSONObject(call("/api/chat/conversations")).optJSONArray("conversations") ?: JSONArray()
         return (0 until a.length()).mapNotNull { i ->

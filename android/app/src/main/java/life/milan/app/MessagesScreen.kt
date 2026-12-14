@@ -1,5 +1,6 @@
 package life.milan.app
 
+import androidx.compose.material.icons.rounded.Search
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,6 +76,7 @@ fun ConversationList(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
     var convs by remember { mutableStateOf<List<Conv>?>(null) }
     var friends by remember { mutableStateOf<List<ChatFriend>?>(null) }
     var picking by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         while (true) {
@@ -89,12 +91,15 @@ fun ConversationList(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
     }
     Column(Modifier.fillMaxSize().milanBg()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (picking) "New message" else "Messages", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { picking = !picking }) {
+            Text(if (searching) "Find people" else if (picking) "New message" else "Messages", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { searching = !searching; if (searching) picking = false }) {
+                MIcon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, contentDescription = "Search people", tint = Color.White)
+            }
+            IconButton(onClick = { picking = !picking; if (picking) searching = false }) {
                 MIcon(if (picking) Icons.Rounded.Close else Icons.Outlined.Edit, contentDescription = "New message", tint = Color.White)
             }
         }
-        if (picking) {
+        if (searching) MsgSearch(onAuthFail) { d, n -> searching = false; onOpen(d, n) } else if (picking) {
             val f = friends
             when {
                 f == null -> Loader()
