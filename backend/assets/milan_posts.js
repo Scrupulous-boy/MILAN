@@ -400,6 +400,43 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   });
   try { var __st = (app._router || app.router).stack, __L = __st.pop(), __at = 0; while (__at < __st.length && (__st[__at].name === "query" || __st[__at].name === "expressInit")) __at++; __st.splice(__at, 0, __L); } catch (e) { console.error("coverr route order:", e.message); }
   app.get("/api/coverr/status", function (req, res) { res.json({ count: __cv.items.length, urlKeys: __cv.keys, error: __cv.err, first: __cv.items[0] ? { id: __cv.items[0].id, title: __cv.items[0].title, vertical: __cv.items[0].vertical, cat: __cv.items[0].cat } : null }); });
+  /* MILAN-AI-TOOLS: Smart Caption and Translate on Fortloom (runs on this server, no external AI) */
+  var __flModel = "";
+  function __flReq(method, path, body) {
+    return new Promise(function (ok, no) {
+      var r = require("http").request({ host: "127.0.0.1", port: 7312, path: path, method: method, headers: { "Content-Type": "application/json" }, timeout: 90000 }, function (res) {
+        var b = ""; res.on("data", function (c) { b += c; }); res.on("end", function () { try { ok(JSON.parse(b)); } catch (e) { no(new Error("bad reply")); } });
+      });
+      r.on("error", no); r.on("timeout", function () { r.destroy(new Error("timeout")); });
+      if (body) r.write(JSON.stringify(body)); r.end();
+    });
+  }
+  async function __flChat(system, user, maxTokens) {
+    if (!__flModel) { try { var m = await __flReq("GET", "/v1/models"); __flModel = (m.data && m.data[0] && m.data[0].id) || "fortloom"; } catch (e) { __flModel = "fortloom"; } }
+    var o = await __flReq("POST", "/v1/chat/completions", { model: __flModel, messages: [{ role: "system", content: system }, { role: "user", content: user }], temperature: 0.8, max_tokens: maxTokens });
+    return String((o.choices && o.choices[0] && o.choices[0].message && o.choices[0].message.content) || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  }
+  app.post("/api/milan-ai/caption", async function (req, res) {
+    if (!userFrom(req)) return res.status(401).json({ error: "Please sign in again." });
+    var about = String((req.body || {}).about || "").slice(0, 400).trim();
+    if (!about) return res.status(400).json({ error: "Tell MILAN AI what your post is about." });
+    try {
+      var out = await __flChat("You write short, catchy social media captions for MILAN, a social app. Reply with exactly 4 different captions, one per line, with no numbering and no quotes. Keep each under 120 characters. Write in the same language as the user.", "My post is about: " + about, 220);
+      var list = out.split("\n").map(function (l) { return l.replace(/^\s*(\d+[.)]|[-*\u2022])\s*/, "").replace(/^["']+|["']+$/g, "").trim(); }).filter(function (l) { return l.length > 2; }).slice(0, 4);
+      if (!list.length) return res.status(502).json({ error: "MILAN AI could not write captions right now." });
+      res.json({ captions: list });
+    } catch (e) { res.status(503).json({ error: "MILAN AI is busy. Try again in a moment." }); }
+  });
+  app.post("/api/milan-ai/translate", async function (req, res) {
+    if (!userFrom(req)) return res.status(401).json({ error: "Please sign in again." });
+    var b = req.body || {}, text = String(b.text || "").slice(0, 1500).trim(), to = String(b.to || "English").replace(/[^A-Za-z ]/g, "").slice(0, 20) || "English";
+    if (!text) return res.status(400).json({ error: "Write something to translate." });
+    try {
+      var t = await __flChat("You are a careful translator. Translate the user's text into " + to + ". Keep names, emojis and hashtags. Reply with only the translation and nothing else.", text, 400);
+      if (!t) return res.status(502).json({ error: "MILAN AI could not translate right now." });
+      res.json({ text: t });
+    } catch (e) { res.status(503).json({ error: "MILAN AI is busy. Try again in a moment." }); }
+  });
   app.get("/api/posts", async function (req, res) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });

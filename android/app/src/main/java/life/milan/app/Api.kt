@@ -276,5 +276,8 @@ object Api {
         return o.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content") ?: ""
     }
 
+    suspend fun aiCaptions(about: String): List<String> { val a = JSONObject(call("/api/milan-ai/caption", "POST", JSONObject().put("about", about))).optJSONArray("captions") ?: JSONArray(); return (0 until a.length()).map { a.getString(it) } }
+    suspend fun aiTranslate(text: String, to: String): String = JSONObject(call("/api/milan-ai/translate", "POST", JSONObject().put("text", text).put("to", to))).optString("text")
+
     suspend fun postCount(did: String): Int = JSONObject(call("/api/posts/count?did=" + enc(did))).optInt("posts")
 }

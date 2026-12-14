@@ -145,7 +145,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                         pro.chunked(3).forEachIndexed { r, rowItems ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                                rowItems.forEachIndexed { c, (label, ic) -> ProTool(label, ic, r * 3 + c, Modifier.weight(1f)) { info = "$label is now free for everyone. It opens right here in the next update." } }
+                                rowItems.forEachIndexed { c, (label, ic) -> ProTool(label, ic, r * 3 + c, Modifier.weight(1f)) { if (!ToolNav.launch(label)) info = "$label opens right here in the next update." } }
                             }
                         }
                     }
