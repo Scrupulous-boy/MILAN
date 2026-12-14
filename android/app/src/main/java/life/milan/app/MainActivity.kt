@@ -234,7 +234,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
     val activeNow by rememberUpdatedState(active)
     var reels by remember { mutableStateOf<List<Post>>(emptyList()) }
     var err by remember { mutableStateOf("") }
-    var muted by remember { mutableStateOf(true) }
+    var muted by remember { mutableStateOf(false) }
     var commentFor by remember { mutableStateOf<String?>(null) }
     val player = remember { ExoPlayer.Builder(ctx).build().apply { repeatMode = Player.REPEAT_MODE_ONE; volume = 0f; addListener(object : Player.Listener { override fun onPlayerError(error: androidx.media3.common.PlaybackException) { if (hasNextMediaItem()) seekToNextMediaItem(); prepare() } }) } }
     DisposableEffect(Unit) { onDispose { player.release() } }
@@ -256,12 +256,13 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
         if (reels.isNotEmpty()) { player.setMediaItems(reels.map { MediaItem.fromUri(Api.mediaUrl(it)) }); player.prepare() }
     }
     val pager = rememberPagerState { reels.size }
+    LaunchedEffect(Unit) { YtCtl.prewarm(ctx) }
     LaunchedEffect(reels, ReelNav.target.value) { val rid = ReelNav.target.value; if (rid.isNotEmpty()) { val ix = reels.indexOfFirst { it.id == rid }; if (ix >= 0) { pager.scrollToPage(ix); ReelNav.target.value = "" } } }
     LaunchedEffect(pager.currentPage, reels.size) {
         if (reels.isNotEmpty()) { val cur = reels[pager.currentPage.coerceIn(0, reels.size - 1)]; if (cur.ytId.isNotEmpty()) player.playWhenReady = false else { player.seekToDefaultPosition(pager.currentPage); player.playWhenReady = activeNow } }
     }
     LaunchedEffect(active) { player.playWhenReady = active && reels.getOrNull(pager.currentPage)?.ytId.isNullOrEmpty() }
-    LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f }
+    LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f; YtCtl.mute(muted) }
     LaunchedEffect(pager.currentPage, reels.size) { if (reels.isNotEmpty()) { val id = reels[pager.currentPage.coerceIn(0, reels.size - 1)].id; delay(2000); Api.view(id) } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (reels.isEmpty()) {
@@ -277,11 +278,11 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                 }
                 Box(Modifier.fillMaxSize().pointerInput(p.id) {
                     detectTapGestures(
-                        onTap = { player.playWhenReady = !player.playWhenReady },
+                        onTap = { if (p.ytId.isNotEmpty()) YtCtl.toggle() else player.playWhenReady = !player.playWhenReady },
                         onDoubleTap = { if (!liked) doLike() }
                     )
                 }) {
-                    if (p.ytId.isNotEmpty()) { YtCard(p.ytId) } else if (page == pager.currentPage) {
+                    if (p.ytId.isNotEmpty()) { YtFull(p.ytId, page == pager.currentPage, activeNow) } else if (page == pager.currentPage) {
                         AndroidView(
                             factory = { c -> PlayerView(c).apply { useController = false; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; this.player = player } },
                             update = { it.player = player }, modifier = Modifier.fillMaxSize()
@@ -327,7 +328,6 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                     }
                 }
             }
-            ReelYtLayer(reels.getOrNull(pager.currentPage)?.ytId?.takeIf { it.isNotEmpty() }, activeNow, pager.isScrollInProgress)
         }
         commentFor?.let { id -> CommentsSheet(id) { commentFor = null } }
         if (showHeader) {

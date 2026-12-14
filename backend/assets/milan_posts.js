@@ -569,11 +569,15 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     } catch (e) { res.status(500).json({ error: "Could not update the song." }); }
   });
   app.get("/api/yt/player", function (req, res) {
-    res.set("Cache-Control", "public, max-age=3600");
+    res.set("Cache-Control", "public, max-age=600");
     res.set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'unsafe-inline'; img-src https: data:; connect-src https:");
-    res.type("html").send('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{width:100%;height:100%}</style></head><body><div id="p"></div>'
-      + '<script>var P=null,pend=null,ready=false;window.milanPlay=function(id){pend=id;if(ready){P.loadVideoById(id);}};window.milanPause=function(){try{if(ready)P.pauseVideo();}catch(e){}};'
-      + 'function onYouTubeIframeAPIReady(){P=new YT.Player("p",{host:"https://www.youtube-nocookie.com",width:"100%",height:"100%",playerVars:{autoplay:1,playsinline:1,rel:0,modestbranding:1},events:{onReady:function(){ready=true;if(pend)P.loadVideoById(pend);},onStateChange:function(e){if(e.data===0)P.playVideo();}}});}</script>'
+    res.type("html").send('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}#p{width:100%;height:100%}</style></head><body><div id="p"></div>'
+      + '<script>var P=null,pend=null,ready=false,mute=false;'
+      + 'window.milanPlay=function(id){pend=id;if(ready){P.loadVideoById(id);if(mute)P.mute();else P.unMute();}};'
+      + 'window.milanPause=function(){try{if(ready)P.pauseVideo();}catch(e){}};'
+      + 'window.milanMute=function(m){mute=!!m;try{if(ready){if(mute)P.mute();else P.unMute();}}catch(e){}};'
+      + 'window.milanToggle=function(){try{if(ready){if(P.getPlayerState()===1)P.pauseVideo();else P.playVideo();}}catch(e){}};'
+      + 'function onYouTubeIframeAPIReady(){P=new YT.Player("p",{host:"https://www.youtube-nocookie.com",width:"100%",height:"100%",playerVars:{autoplay:1,playsinline:1,rel:0,modestbranding:1,controls:0},events:{onReady:function(){ready=true;if(mute)P.mute();if(pend)P.loadVideoById(pend);},onStateChange:function(e){if(e.data===0)P.playVideo();}}});}</script>'
       + '<script src="https://www.youtube.com/iframe_api"></script></body></html>');
   });
   app.get("/api/yt/embed/:id", function (req, res) {
