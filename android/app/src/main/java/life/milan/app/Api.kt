@@ -268,5 +268,13 @@ object Api {
     suspend fun billingCheckout(plan: String): String = call("/api/billing/checkout", "POST", JSONObject().put("plan", plan))
     suspend fun payHandoff(body: JSONObject): String = call("/api/payu/handoff", "POST", body)
 
+    suspend fun aiChat(msg: String, history: List<Pair<String, String>>): String {
+        val h = JSONArray(); history.forEach { h.put(JSONObject().put("role", it.first).put("content", it.second)) }
+        val all = JSONArray(h.toString()).put(JSONObject().put("role", "user").put("content", msg))
+        val o = JSONObject(call("/api/ai/chat", "POST", JSONObject().put("message", msg).put("question", msg).put("q", msg).put("prompt", msg).put("text", msg).put("history", h).put("messages", all)))
+        for (k in listOf("answer", "reply", "text", "content", "output", "response", "message")) { val v = o.opt(k); if (v is String && v.isNotBlank()) return v }
+        return o.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content") ?: ""
+    }
+
     suspend fun postCount(did: String): Int = JSONObject(call("/api/posts/count?did=" + enc(did))).optInt("posts")
 }

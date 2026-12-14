@@ -1,5 +1,7 @@
 package life.milan.app
 
+import androidx.compose.material.icons.outlined.AutoAwesome
+
 import androidx.compose.material.icons.outlined.Cloud
 
 import androidx.compose.foundation.background
@@ -251,12 +253,12 @@ fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
         val rows = listOf(
             Triple("home", Icons.Outlined.Home, "Home Feed"), Triple("reels", Icons.Outlined.Slideshow, "Reels"),
             Triple("people", Icons.Outlined.People, "People"), Triple("notifs", Icons.Outlined.Notifications, "Notifications"),
-            Triple("profile", Icons.Outlined.Person, "My Profile"), Triple("storage", Icons.Outlined.Cloud, "Upgrade storage"), Triple("settings", Icons.Outlined.Settings, "Settings")
+            Triple("profile", Icons.Outlined.Person, "My Profile"), Triple("storage", Icons.Outlined.Cloud, "Upgrade storage"), Triple("ai", Icons.Outlined.AutoAwesome, "MILAN AI"), Triple("settings", Icons.Outlined.Settings, "Settings")
         )
         val colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent, unselectedTextColor = Color.White, unselectedIconColor = Color.White)
         val pulse = MotionNav.drawerPulse.intValue
         rows.forEachIndexed { idx, (k, ic, label) ->
-            Box(Modifier.milanStagger(idx, pulse)) { NavigationDrawerItem(label = { Text(label) }, selected = false, onClick = { if (k == "storage") { StorageNav.open.value = true; return@NavigationDrawerItem }; onPick(k) }, icon = { Icon(ic, contentDescription = null) }, colors = colors, modifier = Modifier.padding(horizontal = 12.dp)) }
+            Box(Modifier.milanStagger(idx, pulse)) { NavigationDrawerItem(label = { Text(label) }, selected = false, onClick = { if (k == "ai") { AiNav.open.value = true; return@NavigationDrawerItem }; if (k == "storage") { StorageNav.open.value = true; return@NavigationDrawerItem }; onPick(k) }, icon = { Icon(ic, contentDescription = null) }, colors = colors, modifier = Modifier.padding(horizontal = 12.dp)) }
         }
         Spacer(Modifier.weight(1f))
         NavigationDrawerItem(

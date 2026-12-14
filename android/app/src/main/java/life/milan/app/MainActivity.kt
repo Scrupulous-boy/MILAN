@@ -125,6 +125,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
     val didCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { try { DidDevice.ensureEnrolled(didCtx) } catch (e: Exception) { } }
     LaunchedEffect(StorageNav.open.value) { if (StorageNav.open.value) drawer.close() }
+    LaunchedEffect(AiNav.open.value) { if (AiNav.open.value) drawer.close() }
     LaunchedEffect(ReelNav.target.value) { if (ReelNav.target.value.isNotEmpty()) { tab = 1; notifOpen = false; settingsOpen = false; openUser = null; StorageNav.open.value = false } }
     LaunchedEffect(DrawerNav.close.intValue) { if (DrawerNav.close.intValue > 0) drawer.close() }
     LaunchedEffect(drawer.targetValue) { if (drawer.targetValue == androidx.compose.material3.DrawerValue.Open) MotionNav.drawerPulse.intValue++ }
@@ -170,7 +171,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
             if (tab != 1) MilanTopBar(unread, onHeart = { notifOpen = true; unread = 0 }, onMenu = { scope.launch { drawer.open() } })
             if (tab == 0 && !notifOpen && !settingsOpen) StoriesRow(me, onAuthFail)
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value && !NotifPrefs.open.value, showHeader = false, onAuthFail = onAuthFail)
+                ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value && !AiNav.open.value && !NotifPrefs.open.value, showHeader = false, onAuthFail = onAuthFail)
                 AnimatedContent(targetState = tab, modifier = Modifier.fillMaxSize(), transitionSpec = { milanScreenSpec(initialState, targetState) }, label = "tabs") { t ->
                     when (t) {
                         2 -> MessagesScreen(onAuthFail)
@@ -182,6 +183,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 MilanOverlay(StorageNav.open.value) { StorageScreen(onAuthFail) { StorageNav.open.value = false } }
                 if (NotifPrefs.open.value) NotifPrefsScreen(onOpenList = { NotifPrefs.open.value = false; notifOpen = true }) { NotifPrefs.open.value = false }
                 MilanClockDriver()
+                if (AiNav.open.value) MilanAiScreen(onAuthFail) { AiNav.open.value = false }
                 StorageAlert()
                 MilanOverlay(notifOpen) { NotificationsScreen(onAuthFail) { notifOpen = false } }
                 openUser?.let { (d, n) -> ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } }
