@@ -292,7 +292,7 @@ html,body{overflow-x:hidden;max-width:100%}
 <header class="top"><div class="wrap">
 <a class="brand" href="/" title="Reload MILAN" onclick="event.preventDefault();window.scrollTo(0,0);location.reload()"><img src="/assets/favicon-96x96.png?v=6" alt="MILAN logo">MILAN</a>
 <nav class="links"><a href="#web5">Web5</a><a href="#did">DID</a><a href="#dwn">DWN</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#privacy">Privacy</a><a class="pill" data-apk href="https://github.com/Scrupulous-boy/MILAN/releases/latest/download/milanlife.apk">Download</a></nav>
-<button class="menu" type="button" aria-label="Open menu" aria-expanded="false"><i></i><i></i><i></i></button>
+<button type="button" class="msu-top" onclick="window.milanSignup&&window.milanSignup()">Sign up</button><button class="menu" type="button" aria-label="Open menu" aria-expanded="false"><i></i><i></i><i></i></button>
 </div></header>
 <nav class="mnav" aria-label="Menu"><a href="#web5" style="--i:1">Web5</a><a href="#did" style="--i:2">DID</a><a href="#dwn" style="--i:3">DWN</a><a href="#dwn-inside" style="--i:4">Inside a DWN</a><a href="#principles" style="--i:5">Principles</a><a href="#install" style="--i:6">Install</a><a href="#faq" style="--i:7">FAQ</a><a href="#privacy" style="--i:8">Privacy</a><a class="go" data-apk href="https://github.com/Scrupulous-boy/MILAN/releases/latest/download/milanlife.apk" style="--i:9">Download for Android</a></nav>
 <main>
@@ -671,11 +671,12 @@ document.addEventListener('visibilitychange',start);start();c.classList.add('on'
 <script>(function(){var q=new URLSearchParams(location.search),r=q.get("pay");if(!r)return;r=r.replace(/[^a-z]/gi,"").slice(0,20);var ok=r==="success",d=document.getElementById("payres");if(!d)return;if(!ok)d.className="bad";d.innerHTML='<div class="pc"><div class="pi">'+(ok?"&#10003;":"&#10005;")+'</div><h2>'+(ok?"Payment successful":"Payment not completed")+'</h2><p>'+(ok?"Your MILAN storage is being upgraded. Tap below to go back to the app.":"The payment did not go through. Go back to the app to try again.")+'</p><a href="intent://pay?r='+r+'#Intent;scheme=milanlife;package=life.milan.app;S.browser_fallback_url='+encodeURIComponent("https://milanlife.in/")+';end">Open MILAN app</a></div>';d.hidden=false;try{history.replaceState(null,"","/")}catch(e){}})();</script>
 <!-- MILAN-WEB-SIGNUP -->
 <style>
-#msu-fab{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9998;padding:15px 28px;border:0;border-radius:999px;font:700 16px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;background:linear-gradient(135deg,#7C3AED,#06B6D4);box-shadow:0 10px 30px rgba(124,58,237,.45);cursor:pointer;animation:msu-in .7s cubic-bezier(.2,.9,.3,1.3) both,msu-glow 2.6s ease-in-out 1.2s infinite}
+.msu-top{margin-right:10px;padding:9px 16px;border:0;border-radius:999px;font:700 14px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;background:linear-gradient(135deg,#7C3AED,#06B6D4);box-shadow:0 4px 16px rgba(124,58,237,.45);cursor:pointer;white-space:nowrap;animation:msu-pulse 2.6s ease-in-out 1.5s infinite}@keyframes msu-pulse{50%{box-shadow:0 4px 24px rgba(6,182,212,.65)}}.msu-top:active{transform:scale(.95)}
+#msu-fab{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483600;padding:15px 28px;border:0;border-radius:999px;font:700 16px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;background:linear-gradient(135deg,#7C3AED,#06B6D4);box-shadow:0 10px 30px rgba(124,58,237,.45);cursor:pointer;animation:msu-in .7s cubic-bezier(.2,.9,.3,1.3) both,msu-glow 2.6s ease-in-out 1.2s infinite}
 #msu-fab:active{transform:translateX(-50%) scale(.95)}
 @keyframes msu-in{from{opacity:0;transform:translate(-50%,40px) scale(.9)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes msu-glow{50%{box-shadow:0 10px 44px rgba(6,182,212,.6)}}
-#msu-bg{position:fixed;inset:0;z-index:9999;background:rgba(5,7,18,.74);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:18px}
+#msu-bg{position:fixed;inset:0;z-index:2147483601;background:rgba(5,7,18,.74);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:18px}
 #msu-bg.on{display:flex}
 #msu-box{width:100%;max-width:400px;background:linear-gradient(180deg,#161a33,#0b0e1e);border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:24px 22px;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 30px 80px rgba(0,0,0,.55);animation:msu-pop .38s cubic-bezier(.2,.9,.3,1.2)}
 @keyframes msu-pop{from{opacity:0;transform:translateY(24px) scale(.96)}}
