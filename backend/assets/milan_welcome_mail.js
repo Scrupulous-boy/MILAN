@@ -112,7 +112,7 @@ async function send(u) {
   if (!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)) throw new Error('SMTP not configured');
   var port = Number(process.env.SMTP_PORT || 587);
   if (!transport) transport = require('nodemailer').createTransport({ host: process.env.SMTP_HOST, port: port, secure: port === 465, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
-  var m = build(u);
+  var m = milanWelcomeV2(u);
   await transport.sendMail({ from: from(), to: u.email, replyTo: 'support@milanlife.in', subject: m.subject, text: m.text, html: m.html });
 }
 
@@ -137,4 +137,47 @@ if (require.main === module) {
     if (!dry) console.log('DONE sent=' + ok + ' failed=' + bad);
     process.exit(bad && !ok ? 1 : 0);
   });
+}
+
+/* MILAN-WELCOME-V2 (14 Dec 2026): professional welcome email - no personal names, download via milanlife.in */
+function milanWelcomeV2(u) {
+  var F = "font-family:Roboto,'Segoe UI',Arial,Helvetica,sans-serif";
+  function H2(t) { return '<h2 style="margin:30px 0 10px;font-size:17px;font-weight:600;line-height:1.4;color:#202124">' + t + '</h2>'; }
+  function P(t) { return '<p style="margin:0 0 14px;font-size:15px;line-height:1.65;color:#3c4043">' + t + '</p>'; }
+  function LIST(tag, a) { return '<' + tag + ' style="margin:0 0 14px;padding-left:22px;font-size:15px;line-height:1.7;color:#3c4043">' + a.map(function (x) { return '<li style="margin:0 0 6px">' + x + '</li>'; }).join("") + '</' + tag + '>'; }
+  function BOX(t, d) { return '<div style="margin:0 0 12px;padding:14px 16px;border:1px solid #e8eaed;border-radius:8px;background:#fafafa"><div style="margin:0 0 4px;font-size:15px;font-weight:600;color:#202124">' + t + '</div><div style="font-size:14px;line-height:1.6;color:#5f6368">' + d + '</div></div>'; }
+  var space = "A dedicated Decentralized Web Node (DWN) that stores your posts, photos, videos, stories and messages. It is separate from every other user's space, and its storage is allocated to you alone.";
+  var ident = "A Decentralized Identifier (DID) that represents you across MILAN. It is how other members recognise you and how your content is linked to you, without relying on a profile held in a shared corporate database.";
+  var means = [["Ownership", "your content lives in your own space, not in a common pool of user data"], ["Privacy", "your data is not sold, and it is not used to target you with advertising"], ["Direct communication", "messages travel from your space to the recipient's space"], ["Control", "you decide what you share, and you can remove your posts and stories at any time"], ["Fair storage", "every account starts with 1.5 GB of personal storage at no cost"]];
+  var can = ["Share posts, photos and videos with the people who matter to you", "Publish stories that remain visible for 24 hours", "Watch and share Reels", "Send private messages", "Use MILAN AI to write captions and translate posts into more than 100 languages", "Add music and videos to your posts"];
+  var steps = ["Sign in with your email address and password", "Add a profile photo so people can recognise you", "Find people you know and share your first story"];
+  var install = "If your phone asks for permission during installation, allow it for your browser. This is a standard step for apps distributed outside the Play Store. Once installed, all future updates are delivered automatically within the app.";
+  var html = '<!doctype html><html><body style="margin:0;padding:0;background:#ffffff"><div style="max-width:560px;margin:0 auto;padding:32px 20px;' + F + ';color:#202124">'
+    + '<div style="font-size:20px;font-weight:700;letter-spacing:.18em;color:#5b21b6">MILAN</div>'
+    + '<h1 style="margin:28px 0 12px;font-size:24px;font-weight:600;line-height:1.3;color:#202124">Welcome to MILAN</h1>'
+    + P("Your MILAN account has been created successfully. This email explains how MILAN works, what makes it different, and how to get started.")
+    + H2("A different foundation for social networking")
+    + P("Most social platforms store everything their users create in one central database owned by the company. MILAN is built on a decentralized architecture designed to put ownership back with you.")
+    + P("When your account was created, MILAN set up two things exclusively for you:")
+    + BOX("Your personal data space", space) + BOX("Your digital identity", ident)
+    + H2("What this means for you") + LIST("ul", means.map(function (m) { return '<b style="color:#202124">' + m[0] + ':</b> ' + m[1]; }))
+    + H2("What you can do with MILAN") + LIST("ul", can)
+    + H2("Get the Android app")
+    + '<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:4px 0 16px"><tr><td style="border-radius:6px;background:#5b21b6"><a href="https://milanlife.in" style="display:inline-block;padding:13px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:6px;' + F + '">Download MILAN</a></td></tr></table>'
+    + P(install)
+    + H2("Recommended next steps") + LIST("ol", steps)
+    + H2("Need help?") + P("Reply to this email and our support team will get back to you.")
+    + '<p style="margin:24px 0 28px;font-size:15px;color:#202124">The MILAN Team</p>'
+    + '<hr style="border:0;border-top:1px solid #e0e0e0;margin:0 0 16px">'
+    + '<p style="margin:0;font-size:12px;line-height:1.6;color:#80868b">You received this email because a MILAN account was created using this email address. If you did not create this account, please reply to this email so we can secure it.<br>MILAN &middot; <a href="https://milanlife.in" style="color:#80868b">milanlife.in</a></p>'
+    + '</div></body></html>';
+  var text = "Welcome to MILAN\n\nYour MILAN account has been created successfully. This email explains how MILAN works, what makes it different, and how to get started.\n\n"
+    + "A DIFFERENT FOUNDATION FOR SOCIAL NETWORKING\n\nMost social platforms store everything their users create in one central database owned by the company. MILAN is built on a decentralized architecture designed to put ownership back with you.\n\nWhen your account was created, MILAN set up two things exclusively for you:\n\n"
+    + "Your personal data space\n" + space + "\n\nYour digital identity\n" + ident + "\n\n"
+    + "WHAT THIS MEANS FOR YOU\n\n" + means.map(function (m) { return "- " + m[0] + ": " + m[1]; }).join("\n") + "\n\n"
+    + "WHAT YOU CAN DO WITH MILAN\n\n" + can.map(function (x) { return "- " + x; }).join("\n") + "\n\n"
+    + "GET THE ANDROID APP\n\nDownload MILAN from https://milanlife.in\n\n" + install + "\n\n"
+    + "RECOMMENDED NEXT STEPS\n\n" + steps.map(function (x, i) { return (i + 1) + ". " + x; }).join("\n") + "\n\n"
+    + "NEED HELP?\nReply to this email and our support team will get back to you.\n\nThe MILAN Team\n\n--\nYou received this email because a MILAN account was created using this email address. If you did not create this account, please reply to this email so we can secure it.\nMILAN - milanlife.in";
+  return { subject: "Welcome to MILAN: your account is ready", text: text, html: html };
 }
