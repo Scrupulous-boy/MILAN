@@ -257,6 +257,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
     }
     val pager = rememberPagerState { reels.size }
     LaunchedEffect(Unit) { YtCtl.prewarm(ctx) }
+    DisposableEffect(Unit) { onDispose { YtCtl.release() } }
     LaunchedEffect(reels, ReelNav.target.value) { val rid = ReelNav.target.value; if (rid.isNotEmpty()) { val ix = reels.indexOfFirst { it.id == rid }; if (ix >= 0) { pager.scrollToPage(ix); ReelNav.target.value = "" } } }
     LaunchedEffect(pager.currentPage, reels.size) {
         if (reels.isNotEmpty()) { val cur = reels[pager.currentPage.coerceIn(0, reels.size - 1)]; if (cur.ytId.isNotEmpty()) player.playWhenReady = false else { player.seekToDefaultPosition(pager.currentPage); player.playWhenReady = activeNow } }
