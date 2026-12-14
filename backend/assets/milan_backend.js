@@ -513,6 +513,39 @@ app.get("/sitemap-pages.xml", function (req, res) {
   var u = [""].concat(MILAN_SEO).map(function (x) { return "<url><loc>https://milanlife.in/" + x + "</loc><lastmod>" + d + "</lastmod><priority>" + (x ? "0.8" : "1.0") + "</priority></url>"; }).join("");
   res.type("application/xml").send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + u + "</urlset>");
 });
+/* MILAN-THUMBS: small square JPEG thumbnails of public post media (ffmpeg), cached on disk; private media never served */
+var THUMB_DIR = path.join(require("os").homedir(), ".milan-thumbs"), thumbJobs = {}, thumbMiss = {}, thumbRun = 0, thumbWait = [];
+function thumbSlot() { return new Promise(function (ok) { if (thumbRun < 2) { thumbRun++; ok(); } else thumbWait.push(ok); }); }
+function thumbFree() { var n = thumbWait.shift(); if (n) n(); else thumbRun--; }
+function ffThumb(src, out, ss) {
+  return new Promise(function (ok) {
+    require("child_process").execFile("/usr/local/bin/ffmpeg", ["-v", "error", "-ss", ss, "-i", src, "-frames:v", "1", "-vf", "scale=480:480:force_original_aspect_ratio=increase,crop=480:480", "-q:v", "6", "-y", out], { timeout: 25000 }, function (e) {
+      try { ok(!e && fs.existsSync(out) && fs.statSync(out).size > 500); } catch (x) { ok(false); }
+    });
+  });
+}
+async function makeThumb(id) {
+  fs.mkdirSync(THUMB_DIR, { recursive: true });
+  var out = path.join(THUMB_DIR, id + ".jpg"), tmp = path.join(THUMB_DIR, id + ".part.jpg"), base = "http://127.0.0.1:" + (process.env.PORT || 5001);
+  await thumbSlot();
+  try {
+    var v = base + "/api/m/" + id + ".mp4", im = base + "/api/posts/" + encodeURIComponent(id) + "/media";
+    var ok = (await ffThumb(v, tmp, "1")) || (await ffThumb(v, tmp, "0")) || (await ffThumb(im, tmp, "0"));
+    if (ok) fs.renameSync(tmp, out); else { try { fs.unlinkSync(tmp); } catch (e) {} }
+    return ok;
+  } finally { thumbFree(); }
+}
+app.get(/^\/api\/thumb\/([A-Za-z0-9_.-]{6,120})\.jpg$/, async function (req, res) {
+  var id = req.params[0], file = path.join(THUMB_DIR, id + ".jpg");
+  try {
+    if (!fs.existsSync(file)) {
+      if (thumbMiss[id] && Date.now() - thumbMiss[id] < 3600000) return res.status(404).set("Cache-Control", "public, max-age=600").end();
+      if (!thumbJobs[id]) thumbJobs[id] = makeThumb(id).finally(function () { delete thumbJobs[id]; });
+      if (!(await thumbJobs[id])) { thumbMiss[id] = Date.now(); return res.status(404).set("Cache-Control", "public, max-age=600").end(); }
+    }
+    res.type("image/jpeg"); res.sendFile(file, { maxAge: 31536000000, immutable: true });
+  } catch (e) { res.status(404).end(); }
+});
 app.get(["/auth/me", "/api/auth/me"], async (req, res) => {
   try {
     var h = req.headers.authorization || "";

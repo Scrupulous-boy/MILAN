@@ -163,20 +163,9 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
         if (list.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             Text(if (reelsTab) "No reels yet." else "No posts yet.", color = Muted, modifier = Modifier.padding(32.dp))
         }
-        items(list, key = { it.id }) { p ->
-            Box(Modifier.aspectRatio(0.75f).background(Color(0xFF151826)).clickable { shown = p }) {
-                if (p.ytId.isNotEmpty()) coil.compose.AsyncImage(model = "https://i.ytimg.com/vi/${p.ytId}/hqdefault.jpg", contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                when {
-                    p.isImage -> AsyncImage(model = Api.mediaUrl(p), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    p.isVideo -> MIcon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(34.dp))
-                    else -> Text(p.text, color = Color.White, fontSize = 12.sp, maxLines = 6, modifier = Modifier.padding(8.dp))
-                }
-                Row(Modifier.align(Alignment.BottomStart).padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MIcon(Icons.Outlined.Visibility, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                    Text(compact(views[p.id] ?: 0), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 3.dp))
-                }
+        items(list, key = { it.id }) {
+                ProfileTile(p) { shown = p }
             }
-        }
     }
     shown?.let { p ->
         PostViewer(p, canDelete = isMe, onClose = { shown = null }, onDeleted = { posts = posts.filter { it.id != p.id }; shown = null; reload++ })
