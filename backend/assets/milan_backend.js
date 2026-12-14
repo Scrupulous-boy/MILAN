@@ -443,6 +443,17 @@ app.post(["/chat/with/:did/typing", "/api/chat/with/:did/typing"], async functio
 });
 
 
+/* MILAN-SIGNUP-GUARD: basic checks + max 5 sign-ups per network per hour (app and website) */
+var suHits = {};
+app.post(["/auth/register", "/api/auth/register"], function (req, res, next) {
+  var b = req.body || {}, ip = String(req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim(), now = Date.now();
+  if (b.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(b.email).trim())) return res.status(400).json({ error: "Please enter a valid email address." });
+  if (b.password && String(b.password).length < 6) return res.status(400).json({ error: "Password must be at least 6 characters." });
+  if (b.name && String(b.name).trim().length > 60) return res.status(400).json({ error: "Name is too long." });
+  var h = (suHits[ip] || []).filter(function (t) { return now - t < 3600000; });
+  if (h.length >= 5) return res.status(429).json({ error: "Too many sign-ups from this network. Please try again in an hour." });
+  h.push(now); suHits[ip] = h; next();
+});
 app.post(["/auth/register", "/api/auth/register"], async (req, res) => {
   try {
     var { name, email, password } = req.body || {};

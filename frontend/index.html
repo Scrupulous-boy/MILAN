@@ -669,5 +669,79 @@ document.addEventListener('visibilitychange',start);start();c.classList.add('on'
 <div id="payres" hidden></div>
 <style>#payres{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgba(5,14,43,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:24px}#payres[hidden]{display:none}#payres .pc{max-width:420px;text-align:center;color:#fff;animation:prin .6s cubic-bezier(.2,1.4,.4,1)}#payres .pi{width:84px;height:84px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;font-size:40px;font-weight:800;background:linear-gradient(135deg,#7C3AED,#06B6D4);box-shadow:0 0 0 10px rgba(124,58,237,.15),0 0 60px rgba(6,182,212,.35)}#payres.bad .pi{background:linear-gradient(135deg,#EF4444,#F87171);box-shadow:0 0 0 10px rgba(239,68,68,.15)}#payres h2{margin:0 0 8px;font-size:24px}#payres p{margin:0;color:#94A3B8;font-size:15px;line-height:1.5}#payres a{display:inline-block;margin-top:22px;padding:15px 26px;border-radius:14px;color:#fff;font-weight:700;text-decoration:none;background:linear-gradient(90deg,#7C3AED,#6366F1,#06B6D4)}@keyframes prin{from{opacity:0;transform:scale(.85) translateY(20px)}to{opacity:1;transform:none}}</style>
 <script>(function(){var q=new URLSearchParams(location.search),r=q.get("pay");if(!r)return;r=r.replace(/[^a-z]/gi,"").slice(0,20);var ok=r==="success",d=document.getElementById("payres");if(!d)return;if(!ok)d.className="bad";d.innerHTML='<div class="pc"><div class="pi">'+(ok?"&#10003;":"&#10005;")+'</div><h2>'+(ok?"Payment successful":"Payment not completed")+'</h2><p>'+(ok?"Your MILAN storage is being upgraded. Tap below to go back to the app.":"The payment did not go through. Go back to the app to try again.")+'</p><a href="intent://pay?r='+r+'#Intent;scheme=milanlife;package=life.milan.app;S.browser_fallback_url='+encodeURIComponent("https://milanlife.in/")+';end">Open MILAN app</a></div>';d.hidden=false;try{history.replaceState(null,"","/")}catch(e){}})();</script>
+<!-- MILAN-WEB-SIGNUP -->
+<style>
+#msu-fab{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9998;padding:15px 28px;border:0;border-radius:999px;font:700 16px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;background:linear-gradient(135deg,#7C3AED,#06B6D4);box-shadow:0 10px 30px rgba(124,58,237,.45);cursor:pointer;animation:msu-in .7s cubic-bezier(.2,.9,.3,1.3) both,msu-glow 2.6s ease-in-out 1.2s infinite}
+#msu-fab:active{transform:translateX(-50%) scale(.95)}
+@keyframes msu-in{from{opacity:0;transform:translate(-50%,40px) scale(.9)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes msu-glow{50%{box-shadow:0 10px 44px rgba(6,182,212,.6)}}
+#msu-bg{position:fixed;inset:0;z-index:9999;background:rgba(5,7,18,.74);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:18px}
+#msu-bg.on{display:flex}
+#msu-box{width:100%;max-width:400px;background:linear-gradient(180deg,#161a33,#0b0e1e);border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:24px 22px;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 30px 80px rgba(0,0,0,.55);animation:msu-pop .38s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes msu-pop{from{opacity:0;transform:translateY(24px) scale(.96)}}
+#msu-box h2{margin:0 0 6px;font-size:23px}
+#msu-box p{margin:0 0 16px;color:#a9aec8;font-size:14px;line-height:1.5}
+#msu-box input{width:100%;box-sizing:border-box;margin:0 0 10px;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:#0f1328;color:#fff;font-size:15px;outline:none;transition:border-color .2s}
+#msu-box input:focus{border-color:#8B5CF6}
+#msu-go{width:100%;margin-top:4px;padding:14px;border:0;border-radius:12px;font-weight:700;font-size:16px;color:#fff;background:linear-gradient(135deg,#7C3AED,#06B6D4);cursor:pointer}
+#msu-go:disabled{opacity:.6;cursor:wait}
+#msu-msg{min-height:20px;margin-top:12px;font-size:14px;line-height:1.5}
+#msu-x{float:right;margin:-6px -4px 0 0;background:none;border:0;color:#a9aec8;font-size:26px;line-height:1;cursor:pointer}
+.msu-hp{position:absolute!important;left:-9999px!important;opacity:0}
+.msu-err{color:#fca5a5}
+.msu-ok a{display:inline-block;margin-top:14px;padding:12px 20px;border-radius:12px;background:#fff;color:#111;font-weight:700;text-decoration:none}
+</style>
+<button id="msu-fab" type="button">Sign up free</button>
+<div id="msu-bg" role="dialog" aria-modal="true" aria-labelledby="msu-t"><div id="msu-box">
+<button id="msu-x" type="button" aria-label="Close">&times;</button>
+<h2 id="msu-t">Join MILAN</h2>
+<p>Your social space, where your photos, videos and messages belong to you. Create your free account in seconds.</p>
+<form id="msu-f" novalidate>
+<input name="name" placeholder="Full name" autocomplete="name" maxlength="60" required>
+<input name="email" type="email" placeholder="Email address" autocomplete="email" required>
+<input name="password" type="password" placeholder="Password (at least 6 characters)" autocomplete="new-password" minlength="6" required>
+<input name="website" class="msu-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button id="msu-go" type="submit">Create account</button>
+</form>
+<div id="msu-msg" aria-live="polite"></div>
+</div></div>
+<script>
+(function(){
+var bg=document.getElementById('msu-bg'),f=document.getElementById('msu-f'),m=document.getElementById('msu-msg'),go=document.getElementById('msu-go'),fab=document.getElementById('msu-fab');
+var E=function(n){return f.elements.namedItem(n)};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function say(t,bad){m.innerHTML='<span class="'+(bad?'msu-err':'')+'">'+esc(t)+'</span>'}
+function open(){bg.classList.add('on');fab.style.display='none';setTimeout(function(){E('name').focus()},60)}
+function close(){bg.classList.remove('on');fab.style.display=''}
+window.milanSignup=open;
+fab.addEventListener('click',open);
+document.getElementById('msu-x').addEventListener('click',close);
+bg.addEventListener('click',function(e){if(e.target===bg)close()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+document.querySelectorAll('a[href="#signup"]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();open()})});
+if(location.hash==='#signup'||/[?&]signup\b/.test(location.search))open();
+f.addEventListener('submit',function(e){
+ e.preventDefault();
+ var n=E('name').value.trim(),em=E('email').value.trim().toLowerCase(),pw=E('password').value;
+ if(E('website').value)return;
+ if(n.length<2)return say('Please enter your name.',1);
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em))return say('Please enter a valid email address.',1);
+ if(pw.length<6)return say('Password must be at least 6 characters.',1);
+ go.disabled=true;go.textContent='Creating your account...';say('');
+ fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,email:em,password:pw})})
+ .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{s:r.status,j:j}})})
+ .then(function(x){
+  if(x.s===200||x.s===201){
+   f.style.display='none';
+   var v=x.j.token?'Your account is ready.':'We have sent a verification link to '+esc(em)+'. Please confirm your email, then sign in on the MILAN app.';
+   m.innerHTML='<div class="msu-ok"><b style="font-size:19px">Welcome to MILAN, '+esc(n)+'!</b><br><span style="color:#a9aec8">'+v+'</span><br><a href="https://github.com/Scrupulous-boy/MILAN/releases/latest/download/milanlife.apk">Get the Android app</a></div>';
+  } else {
+   go.disabled=false;go.textContent='Create account';
+   say(x.s===409?'This email is already registered. Open the MILAN app and sign in.':(x.j.error||'Something went wrong. Please try again.'),1);
+  }
+ }).catch(function(){go.disabled=false;go.textContent='Create account';say('Network problem. Please try again.',1)});
+});
+})();
+</script>
 </body>
 </html>
