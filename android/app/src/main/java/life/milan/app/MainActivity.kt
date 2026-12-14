@@ -184,6 +184,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 if (NotifPrefs.open.value) NotifPrefsScreen(onOpenList = { NotifPrefs.open.value = false; notifOpen = true }) { NotifPrefs.open.value = false }
                 MilanClockDriver()
                 if (AiNav.open.value) MilanAiScreen(onAuthFail) { AiNav.open.value = false }
+                if (TravelNav.open.value) TravelAgentScreen(onAuthFail) { TravelNav.open.value = false }
                 StorageAlert()
                 SongSheet()
                 MiniPlayer()

@@ -278,6 +278,9 @@ object Api {
     suspend fun billingPlans(): String = call("/api/billing/plans")
     suspend fun billingCheckout(plan: String): String = call("/api/billing/checkout", "POST", JSONObject().put("plan", plan))
     suspend fun payHandoff(body: JSONObject): String = call("/api/payu/handoff", "POST", body)
+    suspend fun travelGet(): String = call("/api/travel/location")
+    suspend fun travelPost(lat: Double, lng: Double, acc: Float): String = call("/api/travel/location", "POST", JSONObject().put("lat", lat).put("lng", lng).put("accuracy", acc.toDouble()))
+    suspend fun travelDelete(): String = call("/api/travel/location", "DELETE")
 
     suspend fun aiChat(msg: String, history: List<Pair<String, String>>): String {
         val h = JSONArray(); history.forEach { h.put(JSONObject().put("role", it.first).put("content", it.second)) }
