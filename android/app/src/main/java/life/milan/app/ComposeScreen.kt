@@ -133,6 +133,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                 }
                 OutlinedTextField(text, { text = it.take(5000) }, placeholder = { Text("Write a caption...") }, minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
                 AiCaptionBar(text) { text = it }
+                ComposerSongRow()
                 Text("Who can see this", color = Muted, fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ModeChip("Public", isPublic) { isPublic = true }

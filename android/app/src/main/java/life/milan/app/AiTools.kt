@@ -1,5 +1,9 @@
 package life.milan.app
 
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.filled.ArrowDropDown
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.animation.expandVertically
@@ -42,10 +46,10 @@ import kotlinx.coroutines.launch
 
 object ToolNav {
     val sheet = mutableStateOf("")
-    fun launch(label: String): Boolean = if (label == "Smart Caption" || label == "Translate") { sheet.value = label; true } else false
+    fun launch(label: String): Boolean = if (label == "Smart Caption" || label == "Translate") { sheet.value = label; true } else if (label == "YouTube") { SongPick.sheet.value = "attach"; true } else false
 }
 
-private val AI_LANGS = listOf("English", "Hindi", "Bengali", "Tamil", "Telugu", "Marathi", "Gujarati", "Urdu", "Spanish", "Arabic")
+private val AI_LANGS = listOf("English", "Hindi", "Bengali", "Marathi", "Telugu", "Tamil", "Gujarati", "Urdu", "Kannada", "Odia", "Malayalam", "Punjabi", "Assamese", "Maithili", "Sanskrit", "Nepali", "Sindhi", "Konkani", "Dogri", "Kashmiri", "Manipuri", "Bodo", "Santali", "Bhojpuri", "Sinhala", "Spanish", "French", "German", "Italian", "Portuguese", "Russian", "Arabic", "Chinese Simplified", "Chinese Traditional", "Japanese", "Korean", "Turkish", "Persian", "Indonesian", "Malay", "Thai", "Vietnamese", "Filipino", "Dutch", "Polish", "Ukrainian", "Romanian", "Greek", "Czech", "Swedish", "Hungarian", "Hebrew", "Danish", "Finnish", "Norwegian", "Slovak", "Bulgarian", "Croatian", "Serbian", "Lithuanian", "Latvian", "Estonian", "Slovenian", "Irish", "Welsh", "Icelandic", "Albanian", "Macedonian", "Bosnian", "Catalan", "Basque", "Galician", "Afrikaans", "Swahili", "Amharic", "Somali", "Yoruba", "Igbo", "Hausa", "Zulu", "Xhosa", "Burmese", "Khmer", "Lao", "Mongolian", "Kazakh", "Uzbek", "Azerbaijani", "Georgian", "Armenian", "Pashto", "Kurdish", "Tajik", "Kyrgyz", "Turkmen", "Tibetan", "Maori", "Samoan", "Hawaiian", "Haitian Creole", "Malagasy", "Esperanto", "Latin", "Luxembourgish", "Maltese", "Javanese", "Sundanese", "Cebuano", "Belarusian", "Tatar", "Uyghur", "Yiddish", "Scots Gaelic", "Frisian", "Corsican", "Shona", "Sesotho", "Chichewa", "Kinyarwanda", "Oromo", "Tigrinya", "Wolof", "Fula", "Lingala", "Quechua", "Guarani", "Aymara")
 
 @Composable
 private fun AiChip(label: String, icon: ImageVector, busy: Boolean, onClick: () -> Unit) {
@@ -82,11 +86,27 @@ private fun IdeaCard(text: String, i: Int, action: String, onClick: () -> Unit) 
 
 @Composable
 private fun LangRow(selected: String, onPick: (String) -> Unit) {
-    Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AI_LANGS.forEach { l ->
-            val on = l == selected
-            Text(l, color = if (on) Color.White else Color(0xFFCBD5E1), fontSize = 13.sp,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Purple else Color(0x14FFFFFF)).clickable { onPick(l) }.padding(horizontal = 12.dp, vertical = 7.dp))
+    var open by remember { mutableStateOf(selected.isEmpty()) }
+    var q by remember { mutableStateOf("") }
+    Row(
+        Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x14FFFFFF)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp))
+            .clickable { open = true }.padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(if (selected.isEmpty()) "Choose a language" else selected, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = Color.White)
+    }
+    if (open) Dialog(onDismissRequest = { open = false }) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.75f).clip(RoundedCornerShape(20.dp)).background(Color(0xFF161B3D)).padding(14.dp)) {
+            Text("Translate to", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            OutlinedTextField(q, { q = it.take(30) }, placeholder = { Text("Search 127 languages") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Purple, unfocusedBorderColor = Color(0x33FFFFFF), cursorColor = Cyan))
+            val list = AI_LANGS.filter { it.contains(q.trim(), ignoreCase = true) }
+            LazyColumn(Modifier.weight(1f).padding(top = 8.dp)) {
+                items(list) { l ->
+                    Text(l, color = if (l == selected) Cyan else Color.White, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { open = false; q = ""; onPick(l) }.padding(horizontal = 12.dp, vertical = 11.dp))
+                }
+            }
         }
     }
 }

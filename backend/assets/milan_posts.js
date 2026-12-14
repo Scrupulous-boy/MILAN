@@ -87,7 +87,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       text: p.text || "", accessMode: p.accessMode,
       createdAt: new Date(Number(rec.createdMs || p.createdMs)).toISOString(), mine: rec.owner === me.did,
       media: md ? { kind: md.kind, mime: md.mime, bytes: Number(md.bytes || 0), name: md.name, url: "/api/posts/" + encodeURIComponent(rec.recordId) + "/media" } : null,
-      youtube: ytClean(p.youtube),
+      youtube: ytClean(p.youtube), song: ytClean(p.song),
       likes: Array.isArray(p.likes) ? p.likes.length : 0, liked: Array.isArray(p.likes) && p.likes.indexOf(me.did) > -1,
       comments: Array.isArray(p.comments) ? p.comments.length : 0,
       story: !!p.story
@@ -165,7 +165,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       }
       var now = Date.now(), id = newId(d.space_id);
       var data = { text: text, accessMode: mode, createdMs: now, status: m ? "uploading" : "ready",
-        media: m ? { name: name, mime: t.mime, kind: t.kind, bytes: size, file: null } : null, youtube: yt, story: !!(b.story && m) };
+        media: m ? { name: name, mime: t.mime, kind: t.kind, bytes: size, file: null } : null, youtube: yt, song: ytClean(b.song), story: !!(b.story && m) };
       var w = await putPost(eng, { recordId: id, createdMs: now, data: data });
       if (w.status !== 201) return res.status(502).json({ error: "Your DWN could not store the post." });
       res.json({ id: id, status: data.status, upload: m ? "/api/posts/" + encodeURIComponent(id) + "/media" : null });
@@ -375,7 +375,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
         c.id = "cv_" + v.id;
         c.media = Object.assign({}, tpl.media, { url: (abs ? "https://milanlife.in" : "") + "/api/coverr/v/" + v.id, mime: "video/mp4" });
         if ("poster" in c.media) c.media.poster = v.poster;
-        c.likes = 0; c.liked = false; c.comments = 0; if ("views" in c) c.views = 0;
+        c.song = null; c.mine = false; c.likes = 0; c.liked = false; c.comments = 0; if ("views" in c) c.views = 0;
         ["body", "text", "caption"].forEach(function (k) { if (k in c) c[k] = (v.title ? v.title + " \u00b7 " : "") + "Video by Coverr"; });
         ["did", "owner"].forEach(function (k) { if (k in c) c[k] = __cvDid; });
         ["name", "authorName", "userName"].forEach(function (k) { if (typeof c[k] === "string") c[k] = "MILAN Reel"; });
@@ -521,6 +521,32 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   });
 
   /* 5) delete own post from own engine */
+  /* MILAN-SONGS: YouTube song on a post (stored in the owner's DWN record) and the official embedded player page */
+  app.put("/api/posts/:id/song", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var id = String(req.params.id || ""), pid = parseId(id);
+    if (!pid || pid.space !== d.space_id) return res.status(404).json({ error: "Post not found" });
+    var eng = engineByDid(d.did);
+    if (!eng) return res.status(503).json({ error: "Your DWN is not available." });
+    try {
+      var b = req.body || {}, sg = b.song ? ytClean(b.song) : null;
+      if (b.song && !sg) return res.status(400).json({ error: "Invalid song." });
+      var p = await getPost(eng, id);
+      if (!p) return res.status(404).json({ error: "Post not found" });
+      if (sg) p.data.song = sg; else delete p.data.song;
+      var w = await putPost(eng, { recordId: id, createdMs: p.createdMs, data: p.data });
+      if (w.status !== 200 && w.status !== 201) return res.status(502).json({ error: "Could not update the song." });
+      res.json({ ok: true, song: sg });
+    } catch (e) { res.status(500).json({ error: "Could not update the song." }); }
+  });
+  app.get("/api/yt/embed/:id", function (req, res) {
+    var id = String(req.params.id || "");
+    if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return res.status(404).send("Not found");
+    res.set("Cache-Control", "public, max-age=3600");
+    res.set("Content-Security-Policy", "default-src 'none'; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'unsafe-inline'");
+    res.type("html").send('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style></head><body><iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>');
+  });
   app.put("/api/posts/:id/visibility", async function (req, res) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });

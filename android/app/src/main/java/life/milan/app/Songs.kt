@@ -1,0 +1,297 @@
+package life.milan.app
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.*
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+
+data class YtSong(val id: String, val title: String, val channel: String) {
+    fun json(): JSONObject = JSONObject().put("id", id).put("title", title).put("channel", channel)
+}
+
+object SongPick { val sheet = mutableStateOf(""); val pending = mutableStateOf<YtSong?>(null) }
+object SongPlayer { val now = mutableStateOf<YtSong?>(null) }
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun YtPlayer(id: String, modifier: Modifier) {
+    AndroidView(
+        factory = { c -> WebView(c).apply {
+            settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.mediaPlaybackRequiresUserGesture = false
+            setBackgroundColor(android.graphics.Color.BLACK); webChromeClient = WebChromeClient(); tag = id; loadUrl("$BASE/api/yt/embed/$id")
+        } },
+        update = { w -> if (w.tag != id) { w.tag = id; w.loadUrl("$BASE/api/yt/embed/$id") } },
+        onRelease = { w -> w.stopLoading(); w.loadUrl("about:blank"); w.destroy() },
+        modifier = modifier
+    )
+}
+
+@Composable
+fun SongDisc(d: Dp) {
+    val inf = rememberInfiniteTransition(label = "disc")
+    val rot by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(4000, easing = LinearEasing)), label = "r")
+    Canvas(Modifier.size(d)) {
+        val r = size.minDimension / 2f
+        rotate(rot) {
+            drawCircle(Color(0xFF111111), radius = r)
+            drawCircle(Brush.sweepGradient(listOf(Color(0x40FFFFFF), Color(0x05FFFFFF), Color(0x40FFFFFF), Color(0x05FFFFFF), Color(0x40FFFFFF))), radius = r * 0.95f)
+            for (k in 1..3) drawCircle(Color(0x26FFFFFF), radius = r * (0.45f + k * 0.15f), style = Stroke(0.6.dp.toPx()))
+            drawCircle(Brush.linearGradient(listOf(Purple, Cyan)), radius = r * 0.38f)
+            drawCircle(Color(0xFF111111), radius = r * 0.08f)
+        }
+    }
+}
+
+@Composable
+private fun EqBars() {
+    val inf = rememberInfiniteTransition(label = "eq")
+    val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(700, easing = LinearEasing)), label = "t")
+    Row(Modifier.height(12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        for (k in 0..2) {
+            val h = 0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin((t + k * 0.33f) * Math.PI.toFloat()))
+            Box(Modifier.width(3.dp).fillMaxHeight(h).clip(RoundedCornerShape(1.dp)).background(Cyan))
+        }
+    }
+}
+
+@Composable
+fun SongTag(postId: String, id: String, title: String, artist: String, mine: Boolean) {
+    val scope = rememberCoroutineScope()
+    var gone by remember(postId) { mutableStateOf(false) }
+    var ask by remember(postId) { mutableStateOf(false) }
+    val a = remember(postId) { Animatable(0f) }
+    LaunchedEffect(postId) { a.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 240f)) }
+    if (gone || id.isEmpty()) return
+    Row(
+        Modifier.padding(top = 8.dp).graphicsLayer { alpha = a.value.coerceIn(0f, 1f); translationX = (1f - a.value) * -30.dp.toPx() }
+            .clip(RoundedCornerShape(50)).background(Color(0x66000000)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
+            .clickable { SongPlayer.now.value = YtSong(id, title, artist) }.padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SongDisc(22.dp)
+        Box(Modifier.padding(start = 6.dp)) { EqBars() }
+        Text(title + (if (artist.isNotEmpty()) " \u00b7 $artist" else ""), color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).widthIn(max = 200.dp))
+        if (mine) Box(Modifier.padding(start = 6.dp).size(20.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable { ask = true }, contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Close, contentDescription = "Remove song", tint = Color.White, modifier = Modifier.size(12.dp))
+        }
+    }
+    if (ask) AlertDialog(
+        onDismissRequest = { ask = false }, title = { Text("Remove this song?") }, text = { Text("The song will be removed from this post.") },
+        confirmButton = { TextButton(onClick = { ask = false; scope.launch { try { Api.setSong(postId, null); gone = true } catch (e: Exception) { } } }) { Text("Remove") } },
+        dismissButton = { TextButton(onClick = { ask = false }) { Text("Cancel") } }
+    )
+}
+
+@Composable
+fun MiniPlayer() {
+    val s = SongPlayer.now.value ?: return
+    val ctx = LocalContext.current
+    val a = remember(s.id) { Animatable(0f) }
+    LaunchedEffect(s.id) { a.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 260f)) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+        Column(
+            Modifier.padding(end = 12.dp, bottom = 96.dp).width(240.dp).graphicsLayer { val v = a.value; alpha = v.coerceIn(0f, 1f); scaleX = 0.8f + 0.2f * v; scaleY = 0.8f + 0.2f * v; translationY = (1f - v) * 60.dp.toPx() }
+                .clip(RoundedCornerShape(18.dp)).background(Color(0xF0101326)).border(1.dp, Color(0x44A78BFA), RoundedCornerShape(18.dp))
+        ) {
+            YtPlayer(s.id, Modifier.fillMaxWidth().height(200.dp))
+            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SongDisc(22.dp)
+                Text(s.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                Text("YouTube", color = Color(0xFFFF4D6D), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + s.id))) } catch (e: Exception) { } }.padding(4.dp))
+                Box(Modifier.padding(start = 4.dp).size(24.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable { SongPlayer.now.value = null }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Close, contentDescription = "Close player", tint = Color.White, modifier = Modifier.size(14.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ComposerSongRow() {
+    DisposableEffect(Unit) { onDispose { SongPick.pending.value = null } }
+    val s = SongPick.pending.value
+    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (s == null) Row(
+            Modifier.clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(listOf(Color(0x33FF0033), Color(0x337C3AED)))).border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(50))
+                .clickable { SongPick.sheet.value = "compose" }.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Text("Add song", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
+        } else Row(Modifier.clip(RoundedCornerShape(50)).background(Color(0x33FFFFFF)).padding(start = 4.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            SongDisc(24.dp)
+            Text(s.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp).widthIn(max = 200.dp))
+            Box(Modifier.size(20.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable { SongPick.pending.value = null }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Close, contentDescription = "Remove song", tint = Color.White, modifier = Modifier.size(12.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultRow(s: YtSong, i: Int, playing: Boolean, onClick: () -> Unit) {
+    val a = remember(s.id) { Animatable(0f) }
+    LaunchedEffect(s.id) { delay(i * 60L); a.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 280f)) }
+    Row(
+        Modifier.padding(vertical = 4.dp).fillMaxWidth().graphicsLayer { alpha = a.value.coerceIn(0f, 1f); translationY = (1f - a.value) * 26.dp.toPx() }
+            .clip(RoundedCornerShape(14.dp)).background(if (playing) Color(0x337C3AED) else Color(0x12FFFFFF)).clickable { onClick() }.padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (playing) SongDisc(44.dp) else Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(Brush.linearGradient(listOf(Color(0xFFFF0033), Purple))), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(s.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (playing) "Playing preview" else s.channel, color = if (playing) Cyan else Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+fun SongSheet() {
+    val mode = SongPick.sheet.value
+    if (mode.isEmpty()) return
+    val scope = rememberCoroutineScope()
+    var q by remember(mode) { mutableStateOf("") }
+    var results by remember(mode) { mutableStateOf<List<YtSong>>(emptyList()) }
+    var loading by remember(mode) { mutableStateOf(false) }
+    var err by remember(mode) { mutableStateOf("") }
+    var preview by remember(mode) { mutableStateOf<YtSong?>(null) }
+    var chosen by remember(mode) { mutableStateOf<YtSong?>(null) }
+    var posts by remember(mode) { mutableStateOf<List<Post>?>(null) }
+    var done by remember(mode) { mutableStateOf(false) }
+    val a = remember(mode) { Animatable(0f) }
+    LaunchedEffect(mode) { SongPlayer.now.value = null; a.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 260f)) }
+    val pop = remember(mode) { Animatable(0f) }
+    LaunchedEffect(done) { if (done) pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 260f)) }
+    LaunchedEffect(q) {
+        val t = q.trim()
+        if (t.length < 2) { results = emptyList(); return@LaunchedEffect }
+        delay(400); loading = true; err = ""
+        try { results = Api.ytSearch(t) } catch (e: Exception) { err = niceErr(e, "Search failed. Try again.") }
+        loading = false
+    }
+    fun close() { SongPick.sheet.value = "" }
+    fun pick(s: YtSong) {
+        preview = null
+        if (mode == "compose") { SongPick.pending.value = s; close(); return }
+        chosen = s; posts = null; err = ""
+        scope.launch { try { posts = Api.posts("mine", 30).filter { !it.story } } catch (e: Exception) { err = niceErr(e, "Could not load your posts."); posts = emptyList() } }
+    }
+    fun attach(p: Post) {
+        val s = chosen ?: return
+        scope.launch { try { Api.setSong(p.id, s); done = true; delay(1300); close() } catch (e: Exception) { err = niceErr(e, "Could not add the song.") } }
+    }
+    Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.BottomCenter) {
+            Column(
+                Modifier.fillMaxWidth().fillMaxHeight(0.9f).graphicsLayer { translationY = (1f - a.value) * 600.dp.toPx() }
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Brush.verticalGradient(listOf(Color(0xFF1A1530), Bg)))
+                    .navigationBarsPadding().imePadding().padding(18.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SongDisc(42.dp)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(if (chosen == null) "Add a song" else "Choose your post", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text(if (chosen == null) "Search, tap to listen, then use it" else "\u266a " + (chosen?.title ?: ""), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    IconButton(onClick = { if (chosen != null && !done) chosen = null else close() }) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White) }
+                }
+                if (err.isNotEmpty()) Text(err, color = Color(0xFFF87171), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                AnimatedContent(
+                    targetState = chosen == null, modifier = Modifier.weight(1f).fillMaxWidth(), label = "step",
+                    transitionSpec = { (slideInHorizontally { w -> if (targetState) -w else w } + fadeIn()) togetherWith (slideOutHorizontally { w -> if (targetState) w else -w } + fadeOut()) }
+                ) { searching ->
+                    if (searching) Column(Modifier.fillMaxSize()) {
+                        val pv = preview
+                        if (pv != null) {
+                            YtPlayer(pv.id, Modifier.padding(top = 12.dp).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(14.dp)))
+                            Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(Purple, Color(0xFF6366F1), Cyan))).clickable { pick(pv) }, contentAlignment = Alignment.Center) {
+                                Text("Use this song", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        OutlinedTextField(
+                            q, { q = it.take(100) }, placeholder = { Text("Song or artist") }, singleLine = true, shape = RoundedCornerShape(16.dp),
+                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = Muted) },
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Purple, unfocusedBorderColor = Color(0x33FFFFFF), cursorColor = Cyan)
+                        )
+                        if (loading) LinearProgressIndicator(color = Purple, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                        LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) { itemsIndexed(results, key = { _, s -> s.id }) { i, s -> ResultRow(s, i, preview?.id == s.id) { preview = s } } }
+                    } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (done) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(84.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
+                            }
+                            Text("Song added", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+                        } else {
+                            val list = posts
+                            if (list == null) CircularProgressIndicator(color = Purple)
+                            else if (list.isEmpty()) Text("You have no posts yet. Create a post and use Add song.", color = Muted, fontSize = 14.sp)
+                            else LazyColumn(Modifier.fillMaxSize().padding(top = 10.dp)) {
+                                itemsIndexed(list, key = { _, p -> p.id }) { i, p ->
+                                    val pa = remember(p.id) { Animatable(0f) }
+                                    LaunchedEffect(p.id) { delay(i * 50L); pa.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 280f)) }
+                                    Row(
+                                        Modifier.padding(vertical = 4.dp).fillMaxWidth().graphicsLayer { alpha = pa.value.coerceIn(0f, 1f); translationX = (1f - pa.value) * 40.dp.toPx() }
+                                            .clip(RoundedCornerShape(14.dp)).background(Color(0x12FFFFFF)).clickable { attach(p) }.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(if (p.isVideo) "Reel" else if (p.isImage) "Photo" else "Post", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(52.dp))
+                                        Text(p.text.ifEmpty { "No caption" }, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                        if (p.songId.isNotEmpty()) Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Text("Songs play through YouTube's official player.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+    }
+}

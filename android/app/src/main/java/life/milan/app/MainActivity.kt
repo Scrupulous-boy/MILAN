@@ -185,6 +185,8 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 MilanClockDriver()
                 if (AiNav.open.value) MilanAiScreen(onAuthFail) { AiNav.open.value = false }
                 StorageAlert()
+                SongSheet()
+                MiniPlayer()
                 AiToolSheet()
                 MilanOverlay(notifOpen) { NotificationsScreen(onAuthFail) { notifOpen = false } }
                 openUser?.let { (d, n) -> ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } }
@@ -293,6 +295,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                             Text(p.name.ifEmpty { "MILAN" }, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
                         }
                         if (p.text.isNotEmpty()) Text(p.text, color = Color.White, maxLines = 2, modifier = Modifier.padding(top = 8.dp))
+                        SongTag(p.id, p.songId, p.songTitle, p.songArtist, p.mine)
                     }
                     Column(
                         Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 20.dp),
