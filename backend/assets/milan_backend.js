@@ -484,6 +484,11 @@ app.post(["/auth/login", "/api/auth/login"], async (req, res) => {
     res.json({ token, id: u.id, name: u.name, email: u.email, did: u.did, space_id: u.space_id, dwn: { spaceId: u.space_id, did: u.did } });
   } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
 });
+/* MILAN-ACCOUNT-PAGES: email links open /account/verify and /account/reset (the old .html paths are on the removed list) */
+app.get(["/account/verify", "/account/reset"], function (req, res) {
+  res.set("X-Robots-Tag", "noindex"); res.set("Cache-Control", "no-store");
+  res.sendFile(require("path").join(__dirname, "../../frontend", req.path === "/account/verify" ? "acc-verify.html" : "acc-reset.html"));
+});
 app.get(["/auth/me", "/api/auth/me"], async (req, res) => {
   try {
     var h = req.headers.authorization || "";
@@ -1108,13 +1113,13 @@ async function consumeToken(email, purpose, token, code) {
 }
 async function sendVerifyMail(u) {
   var t = await issueToken(u.id, "verify", 86400);
-  var link = appUrl() + "/verify-email.html?email=" + encodeURIComponent(u.email) + "&token=" + t.token;
+  var link = appUrl() + "/account/verify?email=" + encodeURIComponent(u.email) + "&token=" + t.token;
   var m = mailLayout({ title: "Verify your email", intro: "Hi " + (u.name || "there") + ", welcome to MILAN! Tap the button below to confirm your email address and activate your account.", button: "Verify my email", link: link, code: t.code, note: "This link and code expire in 24 hours. If you did not create a MILAN account, you can safely ignore this email." });
   await sendMail(u.email, "Verify your MILAN account", m);
 }
 async function sendResetMail(u) {
   var t = await issueToken(u.id, "reset", 3600);
-  var link = appUrl() + "/reset-password.html?email=" + encodeURIComponent(u.email) + "&token=" + t.token;
+  var link = appUrl() + "/account/reset?email=" + encodeURIComponent(u.email) + "&token=" + t.token;
   var m = mailLayout({ title: "Reset your password", intro: "Hi " + (u.name || "there") + ", we received a request to reset your MILAN password. Tap the button below to choose a new one.", button: "Reset my password", link: link, code: t.code, note: "This link and code expire in 1 hour. If you did not request this, you can safely ignore this email; your password will not change." });
   await sendMail(u.email, "Reset your MILAN password", m);
 }
