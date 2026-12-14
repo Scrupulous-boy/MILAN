@@ -186,7 +186,7 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
                 before = info?.let { "${it.plan}|${it.expires}" } ?: ""
                 StorageNav.lastResult.value = ""
                 waiting = true
-                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                ctx.startActivity(Intent(ctx, PayActivity::class.java).putExtra("url", url))
             } catch (e: AuthException) { waiting = false; onAuthFail() } catch (e: Exception) { waiting = false; err = niceErr(e, "Payment could not start. Try again.") }
             busy = false
         }
@@ -267,7 +267,7 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
             ) { if (busy) CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp)) else Text(label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 30.dp).sreveal(7), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 MIcon(Icons.Outlined.Lock, contentDescription = null, tint = Muted, modifier = Modifier.size(14.dp))
-                Text("Opens PayU secure checkout \u00b7 UPI, Google Pay, cards", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
+                Text("Secure PayU checkout inside MILAN \u00b7 UPI, Google Pay, cards", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
             }
         }
         if (checking) {
