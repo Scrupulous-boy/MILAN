@@ -661,6 +661,22 @@ app.put("/api/profile", express.raw({ type: "multipart/form-data", limit: "3mb" 
     res.json(Object.assign({ ok: true }, view));
   } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
 });
+app.post("/api/profile/avatar", express.raw({ type: ["image/jpeg", "image/png", "image/webp"], limit: "2mb" }), async (req, res) => {
+  /* MILAN-DP-UPLOAD: raw image bytes from the app camera button, stored exactly like PUT /api/profile */
+  var d = authFromReq(req, res); if (!d) return;
+  try {
+    var dir = dwnSpaceDir(d);
+    var buf = req.body, type = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+    if (!Buffer.isBuffer(buf) || !buf.length || buf.length > 900000 || !/^image\/(jpeg|png|webp)$/.test(type)) return res.status(400).json({ error: "Invalid image (jpeg/png/webp, max 900KB)" });
+    var qerr = checkQuota(dir, buf.length, 0); if (qerr) return res.status(qerr.code).json(qerr.body);
+    var recordId = "avatar-" + crypto.randomBytes(12).toString("hex");
+        if (!(await pfPutBlob(d.did, "avatar", buf, type))) return res.status(502).json({ error: "Your DWN could not store the picture." });
+        await pfRecord(d.did, "write", { recordId: "avatar", protocol: "milan-profile", protocolPath: "avatar", data: { recordId: recordId, mime: type, bytes: buf.length, blob: "avatar" } });
+        pfAvatarVer[d.space_id] = recordId;
+    var view = await profileView(d);
+    res.json(Object.assign({ ok: true }, view));
+  } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
+});
 app.delete("/api/profile/avatar", async (req, res) => {
   var d = authFromReq(req, res); if (!d) return;
   try {

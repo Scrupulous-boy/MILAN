@@ -1,5 +1,7 @@
 package life.milan.app
 
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 
 import android.content.Context
@@ -91,7 +93,7 @@ object Api {
         return u + (if (u.contains("?")) "&" else "?") + "t=" + enc(token)
     }
 
-    fun avatarUrl(did: String) = "$BASE/api/social/avatar/" + enc(did)
+    fun avatarUrl(did: String) = "$BASE/api/social/avatar/" + enc(did) + "?v=" + DpNav.ver.intValue
 
     suspend fun like(id: String): Pair<Boolean, Int> {
         val o = JSONObject(call("/api/posts/$id/like", "POST"))
@@ -171,6 +173,10 @@ object Api {
     }
 
     suspend fun deletePost(id: String) { call("/api/posts/$id", "DELETE") }
+    suspend fun uploadAvatar(bytes: ByteArray): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val rq = okhttp3.Request.Builder().url("$BASE/api/profile/avatar").post(bytes.toRequestBody("image/jpeg".toMediaType())).header("Authorization", "Bearer $token").build()
+        http.newCall(rq).execute().use { it.isSuccessful }
+    }
     suspend fun updateName(name: String) { call("/api/profile", "PUT", JSONObject().put("name", name)) }
 
     private fun jstr(o: JSONObject, k: String): String = if (o.isNull(k)) "" else o.optString(k)
