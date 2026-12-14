@@ -498,6 +498,17 @@ app.get(["/account/verify", "/account/reset"], function (req, res) {
     res.type("html").send(html);
   } catch (e) { console.error(e); res.status(500).type("text/plain").send("Please try again in a moment."); }
 });
+/* MILAN-SEO-PAGES: search landing pages + their sitemap */
+var MILAN_SEO = ["instagram-alternative", "decentralized-social-media", "private-social-media", "indian-social-media-app", "web5"];
+app.get(MILAN_SEO.map(function (x) { return "/" + x; }), function (req, res) {
+  res.set("Cache-Control", "public, max-age=600");
+  res.sendFile(require("path").join(__dirname, "../../frontend/seo", req.path.replace(/^\/|\/$/g, "") + ".html"));
+});
+app.get("/sitemap-pages.xml", function (req, res) {
+  var d = new Date().toISOString().slice(0, 10);
+  var u = [""].concat(MILAN_SEO).map(function (x) { return "<url><loc>https://milanlife.in/" + x + "</loc><lastmod>" + d + "</lastmod><priority>" + (x ? "0.8" : "1.0") + "</priority></url>"; }).join("");
+  res.type("application/xml").send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + u + "</urlset>");
+});
 app.get(["/auth/me", "/api/auth/me"], async (req, res) => {
   try {
     var h = req.headers.authorization || "";
