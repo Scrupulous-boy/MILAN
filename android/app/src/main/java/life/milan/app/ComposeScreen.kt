@@ -4,11 +4,21 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -19,7 +29,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -34,13 +49,44 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/* MILAN-PREMIUM-COMPOSER: animated new-post screen */
+
 @Composable
-private fun ModeChip(label: String, on: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.clip(RoundedCornerShape(18.dp)).background(if (on) Purple else Color(0x1AFFFFFF)).clickable { onClick() }.padding(horizontal = 18.dp, vertical = 9.dp)
-    ) { Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+private fun Modifier.composeRise(i: Int): Modifier {
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { delay(90L + i * 70L); a.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 240f)) }
+    return this.graphicsLayer { alpha = a.value.coerceIn(0f, 1f); translationY = (1f - a.value) * 70f }
+}
+
+@Composable
+private fun SegItem(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.fillMaxHeight().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() },
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+    ) {
+        MIcon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun PostedBurst() {
+    val s = remember { Animatable(0.3f) }
+    LaunchedEffect(Unit) { s.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 300f)) }
+    Box(Modifier.fillMaxSize().background(Color(0xCC050816)), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(96.dp).graphicsLayer { scaleX = s.value; scaleY = s.value }.clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)))),
+                contentAlignment = Alignment.Center
+            ) { MIcon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp)) }
+            Text("Posted", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
+        }
+    }
 }
 
 @Composable
@@ -68,6 +114,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
     var isPublic by remember { mutableStateOf(true) }
     var story by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var posted by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var msg by remember { mutableStateOf("") }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? ->
@@ -93,62 +140,169 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
             busy = true; msg = ""; progress = 0f
             val u = uri
             var id = ""
+            var ok = false
             try {
                 val r = Api.createPost(text.trim(), if (isPublic) "public" else "private", if (u != null) mime else null, size, fname, story && u != null)
                 id = r.first
                 val up = r.second
                 if (u != null && up != null) Api.uploadMedia(ctx, up, u, mime, size) { progress = it }
-                busy = false
-                onPosted()
+                ok = true
             } catch (e: Exception) {
                 if (id.isNotEmpty() && u != null) { try { Api.deletePost(id) } catch (x: Exception) { } }
                 msg = niceErr(e, "Could not publish. Try again."); busy = false
             }
+            if (ok) { busy = false; posted = true; delay(900); onPosted() }
         }
     }
+
+    val purple = Color(0xFF7C3AED); val cyan = Color(0xFF06B6D4); val pink = Color(0xFFDB2777)
+    val inf = rememberInfiniteTransition(label = "composer")
+    val flow by inf.animateFloat(0f, 600f, infiniteRepeatable(tween(2800, easing = LinearEasing), RepeatMode.Restart), label = "flow")
+    val pulse by inf.animateFloat(0.92f, 1.08f, infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
+    val sheet = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { sheet.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 220f)) }
+    val shownProgress by animateFloatAsState(progress, tween(250), label = "up")
+    val can = !busy && !posted && (text.isNotBlank() || uri != null)
+    val pubSrc = remember { MutableInteractionSource() }
+    val pubPressed by pubSrc.collectIsPressedAsState()
+    val pubScale by animateFloatAsState(if (pubPressed) 0.9f else 1f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "pub")
+
     Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().milanBg()) {
-            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { if (!busy) onClose() }) { MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
-                Text("New post", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                val can = !busy && (text.isNotBlank() || uri != null)
-                TextButton(onClick = { publish() }, enabled = can) {
-                    Text(if (busy) "Publishing..." else "Publish", color = if (can) Color(0xFFC4B5FD) else Muted, fontWeight = FontWeight.Bold)
-                }
-            }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(
-                    Modifier.fillMaxWidth().aspectRatio(0.8f).clip(RoundedCornerShape(16.dp)).background(Card)
-                        .border(1.dp, Color(0x337C3AED), RoundedCornerShape(16.dp))
-                        .clickable(enabled = !busy) { pick.launch(arrayOf("image/*", "video/*")) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    val u = uri
-                    if (u == null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        MIcon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(48.dp))
-                        Text("Tap to choose a photo or video", color = Muted, modifier = Modifier.padding(top = 8.dp))
+        Box(Modifier.fillMaxSize().milanBg()) {
+            Column(Modifier.fillMaxSize().imePadding().graphicsLayer { alpha = sheet.value.coerceIn(0f, 1f); translationY = (1f - sheet.value) * 500f }) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(Color(0x1AFFFFFF)).border(1.dp, Color(0x22FFFFFF), CircleShape).clickable(enabled = !busy) { onClose() },
+                        contentAlignment = Alignment.Center
+                    ) { MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text("New post", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("Share a moment on MILAN", color = Muted, fontSize = 12.sp)
                     }
-                    else if (mime.startsWith("image/")) AsyncImage(model = u, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    else VideoPreview(u)
+                    Box(
+                        Modifier.graphicsLayer { scaleX = pubScale; scaleY = pubScale }.clip(RoundedCornerShape(22.dp))
+                            .background(
+                                if (can || busy) Brush.linearGradient(listOf(purple, pink, cyan), start = Offset(flow, 0f), end = Offset(flow + 320f, 140f), tileMode = TileMode.Mirror)
+                                else Brush.linearGradient(listOf(Color(0x22FFFFFF), Color(0x22FFFFFF)))
+                            )
+                            .clickable(interactionSource = pubSrc, indication = null, enabled = can) { publish() }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (busy) Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), color = Color.White, strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Posting", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        } else Text("Publish", color = if (can) Color.White else Muted, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
                 }
-                OutlinedTextField(text, { text = it.take(5000) }, placeholder = { Text("Write a caption...") }, minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
-                AiCaptionBar(text) { text = it }
-                ComposerSongRow()
-                Text("Who can see this", color = Muted, fontSize = 13.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ModeChip("Public", isPublic) { isPublic = true }
-                    ModeChip("Only me", !isPublic) { isPublic = false }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Box(
+                        Modifier.composeRise(0).fillMaxWidth().aspectRatio(0.85f).clip(RoundedCornerShape(26.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0x1A7C3AED), Color(0x0D06B6D4))))
+                            .border(1.5.dp, Brush.linearGradient(listOf(purple, cyan, pink), start = Offset(flow, 0f), end = Offset(flow + 520f, 520f), tileMode = TileMode.Mirror), RoundedCornerShape(26.dp))
+                            .clickable(enabled = !busy && uri == null) { pick.launch(arrayOf("image/*", "video/*")) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Crossfade(targetState = uri, label = "media") { cu ->
+                            if (cu == null) Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                Box(
+                                    Modifier.size(86.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }.clip(CircleShape).background(Brush.linearGradient(listOf(purple, cyan))),
+                                    contentAlignment = Alignment.Center
+                                ) { MIcon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Color.White, modifier = Modifier.size(38.dp)) }
+                                Text("Add a photo or video", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
+                                Text("Tap to choose from your gallery \u00b7 up to 500 MB", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                            } else if (mime.startsWith("image/")) AsyncImage(model = cu, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            else VideoPreview(cu)
+                        }
+                        if (uri != null) {
+                            Row(
+                                Modifier.align(Alignment.TopStart).padding(12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                MIcon(if (mime.startsWith("video/")) Icons.Rounded.Videocam else Icons.Rounded.Image, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(if (mime.startsWith("video/")) "Video" else "Photo", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x99000000)).clickable(enabled = !busy) { pick.launch(arrayOf("image/*", "video/*")) }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) { Text("Change", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                                Box(
+                                    Modifier.size(30.dp).clip(CircleShape).background(Color(0x99000000)).clickable(enabled = !busy) { uri = null; mime = ""; size = 0L; story = false },
+                                    contentAlignment = Alignment.Center
+                                ) { MIcon(Icons.Rounded.Close, contentDescription = "Remove", tint = Color.White, modifier = Modifier.size(16.dp)) }
+                            }
+                        }
+                    }
+                    Column(
+                        Modifier.composeRise(1).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0x12FFFFFF))
+                            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp)).padding(6.dp)
+                    ) {
+                        OutlinedTextField(
+                            text, { text = it.take(5000) }, placeholder = { Text("Write a caption...") }, minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Color(0xFFC4B5FD),
+                                focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent,
+                                focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                                focusedPlaceholderColor = Muted, unfocusedPlaceholderColor = Muted
+                            )
+                        )
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(Modifier.weight(1f))
+                            Text("${text.length}/5000", color = Muted, fontSize = 11.sp)
+                        }
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) { AiCaptionBar(text) { text = it } }
+                    }
+                    Box(Modifier.composeRise(2).fillMaxWidth()) { ComposerSongRow() }
+                    Column(Modifier.composeRise(3).fillMaxWidth()) {
+                        Text("Who can see this", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+                        val seg by animateFloatAsState(if (isPublic) 0f else 1f, spring(dampingRatio = 0.75f, stiffness = 380f), label = "seg")
+                        BoxWithConstraints(
+                            Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(25.dp)).background(Color(0x14FFFFFF))
+                                .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(25.dp)).padding(4.dp)
+                        ) {
+                            val w = maxWidth / 2
+                            Box(Modifier.offset(x = w * seg).width(w).fillMaxHeight().clip(RoundedCornerShape(21.dp)).background(Brush.linearGradient(listOf(purple, pink))))
+                            Row(Modifier.fillMaxSize()) {
+                                SegItem("Public", Icons.Rounded.Public, Modifier.weight(1f)) { if (!busy) isPublic = true }
+                                SegItem("Only me", Icons.Rounded.Lock, Modifier.weight(1f)) { if (!busy) isPublic = false }
+                            }
+                        }
+                    }
+                    AnimatedVisibility(visible = uri != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0x12FFFFFF)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(20.dp))
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.size(36.dp).clip(CircleShape).background(Brush.linearGradient(listOf(pink, purple))), contentAlignment = Alignment.Center) {
+                                MIcon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                Text("Share as story", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Shows on your story circle for 24 hours", color = Muted, fontSize = 11.sp)
+                            }
+                            Switch(checked = story, onCheckedChange = { story = it }, colors = SwitchDefaults.colors(checkedTrackColor = Purple))
+                        }
+                    }
+                    AnimatedVisibility(visible = busy && uri != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x1FFFFFFF))) {
+                                Box(
+                                    Modifier.fillMaxWidth(shownProgress.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp))
+                                        .background(Brush.linearGradient(listOf(purple, cyan, pink), start = Offset(flow, 0f), end = Offset(flow + 300f, 0f), tileMode = TileMode.Mirror))
+                                )
+                            }
+                            Text("Uploading " + (shownProgress * 100).toInt() + "%", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                        }
+                    }
+                    if (msg.isNotEmpty()) Text(msg, color = Color(0xFFF87171))
+                    Spacer(Modifier.height(24.dp))
                 }
-                if (uri != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Share as story", color = Color.White, modifier = Modifier.weight(1f))
-                    Switch(checked = story, onCheckedChange = { story = it }, colors = SwitchDefaults.colors(checkedTrackColor = Purple))
-                }
-                if (busy && uri != null) {
-                    LinearProgressIndicator(progress = { progress }, color = Purple, modifier = Modifier.fillMaxWidth())
-                    Text("Uploading " + (progress * 100).toInt() + "%", color = Muted, fontSize = 12.sp)
-                }
-                if (msg.isNotEmpty()) Text(msg, color = Color(0xFFF87171))
             }
+            if (posted) PostedBurst()
         }
     }
 }
