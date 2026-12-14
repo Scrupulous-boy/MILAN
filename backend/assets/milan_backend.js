@@ -634,6 +634,33 @@ function parseMultipart(buf, ctype) {
   }
   return out;
 }
+/* MILAN-APK-CDN: update APKs are served from milanlife.in with an immutable cache header,
+   so Cloudflare's nearest edge (India for most users) keeps them instead of GitHub/Azure. */
+var APK_DIR = path.join(require("os").homedir(), ".milan-apk"), apkJobs = {};
+async function apkFetch(name) {
+  var rel = await fetch("https://api.github.com/repos/Scrupulous-boy/MILAN/releases?per_page=30", { headers: { "User-Agent": "milanlife-apk-cdn", "Accept": "application/vnd.github+json" } });
+  if (!rel.ok) throw new Error("releases " + rel.status);
+  var list = await rel.json(), url = null;
+  list.forEach(function (r) { (r.assets || []).forEach(function (a) { if (!url && a.name === name) url = a.browser_download_url; }); });
+  if (!url) throw new Error("no asset " + name);
+  var r = await fetch(url, { headers: { "User-Agent": "milanlife-apk-cdn" } });
+  if (!r.ok) throw new Error("asset " + r.status);
+  var buf = Buffer.from(await r.arrayBuffer());
+  if (buf.length < 1000000 || buf[0] !== 0x50 || buf[1] !== 0x4b) throw new Error("bad apk");
+  fs.mkdirSync(APK_DIR, { recursive: true });
+  var tmp = path.join(APK_DIR, name + ".part"); fs.writeFileSync(tmp, buf); fs.renameSync(tmp, path.join(APK_DIR, name));
+  fs.readdirSync(APK_DIR).filter(function (f) { return /^MILAN-\d+\.apk$/.test(f); })
+    .sort(function (x, y) { return parseInt(y.slice(6)) - parseInt(x.slice(6)); }).slice(3)
+    .forEach(function (f) { try { fs.unlinkSync(path.join(APK_DIR, f)); } catch (e) {} });
+}
+app.get(/^\/dl\/(MILAN-\d+\.apk)$/, async function (req, res) {
+  var name = req.params[0], file = path.join(APK_DIR, name);
+  try {
+    if (!fs.existsSync(file)) { if (!apkJobs[name]) apkJobs[name] = apkFetch(name).finally(function () { delete apkJobs[name]; }); await apkJobs[name]; }
+    res.type("application/vnd.android.package-archive");
+    res.sendFile(file, { maxAge: 31536000000, immutable: true });
+  } catch (e) { console.error("apk cdn:", e.message); res.status(404).set("Cache-Control", "no-store").type("text/plain").send("Not found"); }
+});
 app.get("/api/profile", async (req, res) => {
   var d = authFromReq(req, res); if (!d) return;
   res.set("Cache-Control", "no-store");

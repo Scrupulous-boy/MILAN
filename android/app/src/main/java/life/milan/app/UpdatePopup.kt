@@ -58,7 +58,7 @@ private suspend fun latestRelease(): Rel? = withContext(Dispatchers.IO) {
             for (i in 0 until assets.length()) {
                 val a = assets.getJSONObject(i)
                 val m = Regex("^MILAN-(\\d+)\\.apk$").find(a.optString("name")) ?: continue
-                return@withContext Rel(m.groupValues[1].toInt(), j.optString("tag_name").removePrefix("v"), a.optString("browser_download_url"), j.optString("body").trim(), a.optLong("size") / 1048576f)
+                return@withContext Rel(m.groupValues[1].toInt(), j.optString("tag_name").removePrefix("v"), "https://milanlife.in/dl/" + a.optString("name"), j.optString("body").trim(), a.optLong("size") / 1048576f)
             }
             null
         }
