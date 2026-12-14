@@ -163,7 +163,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
         if (list.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             Text(if (reelsTab) "No reels yet." else "No posts yet.", color = Muted, modifier = Modifier.padding(32.dp))
         }
-        items(list, key = { it.id }) {
+        items(list, key = { it.id }) { p ->
                 ProfileTile(p) { shown = p }
             }
     }
