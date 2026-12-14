@@ -6,6 +6,10 @@ var jwt = require("jsonwebtoken");
 var mysql = require("mysql2/promise");
 var crypto = require("crypto");
 var app = express();
+/* MILAN-VISIBILITY: robots.txt with sitemaps, llms.txt for AI assistants, IndexNow key */
+app.get("/robots.txt", function (req, res) { res.type("text/plain").set("Cache-Control", "public, max-age=3600").sendFile(require("path").join(__dirname, "../../frontend/robots.txt")); });
+app.get("/llms.txt", function (req, res) { res.type("text/plain").set("Cache-Control", "public, max-age=3600").sendFile(require("path").join(__dirname, "../../frontend/llms.txt")); });
+app.get("/427264f9f0f3467c2c35b97dd6752780.txt", function (req, res) { res.type("text/plain").send("427264f9f0f3467c2c35b97dd6752780"); });
 /* SEO: canonical URL redirects + security headers (runs before static files) */
 var SEO_FRONT = path.join(__dirname, "../../frontend");
 var SEO_CLEAN = new Set();

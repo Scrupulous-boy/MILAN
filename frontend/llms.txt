@@ -1,0 +1,27 @@
+# MILAN
+
+> MILAN is a decentralized social media app where people own their identity and their data. Every account gets its own Decentralized Web Node (DWN), a personal data store, and its own Decentralized Identifier (DID). MILAN has no ads and does not sell user data.
+
+## Key facts
+
+- Website: https://milanlife.in
+- Platform: Android app. Accounts can be created on the website from any device.
+- Every member gets a personal data space (DWN) and a digital identity (DID), built on open Web5 standards.
+- No ads in the feed. User data is not sold and is not used for ad targeting.
+- Every account includes 1.5 GB of personal storage at no cost.
+- Features: posts, photos and videos; stories that disappear after 24 hours; Reels; private messages; MILAN AI for captions and translation into more than 100 languages; music and videos on posts.
+- No crypto wallet, tokens or technical knowledge needed. Sign up with an email address.
+- Built in India.
+
+## Pages
+
+- [Home](https://milanlife.in/): overview, Android download and sign up
+- [A private, ad-free Instagram alternative](https://milanlife.in/instagram-alternative)
+- [Decentralized social media app](https://milanlife.in/decentralized-social-media)
+- [Private social media app where you own your data](https://milanlife.in/private-social-media)
+- [Indian social media app built for privacy](https://milanlife.in/indian-social-media-app)
+- [Web5 social network built on DIDs and DWNs](https://milanlife.in/web5)
+
+## Contact
+
+support@milanlife.in
