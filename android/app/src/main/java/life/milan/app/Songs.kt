@@ -222,6 +222,13 @@ fun SongSheet() {
         chosen = s; posts = null; err = ""
         scope.launch { try { posts = Api.posts("mine", 30).filter { !it.story } } catch (e: Exception) { err = niceErr(e, "Could not load your posts."); posts = emptyList() } }
     }
+    var adding by remember(mode) { mutableStateOf(false) }
+    var doneMsg by remember(mode) { mutableStateOf("Song added") }
+    fun addVideo(s: YtSong) {
+        if (adding) return
+        adding = true; err = ""
+        scope.launch { try { Api.createYtPost(s); preview = null; doneMsg = "Added to your feed"; chosen = s; done = true; delay(1400); close() } catch (e: Exception) { err = niceErr(e, "Could not add the video.") }; adding = false }
+    }
     fun attach(p: Post) {
         val s = chosen ?: return
         scope.launch { try { Api.setSong(p.id, s); done = true; delay(1300); close() } catch (e: Exception) { err = niceErr(e, "Could not add the song.") } }
@@ -237,7 +244,7 @@ fun SongSheet() {
                     SongDisc(42.dp)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(if (chosen == null) "Add a song" else "Choose your post", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text(if (chosen == null) "Search, tap to listen, then use it" else "\u266a " + (chosen?.title ?: ""), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (chosen == null) if (mode == "attach") "Search, tap to watch, then add it" else "Search, tap to listen, then use it" else "\u266a " + (chosen?.title ?: ""), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = { if (chosen != null && !done) chosen = null else close() }) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White) }
                 }
@@ -250,8 +257,11 @@ fun SongSheet() {
                         val pv = preview
                         if (pv != null) {
                             YtPlayer(pv.id, Modifier.padding(top = 12.dp).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(14.dp)))
-                            Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(Purple, Color(0xFF6366F1), Cyan))).clickable { pick(pv) }, contentAlignment = Alignment.Center) {
-                                Text("Use this song", color = Color.White, fontWeight = FontWeight.Bold)
+                            if (mode == "attach") Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFFF0033), Purple, Cyan))).clickable { addVideo(pv) }, contentAlignment = Alignment.Center) {
+                                Text(if (adding) "Adding..." else "Add video to my feed", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp)).background(if (mode == "attach") Brush.horizontalGradient(listOf(Color(0x26FFFFFF), Color(0x26FFFFFF))) else Brush.horizontalGradient(listOf(Purple, Color(0xFF6366F1), Cyan))).clickable { pick(pv) }, contentAlignment = Alignment.Center) {
+                                Text(if (mode == "attach") "Use as song on a post" else "Use this song", color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                         OutlinedTextField(
@@ -267,7 +277,7 @@ fun SongSheet() {
                             Box(Modifier.size(84.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
                             }
-                            Text("Song added", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+                            Text(doneMsg, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
                         } else {
                             val list = posts
                             if (list == null) CircularProgressIndicator(color = Purple)

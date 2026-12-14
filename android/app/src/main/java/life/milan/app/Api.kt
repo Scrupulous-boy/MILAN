@@ -21,7 +21,7 @@ class AuthException : Exception("Please sign in again.")
 data class Post(
     val id: String, val did: String, val name: String, val text: String, val accessMode: String,
     val mime: String, val mediaUrl: String, val likes: Int, val liked: Boolean, val comments: Int, val story: Boolean,
-    val songId: String = "", val songTitle: String = "", val songArtist: String = "", val mine: Boolean = false
+    val songId: String = "", val songTitle: String = "", val songArtist: String = "", val mine: Boolean = false, val ytId: String = "", val ytTitle: String = ""
 ) {
     val isVideo get() = mime.startsWith("video/")
     val isImage get() = mime.startsWith("image/")
@@ -80,7 +80,7 @@ object Api {
             p.optString("id"), p.optString("did"), p.optString("name"), p.optString("text"), p.optString("accessMode"),
             m?.optString("mime") ?: "", m?.optString("url") ?: "", p.optInt("likes"), p.optBoolean("liked"),
             p.optInt("comments"), p.optBoolean("story"),
-            p.optJSONObject("song")?.optString("id") ?: "", p.optJSONObject("song")?.optString("title") ?: "", p.optJSONObject("song")?.optString("channel") ?: "", p.optBoolean("mine")
+            p.optJSONObject("song")?.optString("id") ?: "", p.optJSONObject("song")?.optString("title") ?: "", p.optJSONObject("song")?.optString("channel") ?: "", p.optBoolean("mine"), p.optJSONObject("youtube")?.optString("id") ?: "", p.optJSONObject("youtube")?.optString("title") ?: ""
         )
     }
 
@@ -284,6 +284,8 @@ object Api {
 
     suspend fun ytSearch(q: String): List<YtSong> { val a = JSONObject(call("/api/yt/search?q=" + enc(q))).optJSONArray("items") ?: JSONArray(); return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { YtSong(it.optString("id"), it.optString("title"), it.optString("channel")) }.filter { it.id.isNotEmpty() } }
     suspend fun setSong(postId: String, s: YtSong?) { call("/api/posts/" + enc(postId) + "/song", "PUT", JSONObject().put("song", s?.json() ?: JSONObject.NULL)) }
+
+    suspend fun createYtPost(s: YtSong): String = JSONObject(call("/api/posts", "POST", JSONObject().put("text", s.title).put("accessMode", "public").put("youtube", s.json()))).optString("id")
 
     suspend fun postCount(did: String): Int = JSONObject(call("/api/posts/count?did=" + enc(did))).optInt("posts")
 }
