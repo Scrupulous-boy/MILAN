@@ -39,7 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -209,7 +209,7 @@ fun MilanTopBar(unread: Int, onHeart: () -> Unit, onMenu: () -> Unit) {
             Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF151827)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(12.dp)).clickable { onHeart() },
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Outlined.FavoriteBorder, contentDescription = "Notifications", tint = Color.White)
+            MIcon(Icons.Outlined.FavoriteBorder, contentDescription = "Notifications", tint = Color.White)
             if (unread > 0) Box(
                 Modifier.align(Alignment.TopEnd).padding(5.dp).size(17.dp).clip(CircleShape).background(Color(0xFFEF4444)),
                 contentAlignment = Alignment.Center
@@ -219,7 +219,7 @@ fun MilanTopBar(unread: Int, onHeart: () -> Unit, onMenu: () -> Unit) {
         Box(
             Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF151827)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(12.dp)).clickable { onMenu() },
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = Color.White) }
+        ) { MIcon(Icons.Rounded.Menu, contentDescription = "Menu", tint = Color.White) }
     }
 }
 
@@ -306,25 +306,25 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         IconButton(onClick = doLike) {
-                            Box(Modifier.milanLikeBurst(liked), contentAlignment = Alignment.Center) { Icon(
-                                if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = "Like",
+                            Box(Modifier.milanLikeBurst(liked), contentAlignment = Alignment.Center) { MIcon(
+                                if (liked) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = "Like",
                                 tint = if (liked) Color(0xFFEF4444) else Color.White, modifier = Modifier.size(30.dp)
                             ) }
                         }
                         Text("$likes", color = Color.White, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
-                        if (!p.id.startsWith("cv_")) IconButton(onClick = { commentFor = p.id }) { Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = "Comments", tint = Color.White, modifier = Modifier.size(28.dp)) }
+                        if (!p.id.startsWith("cv_")) IconButton(onClick = { commentFor = p.id }) { MIcon(Icons.Outlined.ChatBubbleOutline, contentDescription = "Comments", tint = Color.White, modifier = Modifier.size(28.dp)) }
                         if (!p.id.startsWith("cv_")) Text("${p.comments}", color = Color.White, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
                         IconButton(onClick = {
                             val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Watch this MILAN Reel: https://milanlife.in/r/${p.id}")
                             ctx.startActivity(Intent.createChooser(i, "Share"))
-                        }) { Icon(Icons.Outlined.Share, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(28.dp)) }
+                        }) { MIcon(Icons.Outlined.Share, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(28.dp)) }
                         if (p.mine) { Spacer(Modifier.height(10.dp)); ReelDelete(p.id) { reels = reels.filter { x -> x.id != p.id } } }
                         if (p.id.startsWith("cv_")) { Spacer(Modifier.height(14.dp)); Text("Coverr", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x80000000)).clickable { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://coverr.co/?utm_source=milan&utm_medium=app"))) } catch (e: Exception) { } }.padding(horizontal = 8.dp, vertical = 4.dp)) }
                         Spacer(Modifier.height(14.dp))
                         IconButton(onClick = { muted = !muted }) {
-                            Icon(if (muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp, contentDescription = "Sound", tint = Color.White)
+                            MIcon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, contentDescription = "Sound", tint = Color.White)
                         }
                     }
                 }

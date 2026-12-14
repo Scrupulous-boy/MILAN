@@ -15,7 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -145,7 +145,7 @@ fun StoryViewer(u: StoryUser, onClose: () -> Unit) {
                 Text(u.name, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
             }
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(top = 14.dp)) {
-                Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
+                MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
             }
         }
     }
@@ -173,7 +173,7 @@ fun NotificationsScreen(onAuthFail: () -> Unit, onClose: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().milanBg()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+            IconButton(onClick = onClose) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
             Text("Notifications", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         val l = list
@@ -258,12 +258,12 @@ fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
         val colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent, unselectedTextColor = Color.White, unselectedIconColor = Color.White)
         val pulse = MotionNav.drawerPulse.intValue
         rows.forEachIndexed { idx, (k, ic, label) ->
-            Box(Modifier.milanStagger(idx, pulse)) { NavigationDrawerItem(label = { Text(label) }, selected = false, onClick = { if (k == "ai") { AiNav.open.value = true; return@NavigationDrawerItem }; if (k == "storage") { StorageNav.open.value = true; return@NavigationDrawerItem }; onPick(k) }, icon = { Icon(ic, contentDescription = null) }, colors = colors, modifier = Modifier.padding(horizontal = 12.dp)) }
+            Box(Modifier.milanStagger(idx, pulse)) { NavigationDrawerItem(label = { Text(label) }, selected = false, onClick = { if (k == "ai") { AiNav.open.value = true; return@NavigationDrawerItem }; if (k == "storage") { StorageNav.open.value = true; return@NavigationDrawerItem }; onPick(k) }, icon = { MIcon(ic, contentDescription = null) }, colors = colors, modifier = Modifier.padding(horizontal = 12.dp)) }
         }
         Spacer(Modifier.weight(1f))
         NavigationDrawerItem(
             label = { Text("Log out") }, selected = false, onClick = { onPick("logout") },
-            icon = { Icon(Icons.Outlined.Logout, contentDescription = null) }, colors = colors, modifier = Modifier.padding(12.dp).milanStagger(7, MotionNav.drawerPulse.intValue)
+            icon = { MIcon(Icons.Outlined.Logout, contentDescription = null) }, colors = colors, modifier = Modifier.padding(12.dp).milanStagger(7, MotionNav.drawerPulse.intValue)
         )
     }
 }

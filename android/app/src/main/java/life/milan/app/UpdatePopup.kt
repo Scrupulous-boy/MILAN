@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -158,9 +158,9 @@ fun UpdatePopup() {
                 when (phase) {
                     2 -> Text("${(shownProgress * 100).toInt()}%", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     3 -> Box(Modifier.size(44.dp).clip(CircleShape).background(Brush.linearGradient(listOf(purple, cyan))), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(25.dp))
+                        MIcon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(25.dp))
                     }
-                    else -> Icon(Icons.Outlined.SystemUpdate, contentDescription = null, tint = Color.White, modifier = Modifier.size(35.dp).graphicsLayer { val k = 1f + 0.06f * glow; scaleX = k; scaleY = k })
+                    else -> MIcon(Icons.Outlined.SystemUpdate, contentDescription = null, tint = Color.White, modifier = Modifier.size(35.dp).graphicsLayer { val k = 1f + 0.06f * glow; scaleX = k; scaleY = k })
                 }
             }
             Spacer(Modifier.height(8.dp))

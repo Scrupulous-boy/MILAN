@@ -22,9 +22,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -116,7 +116,7 @@ fun SongTag(postId: String, id: String, title: String, artist: String, mine: Boo
         Box(Modifier.padding(start = 6.dp)) { EqBars() }
         Text(title + (if (artist.isNotEmpty()) " \u00b7 $artist" else ""), color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).widthIn(max = 200.dp))
         if (mine) Box(Modifier.padding(start = 6.dp).size(20.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable { ask = true }, contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Close, contentDescription = "Remove song", tint = Color.White, modifier = Modifier.size(12.dp))
+            MIcon(Icons.Rounded.Close, contentDescription = "Remove song", tint = Color.White, modifier = Modifier.size(12.dp))
         }
     }
     if (ask) AlertDialog(
@@ -143,7 +143,7 @@ fun MiniPlayer() {
                 Text(s.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
                 Text("YouTube", color = Color(0xFFFF4D6D), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + s.id))) } catch (e: Exception) { } }.padding(4.dp))
                 Box(Modifier.padding(start = 4.dp).size(24.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable { SongPlayer.now.value = null }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close player", tint = Color.White, modifier = Modifier.size(14.dp))
+                    MIcon(Icons.Rounded.Close, contentDescription = "Close player", tint = Color.White, modifier = Modifier.size(14.dp))
                 }
             }
         }
@@ -160,13 +160,13 @@ fun ComposerSongRow() {
                 .clickable { SongPick.sheet.value = "compose" }.padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            MIcon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
             Text("Add song", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
         } else Row(Modifier.clip(RoundedCornerShape(50)).background(Color(0x33FFFFFF)).padding(start = 4.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             SongDisc(24.dp)
             Text(s.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp).widthIn(max = 200.dp))
             Box(Modifier.size(20.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable { SongPick.pending.value = null }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Close, contentDescription = "Remove song", tint = Color.White, modifier = Modifier.size(12.dp))
+                MIcon(Icons.Rounded.Close, contentDescription = "Remove song", tint = Color.White, modifier = Modifier.size(12.dp))
             }
         }
     }
@@ -182,7 +182,7 @@ private fun ResultRow(s: YtSong, i: Int, playing: Boolean, onClick: () -> Unit) 
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (playing) SongDisc(44.dp) else Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(Brush.linearGradient(listOf(Color(0xFFFF0033), Purple))), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+            MIcon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(s.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -246,7 +246,7 @@ fun SongSheet() {
                         Text(if (chosen == null) "Add a song" else "Choose your post", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         Text(if (chosen == null) if (mode == "attach") "Search, tap to watch, then add it" else "Search, tap to listen, then use it" else "\u266a " + (chosen?.title ?: ""), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    IconButton(onClick = { if (chosen != null && !done) chosen = null else close() }) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White) }
+                    IconButton(onClick = { if (chosen != null && !done) chosen = null else close() }) { MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
                 }
                 if (err.isNotEmpty()) Text(err, color = Color(0xFFF87171), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                 AnimatedContent(
@@ -266,7 +266,7 @@ fun SongSheet() {
                         }
                         OutlinedTextField(
                             q, { q = it.take(100) }, placeholder = { Text("Song or artist") }, singleLine = true, shape = RoundedCornerShape(16.dp),
-                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = Muted) },
+                            leadingIcon = { MIcon(Icons.Outlined.Search, contentDescription = null, tint = Muted) },
                             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                             colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Purple, unfocusedBorderColor = Color(0x33FFFFFF), cursorColor = Cyan)
                         )
@@ -275,7 +275,7 @@ fun SongSheet() {
                     } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         if (done) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(84.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
+                                MIcon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
                             }
                             Text(doneMsg, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
                         } else {
@@ -293,7 +293,7 @@ fun SongSheet() {
                                     ) {
                                         Text(if (p.isVideo) "Reel" else if (p.isImage) "Photo" else "Post", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(52.dp))
                                         Text(p.text.ifEmpty { "No caption" }, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                        if (p.songId.isNotEmpty()) Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
+                                        if (p.songId.isNotEmpty()) MIcon(Icons.Rounded.MusicNote, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }

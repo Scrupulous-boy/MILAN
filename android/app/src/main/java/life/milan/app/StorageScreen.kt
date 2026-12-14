@@ -17,7 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -207,7 +207,7 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().milanBg()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+                IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
                 Text("Upgrade storage", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
             Box(Modifier.fillMaxWidth().sreveal(0), contentAlignment = Alignment.Center) {
@@ -226,11 +226,11 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
             if (plan != "free") Text("Your ${stGb(gb)} plan is active" + (if (planDays > 0) " for ${stValidity(planDays)}" else "") + ". Renew before ${stDate(i?.expires ?: "")} to keep it, otherwise your space goes back to the free 1.5 GB.",
                 color = Color(0xFFCBD5E1), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).sreveal(1))
             if (plan == "free" && i != null && i.endedPlan.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x26F59E0B)).border(1.dp, Color(0x66F59E0B), RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Schedule, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(18.dp))
+                MIcon(Icons.Rounded.Schedule, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(18.dp))
                 Text("Your ${stGb(i.endedGb)} plan ended on ${stDate(i.endedAt)}. You are back on the free 1.5 GB. Renew to get ${stGb(i.endedGb)} again for 3 months.", color = Color(0xFFFDE68A), fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
             }
             if (warn) Row(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x26F59E0B)).border(1.dp, Color(0x66F59E0B), RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(18.dp))
+                MIcon(Icons.Rounded.Warning, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(18.dp))
                 Text("Your storage is ${(frac * 100).toInt().coerceAtMost(100)}% full. Upgrade or renew to keep uploading.", color = Color(0xFFFDE68A), fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
             }
             Text("Choose your space", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 12.dp).sreveal(1))
@@ -242,7 +242,7 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
             Column(Modifier.padding(top = 18.dp).sreveal(5), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Paid plans stay active for $vd from the day you pay", "Renew any time to keep your extra space", "If you don't renew, you go back to the free 1.5 GB").forEach {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = Cyan, modifier = Modifier.size(16.dp))
+                        MIcon(Icons.Rounded.Check, contentDescription = null, tint = Cyan, modifier = Modifier.size(16.dp))
                         Text(it, color = Color(0xFFCBD5E1), fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
@@ -266,7 +266,7 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) { if (busy) CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp)) else Text(label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 30.dp).sreveal(7), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Lock, contentDescription = null, tint = Muted, modifier = Modifier.size(14.dp))
+                MIcon(Icons.Outlined.Lock, contentDescription = null, tint = Muted, modifier = Modifier.size(14.dp))
                 Text("Opens PayU secure checkout \u00b7 UPI, Google Pay, cards", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
             }
         }
@@ -279,7 +279,7 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
                             drawArc(Color(0x22FFFFFF), 0f, 360f, false, topLeft = tl, size = sz, style = st)
                             drawArc(Brush.sweepGradient(listOf(Purple, Cyan, Purple)), ring * 360f, 110f, false, topLeft = tl, size = sz, style = st)
                         }
-                        Icon(Icons.Outlined.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
+                        MIcon(Icons.Outlined.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
                     }
                     Text("Confirming your payment", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
                     Text("This takes a few seconds.", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
@@ -291,7 +291,7 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
             val kind = done
             val accent = when (kind) { "success" -> Cyan; "pending" -> Color(0xFFFBBF24); else -> Color(0xFFF87171) }
             val grad = when (kind) { "success" -> listOf(Purple, Cyan); "pending" -> listOf(Color(0xFFF59E0B), Color(0xFFFBBF24)); else -> listOf(Color(0xFFEF4444), Color(0xFFF87171)) }
-            val icon = when (kind) { "success" -> Icons.Filled.Check; "pending" -> Icons.Filled.Schedule; else -> Icons.Filled.Close }
+            val icon = when (kind) { "success" -> Icons.Rounded.Check; "pending" -> Icons.Rounded.Schedule; else -> Icons.Rounded.Close }
             val title = when (kind) { "success" -> if (plan == "free") "Payment received" else "${stGb(gb)} storage is active"; "pending" -> "Payment not confirmed yet"; else -> "Payment not completed" }
             val msg = when (kind) {
                 "success" -> if (plan == "free") "Your storage will update in a minute." else "Active until ${stDate(i?.expires ?: "")}. Renew before then to keep it, otherwise your space goes back to the free 1.5 GB."
@@ -307,7 +307,7 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
                             for (k in 0..2) { val t = (ring + k / 3f) % 1f; drawCircle(accent.copy(alpha = (1f - t) * 0.5f), radius = size.minDimension / 2f * (0.35f + 0.65f * t), style = Stroke(2.dp.toPx())) }
                         }
                         Box(Modifier.size(88.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(CircleShape).background(Brush.linearGradient(grad)), contentAlignment = Alignment.Center) {
-                            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(46.dp))
+                            MIcon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(46.dp))
                         }
                     }
                     Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))

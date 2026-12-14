@@ -50,7 +50,7 @@ fun ProTool(label: String, icon: ImageVector, index: Int, modifier: Modifier, on
             rotate(rot) { drawCircle(Brush.sweepGradient(listOf(Purple, Cyan, Color(0x0006B6D4), Purple)), radius = r - 1.dp.toPx(), style = Stroke(2.dp.toPx())) }
         }, contentAlignment = Alignment.Center) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp))
+                MIcon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp))
             }
         }
         Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 8.dp))

@@ -2,7 +2,7 @@ package life.milan.app
 
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.rounded.ArrowDropDown
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
@@ -65,7 +65,7 @@ private fun AiChip(label: String, icon: ImageVector, busy: Boolean, onClick: () 
             .clickable(interactionSource = src, indication = null) { if (!busy) onClick() }.padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = Color(0xFFE9D5FF), modifier = Modifier.size(16.dp))
+        MIcon(icon, contentDescription = null, tint = Color(0xFFE9D5FF), modifier = Modifier.size(16.dp))
         Text(if (busy) "Thinking..." else label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
     }
 }
@@ -94,7 +94,7 @@ private fun LangRow(selected: String, onPick: (String) -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(if (selected.isEmpty()) "Choose a language" else selected, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = Color.White)
+        MIcon(Icons.Rounded.ArrowDropDown, contentDescription = null, tint = Color.White)
     }
     if (open) Dialog(onDismissRequest = { open = false }) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.75f).clip(RoundedCornerShape(20.dp)).background(Color(0xFF161B3D)).padding(14.dp)) {
@@ -167,7 +167,7 @@ fun AiToolSheet() {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))), contentAlignment = Alignment.Center) {
-                        Icon(if (tr) Icons.Outlined.Translate else Icons.Outlined.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                        MIcon(if (tr) Icons.Outlined.Translate else Icons.Outlined.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                     Column(Modifier.padding(start = 12.dp)) {
                         Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)

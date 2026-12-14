@@ -12,7 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -109,7 +109,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
     Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().milanBg()) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { if (!busy) onClose() }) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White) }
+                IconButton(onClick = { if (!busy) onClose() }) { MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
                 Text("New post", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 val can = !busy && (text.isNotBlank() || uri != null)
                 TextButton(onClick = { publish() }, enabled = can) {
@@ -125,7 +125,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                 ) {
                     val u = uri
                     if (u == null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(48.dp))
+                        MIcon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(48.dp))
                         Text("Tap to choose a photo or video", color = Muted, modifier = Modifier.padding(top = 8.dp))
                     }
                     else if (mime.startsWith("image/")) AsyncImage(model = u, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

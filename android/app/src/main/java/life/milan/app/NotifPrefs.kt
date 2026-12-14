@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -78,7 +78,7 @@ fun NotifPrefsScreen(onOpenList: () -> Unit, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = a.value.coerceIn(0f, 1f); translationX = (1f - a.value) * 120.dp.toPx() }.milanBg().pointerInput(Unit) {}) {
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+                IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
                 Text("Notifications", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
             Row(
@@ -88,7 +88,7 @@ fun NotifPrefsScreen(onOpenList: () -> Unit, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(48.dp).graphicsLayer { scaleX = bell; scaleY = bell }.clip(CircleShape).background(iconBg), contentAlignment = Alignment.Center) {
-                    Icon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, contentDescription = null, tint = Color.White)
+                    MIcon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, contentDescription = null, tint = Color.White)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                     Text("Allow notifications", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -102,7 +102,7 @@ fun NotifPrefsScreen(onOpenList: () -> Unit, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("See all notifications", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = Muted)
+                MIcon(Icons.Outlined.ChevronRight, contentDescription = null, tint = Muted)
             }
             Text("Android keeps the final on or off switch for every app, so changing it may open your phone's settings.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp, start = 4.dp, end = 4.dp))
         }

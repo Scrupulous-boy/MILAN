@@ -15,8 +15,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -122,7 +122,7 @@ fun MilanAiScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().milanBg().pointerInput(Unit) {}) {
         Column(Modifier.fillMaxSize().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+                IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
                 AiOrb(36.dp)
                 Column(Modifier.padding(start = 10.dp)) {
                     Text("MILAN AI", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -154,7 +154,7 @@ fun MilanAiScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
                         .background(if (can) Brush.linearGradient(listOf(Purple, Cyan)) else Brush.linearGradient(listOf(Color(0x33FFFFFF), Color(0x33FFFFFF))))
                         .clickable(interactionSource = src, indication = null, enabled = can) { send(input) },
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Filled.Send, contentDescription = "Send", tint = Color.White, modifier = Modifier.size(20.dp)) }
+                ) { MIcon(Icons.Rounded.Send, contentDescription = "Send", tint = Color.White, modifier = Modifier.size(20.dp)) }
             }
         }
     }

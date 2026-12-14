@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -78,7 +78,7 @@ fun StorageAlert() {
                         for (k in 0..2) { val t = (pulse + k / 3f) % 1f; drawCircle(Color(0xFFFBBF24).copy(alpha = (1f - t) * 0.45f), radius = size.minDimension / 2f * (0.4f + 0.6f * t), style = Stroke(2.dp.toPx())) }
                     }
                     Box(Modifier.size(54.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFEF4444)))), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Warning, contentDescription = null, tint = Color.White, modifier = Modifier.size(27.dp))
+                        MIcon(Icons.Rounded.Warning, contentDescription = null, tint = Color.White, modifier = Modifier.size(27.dp))
                     }
                 }
                 Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))

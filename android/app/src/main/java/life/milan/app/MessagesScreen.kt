@@ -9,7 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -91,7 +91,7 @@ fun ConversationList(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (picking) "New message" else "Messages", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             IconButton(onClick = { picking = !picking }) {
-                Icon(if (picking) Icons.Filled.Close else Icons.Outlined.Edit, contentDescription = "New message", tint = Color.White)
+                MIcon(if (picking) Icons.Rounded.Close else Icons.Outlined.Edit, contentDescription = "New message", tint = Color.White)
             }
         }
         if (picking) {
@@ -188,7 +188,7 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
     }
     Column(Modifier.fillMaxSize().milanBg()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+            IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
             Avatar(did, name, 36.dp)
             Text(name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
         }
@@ -208,7 +208,7 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
                 maxLines = 4, shape = RoundedCornerShape(24.dp), modifier = Modifier.weight(1f)
             )
             IconButton(onClick = { send() }, enabled = input.isNotBlank()) {
-                Icon(Icons.Filled.Send, contentDescription = "Send", tint = if (input.isNotBlank()) Purple else Muted)
+                MIcon(Icons.Rounded.Send, contentDescription = "Send", tint = if (input.isNotBlank()) Purple else Muted)
             }
         }
     }

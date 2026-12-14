@@ -10,10 +10,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChatBubble
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Slideshow
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Slideshow
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
@@ -37,10 +37,10 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 private val navIcons: List<Pair<ImageVector, ImageVector>> = listOf(
-    Icons.Outlined.Home to Icons.Filled.Home,
-    Icons.Outlined.Slideshow to Icons.Filled.Slideshow,
-    Icons.Outlined.ChatBubbleOutline to Icons.Filled.ChatBubble,
-    Icons.Outlined.Search to Icons.Filled.Search
+    Icons.Outlined.Home to Icons.Rounded.Home,
+    Icons.Outlined.Slideshow to Icons.Rounded.Slideshow,
+    Icons.Outlined.ChatBubbleOutline to Icons.Rounded.ChatBubble,
+    Icons.Outlined.Search to Icons.Rounded.Search
 )
 
 @Composable
@@ -79,7 +79,7 @@ private fun NavIcon(i: Int, selected: Boolean, icons: Pair<ImageVector, ImageVec
     val sc by animateFloatAsState(if (pressed) 0.82f else if (selected) 1.12f else 1f, spring(dampingRatio = 0.42f, stiffness = 420f), label = "sc")
     val tint by animateColorAsState(if (selected) Color.White else Color(0xFF8E94B3), tween(220), label = "t")
     Box(modifier.fillMaxHeight().clickable(interactionSource = src, indication = null) { onClick() }, contentAlignment = Alignment.Center) {
-        Icon(
+        MIcon(
             if (selected) icons.second else icons.first, contentDescription = null, tint = tint,
             modifier = Modifier.size(25.dp).graphicsLayer {
                 val k = kick.value; val wave = sin(k * PI.toFloat())

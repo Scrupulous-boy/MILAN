@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -44,7 +44,7 @@ fun SettingsScreen(onAuthFail: () -> Unit, onLogout: () -> Unit, onBack: () -> U
     }
     Column(Modifier.fillMaxSize().milanBg()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { goBack() }) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+            IconButton(onClick = { goBack() }) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
             Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         when (page) {
@@ -65,9 +65,9 @@ private fun SettingRow(icon: ImageVector, label: String, danger: Boolean = false
         Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 18.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = if (danger) Bad else Color(0xFFC4B5FD), modifier = Modifier.size(22.dp))
+        MIcon(icon, contentDescription = null, tint = if (danger) Bad else Color(0xFFC4B5FD), modifier = Modifier.size(22.dp))
         Text(label, color = if (danger) Bad else Color.White, fontSize = 16.sp, modifier = Modifier.padding(start = 16.dp).weight(1f))
-        if (!danger) Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Muted)
+        if (!danger) MIcon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Muted)
     }
 }
 

@@ -82,12 +82,12 @@ private fun LoginField(
         placeholder = { Text(placeholder, color = Muted, fontFamily = Sans) },
         leadingIcon = {
             Box(Modifier.padding(start = 6.dp).size(28.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x1F7C3AED)), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(16.dp))
+                MIcon(icon, contentDescription = null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(16.dp))
             }
         },
         trailingIcon = {
             if (password) IconButton(onClick = onToggle) {
-                Icon(if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, contentDescription = if (shown) "Hide password" else "Show password", tint = Muted, modifier = Modifier.size(18.dp))
+                MIcon(if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, contentDescription = if (shown) "Hide password" else "Show password", tint = Muted, modifier = Modifier.size(18.dp))
             }
         },
         visualTransformation = if (password && !shown) PasswordVisualTransformation() else VisualTransformation.None,
@@ -267,7 +267,7 @@ fun PremiumLogin(onToken: (String) -> Unit) {
                             contentAlignment = Alignment.Center
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(if (i == 0) Icons.Outlined.Login else Icons.Outlined.PersonAdd, contentDescription = null, tint = if (tab == i) Color.White else Muted, modifier = Modifier.size(15.dp))
+                                MIcon(if (i == 0) Icons.Outlined.Login else Icons.Outlined.PersonAdd, contentDescription = null, tint = if (tab == i) Color.White else Muted, modifier = Modifier.size(15.dp))
                                 Text(label, color = if (tab == i) Color.White else Muted, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = Sans, modifier = Modifier.padding(start = 6.dp))
                             }
                         }
@@ -312,7 +312,7 @@ fun PremiumLogin(onToken: (String) -> Unit) {
                         .background(Color(0x0D7C3AED)).clickable(interactionSource = didSrc, indication = LocalIndication.current, enabled = !didBusy && !busy) { doDid() },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
                 ) {
-                    if (didBusy) CircularProgressIndicator(color = Color(0xFFC4B5FD), strokeWidth = 2.dp, modifier = Modifier.size(18.dp)) else Icon(Icons.Outlined.Fingerprint, contentDescription = null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(18.dp).graphicsLayer { val k = 1f + 0.14f * pulse; scaleX = k; scaleY = k })
+                    if (didBusy) CircularProgressIndicator(color = Color(0xFFC4B5FD), strokeWidth = 2.dp, modifier = Modifier.size(18.dp)) else MIcon(Icons.Outlined.Fingerprint, contentDescription = null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(18.dp).graphicsLayer { val k = 1f + 0.14f * pulse; scaleX = k; scaleY = k })
                     Text("Sign in with DID", color = Color.White, fontWeight = FontWeight.SemiBold, fontFamily = Sans, modifier = Modifier.padding(start = 10.dp))
                 }
                 if (didName.isNotEmpty()) Text("This phone is linked to " + didName, color = Muted, fontSize = 12.sp, fontFamily = Sans, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))

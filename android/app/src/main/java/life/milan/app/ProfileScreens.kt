@@ -14,7 +14,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -104,7 +104,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.fillMaxWidth()) {
                 if (onBack != null) Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+                    IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
                     Text(displayName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -155,7 +155,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                         Box(
                             Modifier.weight(1f).height(46.dp).clickable { reelsTab = r }.background(if (reelsTab == r) Color(0x14FFFFFF) else Color.Transparent),
                             contentAlignment = Alignment.Center
-                        ) { Icon(ic, contentDescription = null, tint = if (reelsTab == r) Color.White else Muted) }
+                        ) { MIcon(ic, contentDescription = null, tint = if (reelsTab == r) Color.White else Muted) }
                     }
                 }
             }
@@ -168,11 +168,11 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                 if (p.ytId.isNotEmpty()) coil.compose.AsyncImage(model = "https://i.ytimg.com/vi/${p.ytId}/hqdefault.jpg", contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 when {
                     p.isImage -> AsyncImage(model = Api.mediaUrl(p), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    p.isVideo -> Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(34.dp))
+                    p.isVideo -> MIcon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(34.dp))
                     else -> Text(p.text, color = Color.White, fontSize = 12.sp, maxLines = 6, modifier = Modifier.padding(8.dp))
                 }
                 Row(Modifier.align(Alignment.BottomStart).padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Visibility, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                    MIcon(Icons.Outlined.Visibility, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                     Text(compact(views[p.id] ?: 0), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 3.dp))
                 }
             }
@@ -229,9 +229,9 @@ fun PostViewer(p: Post, canDelete: Boolean, onClose: () -> Unit, onDeleted: () -
                 p.text, color = Color.White, fontSize = 14.sp,
                 modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0x99000000)).padding(16.dp)
             )
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White) }
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) { MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
             if (canDelete) IconButton(onClick = { confirm = true }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = Color.White)
+                MIcon(Icons.Outlined.Delete, contentDescription = "Delete", tint = Color.White)
             }
         }
     }
@@ -259,7 +259,7 @@ fun PeopleScreen2(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
     Column(Modifier.fillMaxSize().milanBg()) {
         OutlinedTextField(
             value = q, onValueChange = { q = it }, placeholder = { Text("Search people") },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }, singleLine = true,
+            leadingIcon = { MIcon(Icons.Rounded.Search, contentDescription = null) }, singleLine = true,
             shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(14.dp)
         )
         val shown = all.filter { q.isBlank() || it.name.contains(q, ignoreCase = true) }
