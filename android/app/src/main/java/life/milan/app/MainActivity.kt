@@ -177,7 +177,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
             if (tab != 1) MilanTopBar(unread, onHeart = { clearOverlays(); notifOpen = true; unread = 0 }, onMenu = { scope.launch { drawer.open() } })
             if (tab == 0 && !notifOpen && !settingsOpen) StoriesRow(me, onAuthFail)
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value && !AiNav.open.value && !NotifPrefs.open.value && !TravelNav.open.value && !VerifyNav.open.value, showHeader = false, onAuthFail = onAuthFail)
+                ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value && !AiNav.open.value && !NotifPrefs.open.value && !TravelNav.open.value && !VerifyNav.open.value && !StoryNav.open.value, showHeader = false, onAuthFail = onAuthFail)
                 AnimatedContent(targetState = tab, modifier = Modifier.fillMaxSize(), transitionSpec = { milanScreenSpec(initialState, targetState) }, label = "tabs") { t ->
                     when (t) {
                         2 -> MessagesScreen(onAuthFail)
@@ -194,7 +194,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 if (VerifyNav.open.value) VerifyScreen(onAuthFail) { VerifyNav.open.value = false }
                 StorageAlert()
                 SongSheet()
-                MiniPlayer()
+                if (!StoryNav.open.value) MiniPlayer()
                 AiToolSheet()
                 MilanOverlay(notifOpen) { NotificationsScreen(onAuthFail) { notifOpen = false } }
                 openUser?.let { (d, n) -> ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } }

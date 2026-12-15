@@ -119,6 +119,7 @@ fun StoriesRow(me: Me?, onAuthFail: () -> Unit) {
 @Composable
 fun StoryViewer(u: StoryUser, onClose: () -> Unit) {
     val ctx = LocalContext.current
+    DisposableEffect(Unit) { StoryNav.open.value = true; onDispose { StoryNav.open.value = false } }
     var i by remember { mutableIntStateOf(0) }
     val item = u.items.getOrNull(i)
     if (item == null) { LaunchedEffect(Unit) { onClose() }; return }
@@ -245,3 +246,6 @@ fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
         )
     }
 }
+
+/* MILAN-ONE-SOUND: while a story is open, reels, YouTube reels and the song player stay quiet */
+object StoryNav { val open = androidx.compose.runtime.mutableStateOf(false) }
