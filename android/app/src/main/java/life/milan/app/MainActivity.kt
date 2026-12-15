@@ -209,7 +209,7 @@ fun MilanTopBar(unread: Int, onHeart: () -> Unit, onMenu: () -> Unit) {
         Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF111426)), contentAlignment = Alignment.Center) {
             Image(painterResource(R.drawable.milan_logo), contentDescription = null, modifier = Modifier.size(30.dp).milanLogoIn())
         }
-        Text("Milan", modifier = Modifier.padding(start = 10.dp).weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold, style = TextStyle(brush = milanShimmerBrush()))
+        Text("MILAN", modifier = Modifier.padding(start = 10.dp).weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold, style = TextStyle(brush = milanShimmerBrush()))
         Box(
             Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF151827)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(12.dp)).clickable { onHeart() },
             contentAlignment = Alignment.Center
