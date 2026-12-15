@@ -141,7 +141,7 @@ fun ProfileReelPager(list: List<Post>, start: Int, canDelete: Boolean, onClose: 
                         }
                         Text("$likes", color = Color.White, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
-                        IconButton(onClick = { commentFor = p.id }) { MIcon(Icons.Outlined.ChatBubbleOutline, contentDescription = "Comments", tint = Color.White, modifier = Modifier.size(28.dp)) }
+                        IconButton(onClick = { commentFor = p.id }) { MIcon(MilanIcons.Comment, contentDescription = "Comments", tint = Color.White, modifier = Modifier.size(28.dp)) }
                         Text("${p.comments}", color = Color.White, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
                         IconButton(onClick = {

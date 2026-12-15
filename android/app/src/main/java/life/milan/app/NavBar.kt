@@ -44,8 +44,8 @@ import kotlin.math.sin
 private class NavItem(val off: ImageVector, val on: ImageVector, val label: String)
 private val navItems = listOf(
     NavItem(Icons.Outlined.Home, Icons.Rounded.Home, "Home"),
-    NavItem(Icons.Outlined.Slideshow, Icons.Rounded.Slideshow, "Reels"),
-    NavItem(Icons.Outlined.ChatBubbleOutline, Icons.Rounded.ChatBubble, "Chats"),
+    NavItem(MilanIcons.Reels, MilanIcons.ReelsBold, "Reels"),
+    NavItem(MilanIcons.Chat, MilanIcons.ChatBold, "Chats"),
     NavItem(Icons.Outlined.Search, Icons.Rounded.Search, "Search")
 )
 

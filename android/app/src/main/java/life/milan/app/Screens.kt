@@ -224,7 +224,7 @@ fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
         }
         HorizontalDivider(color = Color(0x22FFFFFF))
         val rows = listOf(
-            Triple("home", Icons.Outlined.Home, "Home Feed"), Triple("reels", Icons.Outlined.Slideshow, "Reels"),
+            Triple("home", Icons.Outlined.Home, "Home Feed"), Triple("reels", MilanIcons.Reels, "Reels"),
             Triple("people", Icons.Outlined.People, "People"), Triple("notifs", Icons.Outlined.Notifications, "Notifications"),
             Triple("profile", Icons.Outlined.Person, "My Profile"), Triple("storage", Icons.Outlined.Cloud, "Upgrade storage"), Triple("ai", Icons.Outlined.AutoAwesome, "MILAN AI"), Triple("travel", Icons.Outlined.Explore, "Travel Agent"), Triple("settings", Icons.Outlined.Settings, "Settings")
         )

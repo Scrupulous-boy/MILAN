@@ -161,8 +161,8 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                     }
                 } else Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    val tabs = if (isMe) listOf(0 to Icons.Outlined.GridOn, 1 to Icons.Outlined.Slideshow, 2 to Icons.Outlined.BookmarkBorder, 3 to Icons.Outlined.AssignmentInd)
-                        else listOf(0 to Icons.Outlined.GridOn, 1 to Icons.Outlined.Slideshow, 3 to Icons.Outlined.AssignmentInd)
+                    val tabs = if (isMe) listOf(0 to Icons.Outlined.GridOn, 1 to MilanIcons.Reels, 2 to Icons.Outlined.BookmarkBorder, 3 to Icons.Outlined.AssignmentInd)
+                        else listOf(0 to Icons.Outlined.GridOn, 1 to MilanIcons.Reels, 3 to Icons.Outlined.AssignmentInd)
                     tabs.forEach { (r, ic) ->
                         Box(
                             Modifier.weight(1f).height(46.dp).clickable { ptab = r }.background(if (ptab == r) Color(0x14FFFFFF) else Color.Transparent),
