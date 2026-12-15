@@ -156,6 +156,7 @@ fun StoryViewer(u: StoryUser, onClose: () -> Unit) {
                 Text(u.name, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
             }
             StoryDelete(item, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 48.dp)) { onClose() }
+            if (item.mine) StoryOwnerBar(item, Modifier.align(Alignment.BottomCenter)) { onClose() }
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(top = 14.dp)) {
                 MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
             }

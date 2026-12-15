@@ -47,6 +47,19 @@ module.exports = function (app, getCtx) {
       res.json({ ok: true });
     } catch (e) { console.error("views:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not record view." }); }
   });
+  /* MILAN-STORY-VIEWERS: who viewed a post or story (owner only) */
+  app.get("/api/posts/:id/viewers", async function (req, res) {
+    try {
+      var me = await actor(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+      var id = String(req.params.id || ""); if (!OK.test(id)) return res.status(400).json({ error: "Bad id" });
+      await ensure();
+      var o = await ownerOfPost(id); if (!o) return res.status(404).json({ error: "Post not found" });
+      if (o !== me) return res.status(403).json({ error: "Only the owner can see who viewed this." });
+      var r = (await C().pool.query("SELECT v.viewer AS did, MAX(u.name) AS name, MAX(v.day) AS day FROM post_views v LEFT JOIN users u ON u.did = v.viewer WHERE v.post_id = ? GROUP BY v.viewer ORDER BY day DESC LIMIT 500", [id]))[0];
+      res.set("Cache-Control", "no-store");
+      res.json({ viewers: r.map(function (x) { return { did: x.did, name: x.name || "MILAN user" }; }) });
+    } catch (e) { console.error("viewers:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not load viewers." }); }
+  });
   app.get("/api/posts/views", async function (req, res) {
     try {
       var me = await actor(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
