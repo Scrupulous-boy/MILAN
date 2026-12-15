@@ -241,6 +241,8 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
     var err by remember { mutableStateOf("") }
     var muted by remember { mutableStateOf(false) }
     var commentFor by remember { mutableStateOf<String?>(null) }
+    var moreFor by remember { mutableStateOf<Post?>(null) }
+    var speed by remember { mutableStateOf(1f) }
     val player = remember { ExoPlayer.Builder(ctx).build().apply { repeatMode = Player.REPEAT_MODE_ONE; volume = 0f; addListener(object : Player.Listener { override fun onPlayerError(error: androidx.media3.common.PlaybackException) { if (hasNextMediaItem()) seekToNextMediaItem(); prepare() } }) } }
     DisposableEffect(Unit) { onDispose { player.release() } }
     val owner = LocalLifecycleOwner.current
@@ -253,7 +255,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
     LaunchedEffect(FeedNav.refresh.intValue) {
-        try { reels = Api.posts("public", 50).filter { (it.isVideo || it.ytId.isNotEmpty()) && !it.story } }
+        try { reels = ReelPrefs.rank(ctx, Api.posts("public", 50).filter { (it.isVideo || it.ytId.isNotEmpty()) && !it.story }) }
         catch (e: AuthException) { onAuthFail() }
         catch (e: Exception) { err = e.message ?: "Could not load reels" }
     }
@@ -269,6 +271,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
     }
     LaunchedEffect(active) { player.playWhenReady = active && reels.getOrNull(pager.currentPage)?.ytId.isNullOrEmpty() }
     LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f; YtCtl.mute(muted) }
+    LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
     LaunchedEffect(pager.currentPage, reels.size) { if (reels.isNotEmpty()) { val id = reels[pager.currentPage.coerceIn(0, reels.size - 1)].id; delay(2000); Api.view(id) } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (reels.isEmpty()) {
@@ -325,6 +328,9 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                             val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Watch this MILAN Reel: https://milanlife.in/r/${p.id}")
                             ctx.startActivity(Intent.createChooser(i, "Share"))
                         }) { MIcon(Icons.Outlined.Share, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(28.dp)) }
+                        if (!p.id.startsWith("cv_")) { Spacer(Modifier.height(10.dp)); ReelSaveButton(p.id) }
+                        Spacer(Modifier.height(10.dp))
+                        ReelMoreButton { moreFor = p }
                         if (p.mine) { Spacer(Modifier.height(10.dp)); ReelDelete(p.id) { reels = reels.filter { x -> x.id != p.id } } }
                         if (p.id.startsWith("cv_")) { Spacer(Modifier.height(14.dp)); Text("Coverr", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x80000000)).clickable { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://coverr.co/?utm_source=milan&utm_medium=app"))) } catch (e: Exception) { } }.padding(horizontal = 8.dp, vertical = 4.dp)) }
                         Spacer(Modifier.height(14.dp))
@@ -336,6 +342,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
             }
         }
         commentFor?.let { id -> CommentsSheet(id) { commentFor = null } }
+        moreFor?.let { mp -> ReelMoreSheet(mp, speed, mp.ytId.isEmpty(), onSpeed = { speed = it }, onHide = { reels = reels.filter { x -> x.id != mp.id } }) { moreFor = null } }
         if (showHeader) {
             Text("MILAN", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart).padding(16.dp))
         }

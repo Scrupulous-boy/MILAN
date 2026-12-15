@@ -1242,6 +1242,24 @@ function pushNotify(toDid, kind, fromDid, url) {
   }).catch(function (e) { console.error("pushNotify", e && e.message); });
 }
 require("./milan_billing.js")(app, pool, jwt, JWT_SECRET, fs, path);
+/* MILAN-REEL-REPORT: reports on reels/posts for moderation (2026-12-15) */
+pool.query("CREATE TABLE IF NOT EXISTS post_reports (id INT AUTO_INCREMENT PRIMARY KEY, post_id VARCHAR(140) NOT NULL, reporter_id INT NOT NULL, reason VARCHAR(40) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_report (post_id, reporter_id))").catch(function (e) { console.error("post_reports table:", e.message); });
+app.post("/api/posts/:id/report", async function (req, res) {
+  var u = null;
+  try { var h = String(req.headers.authorization || ""); if (h.indexOf("Bearer ") === 0) u = jwt.verify(h.slice(7), JWT_SECRET); } catch (e) { u = null; }
+  if (!u || !u.id) return res.status(401).json({ error: "Please sign in again." });
+  var id = String(req.params.id || "");
+  if (!/^[A-Za-z0-9_.:-]{1,140}$/.test(id)) return res.status(400).json({ error: "Invalid reel." });
+  var OK = ["spam", "nudity", "hate", "violence", "false_info", "copyright", "other"];
+  var reason = String((req.body && req.body.reason) || "");
+  if (OK.indexOf(reason) < 0) return res.status(400).json({ error: "Choose a reason." });
+  try {
+    var [n] = await pool.execute("SELECT COUNT(*) AS n FROM post_reports WHERE reporter_id = ? AND created_at > NOW() - INTERVAL 1 HOUR", [u.id]);
+    if (n[0].n >= 30) return res.status(429).json({ error: "Too many reports. Try again later." });
+    await pool.execute("INSERT INTO post_reports (post_id, reporter_id, reason) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE reason = VALUES(reason), created_at = NOW()", [id, u.id, reason]);
+    res.json({ reported: true });
+  } catch (e) { console.error("report:", e.message); res.status(500).json({ error: "Could not send the report. Try again." }); }
+});
 try { require("./fortloom_api.js")(app, pool, jwt, JWT_SECRET); } catch (e) { console.error("Fortloom API disabled:", e && e.message); }
 try { require("./fortloom_predict.js")(app); } catch (e) { console.error("Fortloom predict disabled:", e && e.message); }
 try { require("./milan_audius.js")(app); } catch (e) { console.error("MILAN music disabled:", e && e.message); }
