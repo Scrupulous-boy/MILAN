@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +39,8 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -91,8 +95,8 @@ private val REASONS = listOf(
     "copyright" to "Copyright or stolen content", "other" to "Something else"
 )
 
-private fun reelPrompt(p: Post): String {
-    val b = StringBuilder("You are Fortloom, the AI inside the MILAN app. In 2 or 3 short, friendly sentences, tell a viewer what this reel is about and why they might enjoy it. Only use the details given here and do not invent facts. ")
+private fun reelPrompt(p: Post, question: String): String {
+    val b = StringBuilder("You are Fortloom, the AI inside the MILAN app. A viewer is asking about one reel. Answer in 2 to 4 short, clear sentences, in the same language as the question. Use only the reel details below. If the details do not contain the answer, say so honestly; for example, you cannot confirm whether a video is genuine from its details alone. Do not invent facts. Question: \"" + question.take(300) + "\". Reel details: ")
     b.append("Creator: ").append(p.name.ifEmpty { "a MILAN creator" }).append(". ")
     if (p.text.isNotBlank()) b.append("Caption: \"").append(p.text.take(400)).append("\". ")
     if (p.songTitle.isNotBlank()) b.append("Song: ").append(p.songTitle).append(if (p.songArtist.isNotBlank()) " by " + p.songArtist else "").append(". ")
@@ -164,10 +168,17 @@ fun ReelMoreSheet(p: Post, speed: Float, canSpeed: Boolean, onSpeed: (Float) -> 
     var busy by remember { mutableStateOf(false) }
     val purple = Color(0xFF7C3AED); val pink = Color(0xFFDB2777); val cyan = Color(0xFF06B6D4)
     fun close() { scope.launch { try { state.hide() } catch (e: Exception) { }; onClose() } }
-    LaunchedEffect(p.id) {
-        if (about.isEmpty()) {
-            try { val a = Api.aiChat(reelPrompt(p), emptyList()).trim(); if (a.isNotEmpty()) { about = a; ReelPrefs.cache(p.id, a) } else aboutErr = true }
+    var q by remember(p.id) { mutableStateOf("") }
+    var asked by remember(p.id) { mutableStateOf("") }
+    var asking by remember { mutableStateOf(false) }
+    fun ask(text: String) {
+        val t = text.trim()
+        if (t.isEmpty() || asking) return
+        asking = true; aboutErr = false; about = ""; asked = t
+        scope.launch {
+            try { val a = Api.aiChat(reelPrompt(p, t), emptyList()).trim(); if (a.isNotEmpty()) about = a else aboutErr = true }
             catch (e: Exception) { aboutErr = true }
+            asking = false
         }
     }
     val inf = rememberInfiniteTransition(label = "orb")
@@ -192,10 +203,38 @@ fun ReelMoreSheet(p: Post, speed: Float, canSpeed: Boolean, onSpeed: (Float) -> 
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    when {
-                        about.isNotEmpty() -> Text(about, color = Color(0xE6FFFFFF), fontSize = 14.sp, lineHeight = 20.sp)
-                        aboutErr -> Text("Fortloom could not read this reel right now.", color = Muted, fontSize = 13.sp)
-                        else -> Text("Fortloom is reading this reel...", color = Color.White.copy(alpha = glow), fontSize = 13.sp)
+                    OutlinedTextField(
+                        q, { q = it.take(300) }, placeholder = { Text("Ask anything about this reel", color = Muted) }, maxLines = 3,
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Color(0xFFC4B5FD),
+                            focusedBorderColor = Color(0x88C4B5FD), unfocusedBorderColor = Color(0x33FFFFFF),
+                            focusedContainerColor = Color(0x14000000), unfocusedContainerColor = Color(0x14000000)
+                        )
+                    )
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Who sang this song?", "Is this reel genuine?", "What is this reel about?").forEach { s ->
+                                Text(s, color = Color(0xFFE9E3FF), fontSize = 11.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x1FFFFFFF)).clickable { q = s; ask(s) }.padding(horizontal = 10.dp, vertical = 6.dp))
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            Modifier.clip(RoundedCornerShape(18.dp))
+                                .background(if (q.isNotBlank() && !asking) Brush.linearGradient(listOf(purple, pink)) else Brush.linearGradient(listOf(Color(0x22FFFFFF), Color(0x22FFFFFF))))
+                                .clickable(enabled = q.isNotBlank() && !asking) { ask(q) }.padding(horizontal = 18.dp, vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) { Text(if (asking) "Asking..." else "Ask", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                    }
+                    if (asked.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(asked, color = Color(0xFFC4B5FD), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(4.dp))
+                        when {
+                            about.isNotEmpty() -> Text(about, color = Color(0xE6FFFFFF), fontSize = 14.sp, lineHeight = 20.sp)
+                            aboutErr -> Text("Fortloom could not answer right now. Try again.", color = Color(0xFFFF7C8A), fontSize = 13.sp)
+                            else -> Text("Fortloom is thinking...", color = Color.White.copy(alpha = glow), fontSize = 13.sp)
+                        }
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(reelFacts(p), color = Muted, fontSize = 12.sp)
