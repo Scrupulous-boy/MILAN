@@ -11,6 +11,7 @@ off(){ step "power off: $1"; sudo shutdown -h now; exit 0; }
 die(){ echo "$*" > $W/FAILED; step "FAILED: $* (machine powers off in 30 min)"; sleep 1800; off failed; }
 qcheck(){ $W/env/bin/python -c "from transformers import AutoConfig; AutoConfig.from_pretrained('Qwen/Qwen3.5-2B')" >/dev/null 2>&1; }
 BOOT=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) ))
+HRS=$(cat $T/hours 2>/dev/null || echo 9); DL=$((BOOT + HRS*3600 - 3300)); DL6=$((BOOT + 6*3600 + 1800)); [ $DL -gt $DL6 ] && DL=$DL6
 
 step "1/6 setup"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || die "no GPU visible"
@@ -22,11 +23,12 @@ $W/env/bin/pip install -q flash-linear-attention || echo "flash-linear-attention
 
 step "2/6 teacher data (Qwen2.5-7B-Instruct)"
 $W/env/bin/python $T/gpu/gen_data.py --out $W/gen/train.jsonl --eval $T/eval/questions.jsonl $GEN_X || die "teacher data"
+[ -s $T/prev.jsonl ] && { cat $T/prev.jsonl >> $W/gen/train.jsonl; echo "added $(wc -l < $T/prev.jsonl) examples from the previous round"; }
 N=$(wc -l < $W/gen/train.jsonl); echo "examples: $N"; [ "$N" -ge 3000 ] || die "too few examples ($N)"
 
 step "3/6 LoRA training (Qwen3.5-2B)"
 qcheck || $W/env/bin/pip install -q -U transformers; qcheck || die "transformers cannot read Qwen3.5-2B"
-$W/env/bin/python $T/gpu/train.py --data $W/gen/train.jsonl --out $W/out --deadline $((BOOT + 6*3600 + 1800)) $TR_X || die "training"
+$W/env/bin/python $T/gpu/train.py --data $W/gen/train.jsonl --out $W/out --deadline $DL $TR_X || die "training"
 
 step "4/6 GGUF export (llama.cpp $(cut -c1-10 $T/llama_commit))"
 git clone -q https://github.com/ggml-org/llama.cpp $W/llama.cpp && git -C $W/llama.cpp checkout -q "$(cat $T/llama_commit)" || die "llama.cpp clone"

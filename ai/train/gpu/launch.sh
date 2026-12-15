@@ -29,7 +29,7 @@ if [ $DRY = 0 ]; then
 fi
 LC=$(ssh -n -i $PEM $SRV 'd=~/MILAN/ai/llama.cpp; if [ -d $d/.git ]; then git -C $d rev-parse HEAD; else $d/build/bin/llama-server --version 2>&1 | grep -oE "\([0-9a-f]{7,40}\)" | tr -d "()" | head -1; fi' 2>/dev/null); LC=${LC:-master}
 echo "llama.cpp version on the CPU server: $LC"
-UD=$(mktemp); printf '#!/bin/bash\nshutdown -h +540 "Fortloom hard 9-hour limit"\nmkdir -p /data && chown ubuntu:ubuntu /data\n' > $UD
+HRS=${FL_HOURS:-9}; UD=$(mktemp); printf '#!/bin/bash\nshutdown -h +%d "Fortloom hard %d-hour limit"\nmkdir -p /data && chown ubuntu:ubuntu /data\n' $((HRS*60)) $HRS > $UD
 MARKET=(); [ $SPOT = 1 ] && MARKET=(--instance-market-options '{"MarketType":"spot","SpotOptions":{"SpotInstanceType":"one-time","InstanceInterruptionBehavior":"terminate"}}')
 ID=""
 for TYPE in $TYPES; do for AZ in ap-southeast-2a ap-southeast-2b ap-southeast-2c; do
@@ -52,6 +52,9 @@ for i in $(seq 1 60); do ssh $SSHO ubuntu@$IP true 2>/dev/null && break; sleep 1
 ssh $SSHO ubuntu@$IP 'sudo mkdir -p /data && sudo chown ubuntu:ubuntu /data && mkdir -p ~/train' || { echo "STOP: cannot reach the box - deleting it"; aws ec2 terminate-instances --region $R --instance-ids $ID >/dev/null; exit 1; }
 tar -C ai/train --exclude=results -czf - gpu eval | ssh $SSHO ubuntu@$IP 'tar -xzf - -C ~/train'
 echo "$LC" | ssh $SSHO ubuntu@$IP 'cat > ~/train/llama_commit'
+echo "$HRS" | ssh $SSHO ubuntu@$IP 'cat > ~/train/hours'
+ssh -n -i $PEM $SRV 'cat ~/MILAN/ai/models/fortloom-v1/train-data.jsonl 2>/dev/null' | ssh $SSHO ubuntu@$IP 'cat > ~/train/prev.jsonl'
+echo "hard limit: $HRS h | previous training examples sent: $(ssh $SSHO ubuntu@$IP 'wc -l < ~/train/prev.jsonl')"
 ssh $SSHO ubuntu@$IP 'setsid nohup bash ~/train/gpu/run.sh > /dev/null 2>&1 < /dev/null &'
 sleep 25; ssh $SSHO ubuntu@$IP 'echo "GPU: $(nvidia-smi --query-gpu=name --format=csv,noheader)"; echo "step: $(cat /data/STEP 2>/dev/null)"'
 echo "TRAINING STARTED on $ID ($IP). Progress: bash ai/train/gpu/status.sh"
