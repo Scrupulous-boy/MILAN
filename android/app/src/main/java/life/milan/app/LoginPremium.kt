@@ -240,7 +240,7 @@ fun PremiumLogin(onToken: (String) -> Unit) {
             Box(Modifier.fillMaxSize().padding(3.dp)) {
                 Box(Modifier.fillMaxSize().clip(CircleShape).background(Color.Black), contentAlignment = Alignment.Center) {
                     Image(
-                        painterResource(R.drawable.milan_logo), contentDescription = "MILAN logo",
+                        painterResource(R.drawable.milan_logo_login), contentDescription = "MILAN logo",
                         contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().scale(1.55f)
                     )
                 }
