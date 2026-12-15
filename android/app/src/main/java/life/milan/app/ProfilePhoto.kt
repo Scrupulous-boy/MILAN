@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
 /* Bumping ver changes every avatar URL, so a new DP shows everywhere at once. */
-object DpNav { val ver = mutableIntStateOf((System.currentTimeMillis() / 3_600_000L).toInt()) }
+object DpNav { val ver = mutableIntStateOf((System.currentTimeMillis() / 86_400_000L).toInt()) }
 
 fun dpJpeg(ctx: Context, uri: Uri): ByteArray {
     val src: Bitmap = if (Build.VERSION.SDK_INT >= 28) {

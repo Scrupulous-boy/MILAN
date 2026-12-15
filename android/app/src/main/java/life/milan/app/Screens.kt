@@ -51,9 +51,14 @@ val StoryRing = Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)
 
 @Composable
 fun Avatar(did: String?, name: String, size: Dp) {
+    val actx = androidx.compose.ui.platform.LocalContext.current
+    var st by remember(did, DpNav.ver.intValue) { mutableStateOf(if (did.isNullOrEmpty()) 2 else 0) }
     Box(Modifier.size(size).clip(CircleShape).background(Card), contentAlignment = Alignment.Center) {
-        Text(name.trim().take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
-        if (!did.isNullOrEmpty()) AsyncImage(model = Api.avatarUrl(did), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
+        if (st == 2) Text(name.trim().take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
+        if (!did.isNullOrEmpty()) AsyncImage(
+            model = Api.avatarUrl(did), contentDescription = null, imageLoader = AvatarImages.loader(actx), contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().clip(CircleShape), onSuccess = { st = 1 }, onError = { st = 2 }
+        )
     }
 }
 
@@ -90,13 +95,16 @@ fun StoryCircle(did: String?, label: String, ring: Boolean, plus: Boolean, onCli
 fun StoriesRow(me: Me?, onAuthFail: () -> Unit) {
     var users by remember { mutableStateOf<List<StoryUser>>(emptyList()) }
     var open by remember { mutableStateOf<StoryUser?>(null) }
+    val sctx = androidx.compose.ui.platform.LocalContext.current
+    val cachedMe = remember { MeCache.read(sctx) }
+    LaunchedEffect(me) { if (me != null) MeCache.save(sctx, me.did, me.name) }
     LaunchedEffect(FeedNav.refresh.intValue) {
         try { users = Api.stories().filter { it.items.isNotEmpty() } } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { }
     }
     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             val mine = users.firstOrNull { it.did == me?.did }
-            MyStoryCircle(me?.did, (me?.name ?: "You").trim().split(" ").first(), mine != null) { if (mine != null) open = mine }
+            MyStoryCircle(me?.did ?: cachedMe.first.ifEmpty { null }, (me?.name ?: cachedMe.second).trim().split(" ").first(), mine != null) { if (mine != null) open = mine }
         }
         items(users.filter { it.did != me?.did }, key = { it.did }) { u ->
             StoryCircle(u.did, u.name.trim().split(" ").first(), ring = true, plus = false) { open = u }
