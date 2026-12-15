@@ -75,7 +75,7 @@ def main():
     args = TrainingArguments(output_dir=os.path.join(a.out, "ckpt"), per_device_train_batch_size=4, gradient_accumulation_steps=4, learning_rate=2e-4,
                              num_train_epochs=a.epochs, warmup_steps=30, lr_scheduler_type="cosine", bf16=not a.fp16, fp16=a.fp16, logging_steps=20, save_strategy="no",
                              report_to=[], gradient_checkpointing=True, gradient_checkpointing_kwargs={"use_reentrant": False},
-                             remove_unused_columns=False, dataloader_num_workers=2)
+                             remove_unused_columns=False, dataloader_num_workers=0)
     tr = Trainer(model=model, args=args, train_dataset=DS(rows), data_collator=collate, callbacks=[Deadline(a.deadline)] if a.deadline else [])
     t0 = time.time(); tr.train(); print("train minutes %.1f" % ((time.time() - t0) / 60), flush=True)
     model.save_pretrained(os.path.join(a.out, "lora"))
