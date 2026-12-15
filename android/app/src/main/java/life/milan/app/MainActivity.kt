@@ -243,7 +243,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
     var commentFor by remember { mutableStateOf<String?>(null) }
     var moreFor by remember { mutableStateOf<Post?>(null) }
     var speed by remember { mutableStateOf(1f) }
-    val player = remember { ExoPlayer.Builder(ctx).build().apply { repeatMode = Player.REPEAT_MODE_ONE; volume = 0f; addListener(object : Player.Listener { override fun onPlayerError(error: androidx.media3.common.PlaybackException) { if (hasNextMediaItem()) seekToNextMediaItem(); prepare() } }) } }
+    val player = remember { ExoPlayer.Builder(ctx).setMediaSourceFactory(ReelCache.sourceFactory(ctx)).setLoadControl(ReelCache.loadControl()).build().apply { repeatMode = Player.REPEAT_MODE_ONE; volume = 0f; addListener(object : Player.Listener { override fun onPlayerError(error: androidx.media3.common.PlaybackException) { if (hasNextMediaItem()) seekToNextMediaItem(); prepare() } }) } }
     DisposableEffect(Unit) { onDispose { player.release() } }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
@@ -271,6 +271,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
     }
     LaunchedEffect(active) { player.playWhenReady = active && reels.getOrNull(pager.currentPage)?.ytId.isNullOrEmpty() }
     LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f; YtCtl.mute(muted) }
+    LaunchedEffect(pager.currentPage, reels) { if (reels.isNotEmpty()) ReelCache.preload(ctx, reels, pager.currentPage) }
     LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
     LaunchedEffect(pager.currentPage, reels.size) { if (reels.isNotEmpty()) { val id = reels[pager.currentPage.coerceIn(0, reels.size - 1)].id; delay(2000); Api.view(id) } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -291,9 +292,10 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                         onDoubleTap = { if (!liked) doLike() }
                     )
                 }) {
+                    if (p.ytId.isEmpty() && !p.id.startsWith("cv_")) AsyncImage(model = "https://milanlife.in/api/thumb/${p.id}.jpg", contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     if (p.ytId.isNotEmpty()) { YtFull(p.ytId, page == pager.currentPage, activeNow) } else if (page == pager.currentPage) {
                         AndroidView(
-                            factory = { c -> PlayerView(c).apply { useController = false; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; this.player = player } },
+                            factory = { c -> PlayerView(c).apply { useController = false; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; setShutterBackgroundColor(android.graphics.Color.TRANSPARENT); this.player = player } },
                             update = { it.player = player }, modifier = Modifier.fillMaxSize()
                         )
                     }
