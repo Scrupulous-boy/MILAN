@@ -90,7 +90,8 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       youtube: ytClean(p.youtube), song: ytClean(p.song),
       likes: Array.isArray(p.likes) ? p.likes.length : 0, liked: Array.isArray(p.likes) && p.likes.indexOf(me.did) > -1,
       comments: Array.isArray(p.comments) ? p.comments.length : 0,
-      story: !!p.story
+      story: !!p.story,
+      tags: Array.isArray(p.tags) ? p.tags.slice(0, 20) : []
     };
   }
   async function getPost(eng, id) {
@@ -164,8 +165,10 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
         name = String(m.name || "file").replace(/[\\/\u0000-\u001f]/g, "_").slice(0, 200);
       }
       var now = Date.now(), id = newId(d.space_id);
+      /* MILAN-TAGS: people tagged in a post (real MILAN users only, max 20, not yourself) */
+      var tags = Array.isArray(b.tags) ? b.tags.map(function (x) { return String(x || ""); }).filter(function (x, i, arr) { return /^did:milan:[A-Za-z0-9]{6,80}$/.test(x) && x !== d.did && arr.indexOf(x) === i && !!engineByDid(x); }).slice(0, 20) : [];
       var data = { text: text, accessMode: mode, createdMs: now, status: m ? "uploading" : "ready",
-        media: m ? { name: name, mime: t.mime, kind: t.kind, bytes: size, file: null } : null, youtube: yt, song: ytClean(b.song), story: !!(b.story && m) };
+        media: m ? { name: name, mime: t.mime, kind: t.kind, bytes: size, file: null } : null, youtube: yt, song: ytClean(b.song), story: !!(b.story && m), tags: tags };
       var w = await putPost(eng, { recordId: id, createdMs: now, data: data });
       if (w.status !== 201) return res.status(502).json({ error: "Your DWN could not store the post." });
       res.json({ id: id, status: data.status, upload: m ? "/api/posts/" + encodeURIComponent(id) + "/media" : null });
@@ -469,24 +472,28 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });
     try {
-      var scope = req.query.scope === "mine" || req.query.scope === "public" ? req.query.scope : "home";
-      var limit = Math.min(30, Math.max(1, parseInt(req.query.limit, 10) || 10));
+      var scope = ["mine", "public", "tagged", "saved"].indexOf(req.query.scope) > -1 ? req.query.scope : "home";
+      var limit = Math.min(scope === "home" || scope === "public" ? 30 : 60, Math.max(1, parseInt(req.query.limit, 10) || 10));
       var before = parseInt(req.query.before, 10) || 0;
       var sources;
       if (scope === "mine") sources = [d.did];
-      else if (scope === "public") sources = registry().map(function (e) { return e.did; }).filter(function (x) { return x !== "did:milan:204304d6531908fb7511f68df9072881"; });
+      else if (scope === "public" || scope === "tagged" || scope === "saved") sources = registry().map(function (e) { return e.did; }).filter(function (x) { return x !== "did:milan:204304d6531908fb7511f68df9072881"; });
       else sources = [d.did].concat(await friendDids(d.did));
+      var tagTarget = String(req.query.did || d.did), savedSet = {};
+      if (scope === "saved") { var se = engineByDid(d.did); if (se && se.space === d.space_id) (await readSaved(se, d.space_id)).forEach(function (x) { savedSet[x] = 1; }); }
       var seen = {};
       sources = sources.filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; });
       var lists = await Promise.all(sources.map(async function (did) {
         var eng = engineByDid(did);
         if (!eng) return [];
         try {
-          var r = await call(eng, "query", { protocol: PROTO, beforeMs: before, limit: limit + 1 });
+          var r = await call(eng, "query", { protocol: PROTO, beforeMs: before, limit: (scope === "tagged" || scope === "saved") ? 300 : limit + 1 });
           return ((r.body && r.body.items) || []).filter(function (it) {
             var p = it.data || {};
             if (p.status !== "ready") return false;
             if (p.story) return false;
+            if (scope === "tagged") return p.accessMode === "public" && Array.isArray(p.tags) && p.tags.indexOf(tagTarget) > -1;
+            if (scope === "saved") return !!savedSet[it.recordId] && (did === d.did || p.accessMode === "public");
             if (did === d.did) return scope !== "public" || p.accessMode === "public";
             if (scope === "public") return p.accessMode === "public";
             return p.accessMode === "public" || p.accessMode === "friends";
