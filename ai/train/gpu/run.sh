@@ -32,8 +32,13 @@ $W/env/bin/python $T/gpu/train.py --data $W/gen/train.jsonl --out $W/out --deadl
 
 step "4/6 GGUF export (llama.cpp $(cut -c1-10 $T/llama_commit))"
 git clone -q https://github.com/ggml-org/llama.cpp $W/llama.cpp && git -C $W/llama.cpp checkout -q "$(cat $T/llama_commit)" || die "llama.cpp clone"
-python3 -m venv $W/cv && $W/cv/bin/pip install -q -r $W/llama.cpp/requirements/requirements-convert_hf_to_gguf.txt || die "convert deps"
-$W/cv/bin/python $W/llama.cpp/convert_hf_to_gguf.py $W/out/merged --outtype f16 --outfile $W/out/fortloom-f16.gguf || die "convert"
+$W/env/bin/pip install -q sentencepiece protobuf gguf >/dev/null 2>&1 || true
+if ! $W/env/bin/python $W/llama.cpp/convert_hf_to_gguf.py $W/out/merged --outtype f16 --outfile $W/out/fortloom-f16.gguf; then
+  echo "convert with the training env failed - trying the llama.cpp env with the tokenizer class pinned"
+  python3 -m venv $W/cv && $W/cv/bin/pip install -q -r $W/llama.cpp/requirements/requirements-convert_hf_to_gguf.txt || die "convert deps"
+  sed -i 's/"Qwen3_5TokenizerFast"/"Qwen2TokenizerFast"/; s/"Qwen3_5Tokenizer"/"Qwen2Tokenizer"/' $W/out/merged/tokenizer_config.json
+  $W/cv/bin/python $W/llama.cpp/convert_hf_to_gguf.py $W/out/merged --outtype f16 --outfile $W/out/fortloom-f16.gguf || die "convert"
+fi
 cmake -S $W/llama.cpp -B $W/llama.cpp/build -DGGML_CUDA=OFF -DLLAMA_CURL=OFF >/dev/null && cmake --build $W/llama.cpp/build --target llama-quantize -j4 >/dev/null || die "build quantize"
 $W/llama.cpp/build/bin/llama-quantize $W/out/fortloom-f16.gguf $W/out/fortloom-q4_k_m.gguf Q4_K_M || die "quantize"
 
