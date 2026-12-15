@@ -53,12 +53,15 @@ val StoryRing = Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)
 fun Avatar(did: String?, name: String, size: Dp) {
     val actx = androidx.compose.ui.platform.LocalContext.current
     var st by remember(did, DpNav.ver.intValue) { mutableStateOf(if (did.isNullOrEmpty()) 2 else 0) }
+    Box(Modifier.size(size)) {
     Box(Modifier.size(size).clip(CircleShape).background(Card), contentAlignment = Alignment.Center) {
         if (st == 2) Text(name.trim().take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
         if (!did.isNullOrEmpty()) AsyncImage(
             model = Api.avatarUrl(did), contentDescription = null, imageLoader = AvatarImages.loader(actx), contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().clip(CircleShape), onSuccess = { st = 1 }, onError = { st = 2 }
         )
+    }
+    if (!did.isNullOrEmpty() && did in VerifiedNav.dids.value && size >= 28.dp) VerifiedTick(size * 0.34f, Modifier.align(Alignment.BottomStart))
     }
 }
 
@@ -225,7 +228,7 @@ fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
         HorizontalDivider(color = Color(0x22FFFFFF))
         val rows = listOf(
             Triple("home", Icons.Outlined.Home, "Home Feed"), Triple("reels", MilanIcons.Reels, "Reels"),
-            Triple("people", Icons.Outlined.People, "People"), Triple("notifs", Icons.Outlined.Notifications, "Notifications"),
+            Triple("people", Icons.Outlined.People, "People"), Triple("notifs", Icons.Outlined.Notifications, "Notifications"), Triple("verify", Icons.Outlined.Verified, "MILAN Verification"),
             Triple("profile", Icons.Outlined.Person, "My Profile"), Triple("storage", Icons.Outlined.Cloud, "Upgrade storage"), Triple("ai", Icons.Outlined.AutoAwesome, "MILAN AI"), Triple("travel", Icons.Outlined.Explore, "Travel Agent"), Triple("settings", Icons.Outlined.Settings, "Settings")
         )
         val colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent, unselectedTextColor = Color.White, unselectedIconColor = Color.White)

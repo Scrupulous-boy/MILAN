@@ -76,7 +76,7 @@ fun DpAvatar(did: String?, name: String, size: Dp) {
     Box(Modifier.size(size)) {
         Avatar(did, name, size)
         Box(
-            Modifier.align(Alignment.BottomEnd).size(b).graphicsLayer { val s = if (busy) 1f else pulse; scaleX = s; scaleY = s }
+            Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp).size(b).graphicsLayer { val s = if (busy) 1f else pulse; scaleX = s; scaleY = s }
                 .clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan)))
                 .border(2.dp, Color(0xFF0B0E1E), CircleShape)
                 .clickable(enabled = !busy) { pick.launch("image/*") },

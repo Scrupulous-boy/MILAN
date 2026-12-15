@@ -121,9 +121,10 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     /* MILAN-INSTANT-NAV: any option closes every open screen first */
-    fun clearOverlays() { notifOpen = false; settingsOpen = false; openUser = null; StorageNav.open.value = false; NotifPrefs.open.value = false; AiNav.open.value = false; TravelNav.open.value = false }
+    fun clearOverlays() { notifOpen = false; settingsOpen = false; openUser = null; StorageNav.open.value = false; NotifPrefs.open.value = false; AiNav.open.value = false; TravelNav.open.value = false; VerifyNav.open.value = false }
     LaunchedEffect(Unit) { try { me = Api.me() } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { } }
     LaunchedEffect(Unit) { while (true) { try { unread = Api.unreadCount() } catch (e: Exception) { }; delay(30000) } }
+    LaunchedEffect(Unit) { refreshVerified() }
     val didCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { try { DidDevice.ensureEnrolled(didCtx) } catch (e: Exception) { } }
     LaunchedEffect(StorageNav.open.value) { if (StorageNav.open.value) drawer.close() }
@@ -155,6 +156,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 "storage" -> { go(tab); StorageNav.open.value = true }
                 "ai" -> { go(tab); AiNav.open.value = true }
                 "travel" -> { go(tab); TravelNav.open.value = true }
+                "verify" -> { go(tab); VerifyNav.open.value = true }
                 else -> {
             scope.launch { drawer.close() }
             notifOpen = false; settingsOpen = false
@@ -175,7 +177,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
             if (tab != 1) MilanTopBar(unread, onHeart = { clearOverlays(); notifOpen = true; unread = 0 }, onMenu = { scope.launch { drawer.open() } })
             if (tab == 0 && !notifOpen && !settingsOpen) StoriesRow(me, onAuthFail)
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value && !AiNav.open.value && !NotifPrefs.open.value && !TravelNav.open.value, showHeader = false, onAuthFail = onAuthFail)
+                ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value && !AiNav.open.value && !NotifPrefs.open.value && !TravelNav.open.value && !VerifyNav.open.value, showHeader = false, onAuthFail = onAuthFail)
                 AnimatedContent(targetState = tab, modifier = Modifier.fillMaxSize(), transitionSpec = { milanScreenSpec(initialState, targetState) }, label = "tabs") { t ->
                     when (t) {
                         2 -> MessagesScreen(onAuthFail)
@@ -189,6 +191,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 MilanClockDriver()
                 if (AiNav.open.value) MilanAiScreen(onAuthFail) { AiNav.open.value = false }
                 if (TravelNav.open.value) TravelAgentScreen(onAuthFail) { TravelNav.open.value = false }
+                if (VerifyNav.open.value) VerifyScreen(onAuthFail) { VerifyNav.open.value = false }
                 StorageAlert()
                 SongSheet()
                 MiniPlayer()

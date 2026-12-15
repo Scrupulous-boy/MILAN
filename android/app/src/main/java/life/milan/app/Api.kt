@@ -157,6 +157,9 @@ object Api {
     suspend fun addComment(id: String, text: String, replyTo: String = "") { call("/api/posts/$id/comments", "POST", JSONObject().put("text", text).apply { if (replyTo.isNotEmpty()) put("replyTo", replyTo) }) }
     suspend fun likeComment(id: String, cid: String): Pair<Boolean, Int> { val o = JSONObject(call("/api/posts/$id/comments/$cid/like", "POST")); return o.optBoolean("liked") to o.optInt("likes") }
     suspend fun deleteComment(id: String, cid: String) { call("/api/posts/$id/comments/$cid", "DELETE") }
+    suspend fun verifiedStatus(): JSONObject = JSONObject(call("/api/verified/status"))
+    suspend fun verifiedDids(): List<String> { val a = JSONObject(call("/api/verified/dids", "GET", null, false)).optJSONArray("dids") ?: JSONArray(); return (0 until a.length()).map { a.optString(it) } }
+    suspend fun verifyCheckout(phone: String): String = call("/api/billing/checkout", "POST", JSONObject().put("plan", "verified").put("phone", phone))
     suspend fun view(id: String) { try { call("/api/posts/$id/view", "POST") } catch (e: Exception) { } }
     suspend fun follow(did: String) { call("/api/follow", "POST", JSONObject().put("did", did)) }
     suspend fun unfollow(did: String) { call("/api/follow/" + enc(did), "DELETE") }
