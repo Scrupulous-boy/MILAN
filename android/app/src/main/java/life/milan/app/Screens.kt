@@ -219,8 +219,9 @@ fun CommentsSheet(postId: String, onClose: () -> Unit) { CommentsSheetV2(postId,
 fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
     ModalDrawerSheet(drawerContainerColor = Color(0xFF0D1020)) {
         Column(Modifier.padding(20.dp)) {
-            Box(Modifier.size(84.dp).milanHalo(MotionNav.drawerPulse.intValue).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))).padding(3.dp)) {
-                DpAvatar(me?.did, me?.name ?: "", 78.dp)
+            Box(Modifier.size(84.dp)) {
+                Box(Modifier.size(84.dp).milanHalo(MotionNav.drawerPulse.intValue).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))))
+                Box(Modifier.padding(3.dp)) { DpAvatar(me?.did, me?.name ?: "", 78.dp) }
             }
             Text(me?.name ?: "", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
             Text(me?.email ?: "", color = Muted, fontSize = 13.sp)
