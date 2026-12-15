@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val milanD = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(milanD.density * 0.9f, milanD.fontScale * 0.92f)) {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Purple, background = Bg, surface = Bg)) { Root() }
+            MaterialTheme(colorScheme = darkColorScheme(primary = Purple, background = Bg, surface = Bg)) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { Root(); MilanLaunchOverlay() } }
         }
         }
     }
@@ -207,7 +207,7 @@ val MilanGradient = Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFC4B
 fun MilanTopBar(unread: Int, onHeart: () -> Unit, onMenu: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF111426)), contentAlignment = Alignment.Center) {
-            Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(36.dp).milanLogoIn())
+            Image(painterResource(R.drawable.milan_logo), contentDescription = null, modifier = Modifier.size(30.dp).milanLogoIn())
         }
         Text("Milan", modifier = Modifier.padding(start = 10.dp).weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold, style = TextStyle(brush = milanShimmerBrush()))
         Box(
