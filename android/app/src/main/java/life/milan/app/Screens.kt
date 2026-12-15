@@ -259,7 +259,7 @@ fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
         val colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent, unselectedTextColor = Color.White, unselectedIconColor = Color.White)
         val pulse = MotionNav.drawerPulse.intValue
         rows.forEachIndexed { idx, (k, ic, label) ->
-            Box(Modifier.milanStagger(idx, pulse)) { NavigationDrawerItem(label = { Text(label) }, selected = false, onClick = { if (k == "travel") { TravelNav.open.value = true; return@NavigationDrawerItem }; if (k == "ai") { AiNav.open.value = true; return@NavigationDrawerItem }; if (k == "storage") { StorageNav.open.value = true; return@NavigationDrawerItem }; onPick(k) }, icon = { MIcon(ic, contentDescription = null) }, colors = colors, modifier = Modifier.padding(horizontal = 12.dp)) }
+            Box(Modifier.milanStagger(idx, pulse)) { NavigationDrawerItem(label = { Text(label) }, selected = false, onClick = { onPick(k) }, icon = { MIcon(ic, contentDescription = null) }, colors = colors, modifier = Modifier.padding(horizontal = 12.dp)) }
         }
         Spacer(Modifier.weight(1f))
         NavigationDrawerItem(
