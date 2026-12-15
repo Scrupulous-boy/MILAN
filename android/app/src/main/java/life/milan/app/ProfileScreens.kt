@@ -81,6 +81,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
     var displayName by remember(did) { mutableStateOf(name) }
     var reelsTab by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf<Post?>(null) }
+    var reelAt by remember { mutableStateOf<String?>(null) }
     var info by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf(false) }
     var composing by remember { mutableStateOf(false) }
@@ -164,11 +165,15 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
             Text(if (reelsTab) "No reels yet." else "No posts yet.", color = Muted, modifier = Modifier.padding(32.dp))
         }
         items(list, key = { it.id }) { p ->
-                ProfileTile(p) { shown = p }
+                ProfileTile(p) { if (p.isVideo || p.ytId.isNotEmpty()) reelAt = p.id else shown = p }
             }
     }
     shown?.let { p ->
         PostViewer(p, canDelete = isMe, onClose = { shown = null }, onDeleted = { posts = posts.filter { it.id != p.id }; shown = null; reload++ })
+    }
+    reelAt?.let { rid ->
+        val rl = posts.filter { (it.isVideo || it.ytId.isNotEmpty()) && !it.story }
+        if (rl.isNotEmpty()) ProfileReelPager(rl, rl.indexOfFirst { it.id == rid }.coerceAtLeast(0), isMe, onClose = { reelAt = null }, onDeleted = { id -> posts = posts.filter { it.id != id }; reload++ })
     }
     if (composing) Composer(onClose = { composing = false }, onPosted = { composing = false; FeedNav.refresh.intValue++; reload++ })
     info?.let { msg -> AlertDialog(onDismissRequest = { info = null }, confirmButton = { TextButton(onClick = { info = null }) { Text("OK") } }, text = { Text(msg) }) }
