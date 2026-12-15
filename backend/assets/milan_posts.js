@@ -773,7 +773,8 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   });
   function commentOut(c, names, me, ownerDid) {
     return { id: c.id, did: c.did, name: names[c.did] || "MILAN user", avatar: "/api/social/avatar/" + encodeURIComponent(c.did),
-      text: c.text, createdAt: new Date(Number(c.ms)).toISOString(), mine: c.did === me, canDelete: c.did === me || ownerDid === me };
+      text: c.text, createdAt: new Date(Number(c.ms)).toISOString(), mine: c.did === me, canDelete: c.did === me || ownerDid === me,
+      likes: Array.isArray(c.likes) ? c.likes.length : 0, liked: Array.isArray(c.likes) && c.likes.indexOf(me) > -1, re: c.re || null };
   }
   app.get("/api/posts/:id/comments", async function (req, res) {
     try {
@@ -797,7 +798,9 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
         var p = await getPost(x.eng, x.id); if (!p) throw new Error("post gone");
         var C = Array.isArray(p.data.comments) ? p.data.comments : [];
         if (C.length >= 500) { var er = new Error("full"); er.full = true; throw er; }
+        var rt = String((req.body || {}).replyTo || ""), tgt = /^[0-9a-f]{12}$/.test(rt) ? C.find(function (k) { return k.id === rt; }) : null;
         var c = { id: crypto.randomBytes(6).toString("hex"), did: x.d.did, text: text, ms: now };
+        if (tgt) c.re = tgt.re || tgt.id;
         C.push(c); p.data.comments = C;
         await savePost(x.eng, x.id, p);
         return { c: c, count: C.length };
@@ -808,6 +811,27 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       if (e && e.full) return res.status(400).json({ error: "This post has reached the comment limit." });
       console.error("posts comment:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not post comment." });
     }
+  });
+  /* MILAN-COMMENT-LIKES: heart a comment (toggle) */
+  app.post("/api/posts/:id/comments/:cid/like", async function (req, res) {
+    try {
+      var x = await loadFor(req, res); if (!x) return;
+      var cid = String(req.params.cid || "");
+      if (!/^[0-9a-f]{12}$/.test(cid)) return res.status(404).json({ error: "Comment not found" });
+      var out = await withLock(x.id, async function () {
+        var p = await getPost(x.eng, x.id); if (!p) throw new Error("post gone");
+        var C = Array.isArray(p.data.comments) ? p.data.comments : [];
+        var c = C.find(function (k) { return k.id === cid; });
+        if (!c) return null;
+        var L = Array.isArray(c.likes) ? c.likes : [], i = L.indexOf(x.d.did);
+        if (i > -1) L.splice(i, 1); else { if (L.length >= 5000) L.shift(); L.push(x.d.did); }
+        c.likes = L; p.data.comments = C;
+        await savePost(x.eng, x.id, p);
+        return { liked: i < 0, likes: L.length };
+      });
+      if (!out) return res.status(404).json({ error: "Comment not found" });
+      res.json(out);
+    } catch (e) { console.error("comment like:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not like the comment." }); }
   });
   app.delete("/api/posts/:id/comments/:cid", async function (req, res) {
     try {
@@ -820,7 +844,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
         var i = C.findIndex(function (c) { return c.id === cid; });
         if (i < 0) return { code: 404 };
         if (C[i].did !== x.d.did && x.eng.did !== x.d.did) return { code: 403 };
-        C.splice(i, 1); p.data.comments = C;
+        var gone = C[i].id; C = C.filter(function (k) { return k.id !== gone && k.re !== gone; }); p.data.comments = C;
         await savePost(x.eng, x.id, p);
         return { code: 200, count: C.length };
       });

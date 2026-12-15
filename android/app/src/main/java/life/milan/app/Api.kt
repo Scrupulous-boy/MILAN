@@ -34,7 +34,7 @@ data class Me(val name: String, val did: String, val email: String)
 data class FollowStats(val followers: Int, val following: Int, val iFollow: Boolean, val self: Boolean)
 data class StoryUser(val did: String, val name: String, val items: List<Post>)
 data class Notif(val id: String, val type: String, val text: String, val fromDid: String, val fromName: String, val read: Boolean, val createdAt: String)
-data class Comment(val id: String, val did: String, val name: String, val text: String)
+data class Comment(val id: String, val did: String, val name: String, val text: String, val createdAt: String = "", val likes: Int = 0, val liked: Boolean = false, val mine: Boolean = false, val canDelete: Boolean = false, val re: String = "")
 
 object Api {
     private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
@@ -150,11 +150,13 @@ object Api {
         return (0 until a.length()).map { i ->
             val c = a.getJSONObject(i)
             val d = c.optString("did")
-            Comment(c.optString("id"), d, (names?.optString(d) ?: "").ifEmpty { c.optString("name") }, c.optString("text"))
+            Comment(c.optString("id"), d, (names?.optString(d) ?: "").ifEmpty { c.optString("name") }, c.optString("text"), c.optString("createdAt"), c.optInt("likes"), c.optBoolean("liked"), c.optBoolean("mine"), c.optBoolean("canDelete"), if (c.isNull("re")) "" else c.optString("re"))
         }
     }
 
-    suspend fun addComment(id: String, text: String) { call("/api/posts/$id/comments", "POST", JSONObject().put("text", text)) }
+    suspend fun addComment(id: String, text: String, replyTo: String = "") { call("/api/posts/$id/comments", "POST", JSONObject().put("text", text).apply { if (replyTo.isNotEmpty()) put("replyTo", replyTo) }) }
+    suspend fun likeComment(id: String, cid: String): Pair<Boolean, Int> { val o = JSONObject(call("/api/posts/$id/comments/$cid/like", "POST")); return o.optBoolean("liked") to o.optInt("likes") }
+    suspend fun deleteComment(id: String, cid: String) { call("/api/posts/$id/comments/$cid", "DELETE") }
     suspend fun view(id: String) { try { call("/api/posts/$id/view", "POST") } catch (e: Exception) { } }
     suspend fun follow(did: String) { call("/api/follow", "POST", JSONObject().put("did", did)) }
     suspend fun unfollow(did: String) { call("/api/follow/" + enc(did), "DELETE") }

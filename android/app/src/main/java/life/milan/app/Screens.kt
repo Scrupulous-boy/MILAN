@@ -210,43 +210,7 @@ fun NotificationsScreen(onAuthFail: () -> Unit, onClose: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CommentsSheet(postId: String, onClose: () -> Unit) {
-    var list by remember { mutableStateOf<List<Comment>?>(null) }
-    var text by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(postId) { list = try { Api.comments(postId) } catch (e: Exception) { emptyList() } }
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = Color(0xFF111426)) {
-        Text("Comments", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
-        Box(Modifier.fillMaxWidth().heightIn(min = 140.dp, max = 420.dp)) {
-            val l = list
-            when {
-                l == null -> CircularProgressIndicator(color = Purple, modifier = Modifier.align(Alignment.Center))
-                l.isEmpty() -> Text("No comments yet. Be the first.", color = Muted, modifier = Modifier.align(Alignment.Center))
-                else -> LazyColumn {
-                    items(l) { c ->
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            Avatar(c.did, c.name, 34.dp)
-                            Column(Modifier.padding(start = 10.dp)) {
-                                Text(c.name.ifEmpty { "MILAN member" }, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Text(c.text, color = Color(0xFFE2E8F0), fontSize = 14.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(12.dp).navigationBarsPadding().imePadding(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = text, onValueChange = { text = it }, placeholder = { Text("Add a comment...") },
-                singleLine = true, shape = RoundedCornerShape(24.dp), modifier = Modifier.weight(1f)
-            )
-            TextButton(enabled = text.isNotBlank(), onClick = {
-                val t = text.trim(); text = ""
-                scope.launch { try { Api.addComment(postId, t); list = Api.comments(postId) } catch (e: Exception) { } }
-            }) { Text("Post") }
-        }
-    }
-}
+fun CommentsSheet(postId: String, onClose: () -> Unit) { CommentsSheetV2(postId, onClose) }
 
 @Composable
 fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
