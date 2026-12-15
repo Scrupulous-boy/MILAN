@@ -117,6 +117,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
     var posted by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var msg by remember { mutableStateOf("") }
+    DisposableEffect(Unit) { TagPick.pending.value = emptyList(); onDispose { TagPick.pending.value = emptyList() } }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? ->
         if (u == null) return@rememberLauncherForActivityResult
         val m = ctx.contentResolver.getType(u) ?: ""
@@ -256,6 +257,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                         Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) { AiCaptionBar(text) { text = it } }
                     }
                     Box(Modifier.composeRise(2).fillMaxWidth()) { ComposerSongRow() }
+                    Box(Modifier.composeRise(3).fillMaxWidth()) { TagPeopleRow(busy) }
                     Column(Modifier.composeRise(3).fillMaxWidth()) {
                         Text("Who can see this", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
                         val seg by animateFloatAsState(if (isPublic) 0f else 1f, spring(dampingRatio = 0.75f, stiffness = 380f), label = "seg")

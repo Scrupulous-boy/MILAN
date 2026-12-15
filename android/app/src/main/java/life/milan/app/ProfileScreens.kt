@@ -79,7 +79,9 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
     var posts by remember(did) { mutableStateOf<List<Post>>(emptyList()) }
     var views by remember(did) { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var displayName by remember(did) { mutableStateOf(name) }
-    var reelsTab by remember { mutableStateOf(false) }
+    var ptab by remember(did) { mutableIntStateOf(0) }
+    var extra by remember(did) { mutableStateOf<List<Post>>(emptyList()) }
+    var extraBusy by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf<Post?>(null) }
     var reelAt by remember { mutableStateOf<String?>(null) }
     var info by remember { mutableStateOf<String?>(null) }
@@ -97,7 +99,14 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
             views = try { Api.viewCounts(list.map { it.id }) } catch (e: Exception) { emptyMap() }
         } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { }
     }
-    val list = if (reelsTab) posts.filter { it.isVideo } else posts
+    LaunchedEffect(ptab, did, reload) {
+        if (ptab >= 2) {
+            extraBusy = true; extra = emptyList()
+            try { extra = if (ptab == 2) Api.posts("saved", 60) else Api.tagged(did) } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { }
+            extraBusy = false
+        }
+    }
+    val list = when (ptab) { 1 -> posts.filter { it.isVideo || it.ytId.isNotEmpty() }; 2, 3 -> extra; else -> posts }
     LazyVerticalGrid(
         columns = GridCells.Fixed(3), modifier = Modifier.fillMaxSize().milanBg(),
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -152,27 +161,32 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                     }
                 } else Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    listOf(false to Icons.Outlined.GridOn, true to Icons.Outlined.Slideshow).forEach { (r, ic) ->
+                    val tabs = if (isMe) listOf(0 to Icons.Outlined.GridOn, 1 to Icons.Outlined.Slideshow, 2 to Icons.Outlined.BookmarkBorder, 3 to Icons.Outlined.AssignmentInd)
+                        else listOf(0 to Icons.Outlined.GridOn, 1 to Icons.Outlined.Slideshow, 3 to Icons.Outlined.AssignmentInd)
+                    tabs.forEach { (r, ic) ->
                         Box(
-                            Modifier.weight(1f).height(46.dp).clickable { reelsTab = r }.background(if (reelsTab == r) Color(0x14FFFFFF) else Color.Transparent),
+                            Modifier.weight(1f).height(46.dp).clickable { ptab = r }.background(if (ptab == r) Color(0x14FFFFFF) else Color.Transparent),
                             contentAlignment = Alignment.Center
-                        ) { MIcon(ic, contentDescription = null, tint = if (reelsTab == r) Color.White else Muted) }
+                        ) {
+                            MIcon(ic, contentDescription = null, tint = if (ptab == r) Color.White else Muted)
+                            if (ptab == r) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.45f).height(2.dp).background(Color.White))
+                        }
                     }
                 }
             }
         }
         if (list.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(if (reelsTab) "No reels yet." else "No posts yet.", color = Muted, modifier = Modifier.padding(32.dp))
+            Text(if (ptab >= 2 && extraBusy) "Loading..." else when (ptab) { 1 -> "No reels yet."; 2 -> "No saved reels yet."; 3 -> if (isMe) "No photos or videos of you yet." else "No photos or videos of them yet."; else -> "No posts yet." }, color = Muted, modifier = Modifier.padding(32.dp))
         }
         items(list, key = { it.id }) { p ->
                 ProfileTile(p) { if (p.isVideo || p.ytId.isNotEmpty()) reelAt = p.id else shown = p }
             }
     }
     shown?.let { p ->
-        PostViewer(p, canDelete = isMe, onClose = { shown = null }, onDeleted = { posts = posts.filter { it.id != p.id }; shown = null; reload++ })
+        PostViewer(p, canDelete = isMe && p.mine, onClose = { shown = null }, onDeleted = { posts = posts.filter { it.id != p.id }; shown = null; reload++ })
     }
     reelAt?.let { rid ->
-        val rl = posts.filter { (it.isVideo || it.ytId.isNotEmpty()) && !it.story }
+        val rl = (if (ptab >= 2) extra else posts).filter { (it.isVideo || it.ytId.isNotEmpty()) && !it.story }
         if (rl.isNotEmpty()) ProfileReelPager(rl, rl.indexOfFirst { it.id == rid }.coerceAtLeast(0), isMe, onClose = { reelAt = null }, onDeleted = { id -> posts = posts.filter { it.id != id }; reload++ })
     }
     if (composing) Composer(onClose = { composing = false }, onPosted = { composing = false; FeedNav.refresh.intValue++; reload++ })

@@ -23,7 +23,7 @@ class AuthException : Exception("Please sign in again.")
 data class Post(
     val id: String, val did: String, val name: String, val text: String, val accessMode: String,
     val mime: String, val mediaUrl: String, val likes: Int, val liked: Boolean, val comments: Int, val story: Boolean,
-    val songId: String = "", val songTitle: String = "", val songArtist: String = "", val mine: Boolean = false, val ytId: String = "", val ytTitle: String = ""
+    val songId: String = "", val songTitle: String = "", val songArtist: String = "", val mine: Boolean = false, val ytId: String = "", val ytTitle: String = "", val tags: List<String> = emptyList()
 ) {
     val isVideo get() = mime.startsWith("video/")
     val isImage get() = mime.startsWith("image/")
@@ -71,6 +71,11 @@ object Api {
         return Me(o.optString("name"), o.optString("did"), o.optString("email"))
     }
 
+    suspend fun tagged(did: String): List<Post> {
+        val a = JSONObject(call("/api/posts?scope=tagged&limit=60&did=" + enc(did))).optJSONArray("items") ?: JSONArray()
+        return (0 until a.length()).map { parsePost(a.getJSONObject(it)) }
+    }
+
     suspend fun posts(scope: String, limit: Int = 30): List<Post> {
         val a = JSONObject(call("/api/posts?scope=$scope&limit=$limit")).optJSONArray("items") ?: JSONArray()
         return (0 until a.length()).map { parsePost(a.getJSONObject(it)) }
@@ -78,12 +83,13 @@ object Api {
 
     private fun parsePost(p: JSONObject): Post {
         val m = p.optJSONObject("media")
+        val tg = p.optJSONArray("tags"); val tl = if (tg == null) emptyList() else (0 until tg.length()).map { tg.optString(it) }
         return Post(
             p.optString("id"), p.optString("did"), p.optString("name"), p.optString("text"), p.optString("accessMode"),
             m?.optString("mime") ?: "", m?.optString("url") ?: "", p.optInt("likes"), p.optBoolean("liked"),
             p.optInt("comments"), p.optBoolean("story"),
             p.optJSONObject("song")?.optString("id") ?: "", p.optJSONObject("song")?.optString("title") ?: "", p.optJSONObject("song")?.optString("channel") ?: "", p.optBoolean("mine"), p.optJSONObject("youtube")?.optString("id") ?: "", p.optJSONObject("youtube")?.optString("title") ?: ""
-        )
+        ).copy(tags = tl)
     }
 
     fun mediaUrl(p: Post): String {
@@ -233,6 +239,7 @@ object Api {
     suspend fun createPost(text: String, mode: String, mime: String?, size: Long, name: String, story: Boolean): Pair<String, String?> {
         val b = JSONObject().put("text", text).put("accessMode", mode)
         SongPick.pending.value?.let { b.put("song", it.json()) }
+        if (!story) TagPick.pending.value.takeIf { it.isNotEmpty() }?.let { t -> b.put("tags", JSONArray(t.map { x -> x.first })) }
         if (mime != null) b.put("media", JSONObject().put("mime", mime).put("size", size).put("name", name)).put("story", story)
         val o = JSONObject(call("/api/posts", "POST", b))
         return o.optString("id") to (if (o.isNull("upload")) null else o.optString("upload").ifEmpty { null })
