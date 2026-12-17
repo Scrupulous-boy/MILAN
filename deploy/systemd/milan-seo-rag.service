@@ -1,0 +1,19 @@
+[Unit]
+Description=MILAN SEO RAG API (localhost only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ec2-user
+Group=ec2-user
+WorkingDirectory=/home/ec2-user/MILAN-seo-rag/tools/SeoRagApi
+ExecStart=/usr/bin/dotnet /home/ec2-user/MILAN-seo-rag/tools/SeoRagApi/bin/Release/net10.0/SeoRagApi.dll
+Restart=on-failure
+RestartSec=5
+Environment=ASPNETCORE_ENVIRONMENT=Production
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
