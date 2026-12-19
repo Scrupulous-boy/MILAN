@@ -6,8 +6,16 @@ import android.content.Intent
 import android.net.Uri
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -42,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -65,10 +74,27 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/* MILAN-MUSIC: drawer screen - YouTube (Bollywood, Hollywood, everything) + Audius; Audius keeps playing in the background */
+/* MILAN-MUSIC: drawer screen - YouTube (Bollywood, Hollywood, everything) + Audius; Audius keeps playing in the background.
+   MILAN-MUSIC-PREMIUM: compact premium player card, own play/pause for YouTube through the /api/yt/player bridge */
 data class MTrack(val id: String, val title: String, val artist: String, val art: String, val duration: Int, val genre: String, val src: String = "audius")
 
 object MusicNav { val open = mutableStateOf(false) }
+
+/* talks to the small YouTube player page (/api/yt/player): milanPlay, milanPause, milanToggle */
+object YtBridge {
+    var web: WebView? = null
+    var loaded = false
+    var pending = ""
+    private val ok = Regex("^[A-Za-z0-9_-]{6,20}$")
+    fun play(id: String) {
+        if (!ok.matches(id)) return
+        pending = id
+        val w = web
+        if (w != null && loaded) w.evaluateJavascript("milanPlay('" + id + "')", null)
+    }
+    fun toggle() { if (loaded) web?.evaluateJavascript("milanToggle()", null) }
+    fun pause() { if (loaded) web?.evaluateJavascript("milanPause()", null) }
+}
 
 object MusicPlayer {
     private var p: ExoPlayer? = null
@@ -120,6 +146,7 @@ object MusicPlayer {
         SongPlayer.now.value = null
         error.value = ""
         if (t.src == "youtube") { p?.pause(); now.value = t; playing.value = true; pos.longValue = 0L; dur.longValue = 0L; return }
+        YtBridge.pause()
         val q = list.filter { it.src != "youtube" }
         val i = q.indexOfFirst { it.id == t.id }.coerceAtLeast(0)
         queue = q; tried.clear(); errs = 0
@@ -130,7 +157,7 @@ object MusicPlayer {
         runCatching { c.startService(Intent(c, MusicService::class.java)) }
     }
     fun toggle() {
-        if (now.value?.src == "youtube") return
+        if (now.value?.src == "youtube") { YtBridge.toggle(); playing.value = !playing.value; return }
         val x = p ?: return
         if (x.isPlaying) x.pause() else { if (x.playbackState == Player.STATE_IDLE) x.prepare(); x.play() }
     }
@@ -146,8 +173,8 @@ object MusicPlayer {
         val n = ((if (i < 0) 0 else i + dir) % list.size + list.size) % list.size
         play(c, list, list[n])
     }
-    fun stopYt() { if (now.value?.src == "youtube") { now.value = null; playing.value = false } }
-    fun pause() { p?.pause() }
+    fun stopYt() { if (now.value?.src == "youtube") { YtBridge.pause(); now.value = null; playing.value = false } }
+    fun pause() { p?.pause(); if (now.value?.src == "youtube") { YtBridge.pause(); playing.value = false } }
     fun seek(f: Float) { val x = p ?: return; val d = x.duration; if (d > 0) x.seekTo((d * f).toLong()) }
     fun tick() { val x = p ?: return; if (now.value?.src == "youtube") return; pos.longValue = x.currentPosition; if (x.duration > 0) dur.longValue = x.duration }
 }
@@ -164,6 +191,17 @@ private fun mix(y: List<MTrack>, a: List<MTrack>): List<MTrack> {
     return out
 }
 private fun same(a: MTrack?, b: MTrack): Boolean = a != null && a.id == b.id && a.src == b.src
+
+@Composable
+private fun EqBars(on: Boolean, color: Color) {
+    val inf = rememberInfiniteTransition(label = "eq")
+    val a by inf.animateFloat(0.3f, 1f, infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "a")
+    val b by inf.animateFloat(1f, 0.25f, infiniteRepeatable(tween(560), RepeatMode.Reverse), label = "b")
+    val c by inf.animateFloat(0.45f, 0.95f, infiniteRepeatable(tween(350), RepeatMode.Reverse), label = "c")
+    Row(Modifier.height(14.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        listOf(a, b, c).forEach { h -> Box(Modifier.width(3.dp).fillMaxHeight(if (on) h else 0.25f).clip(RoundedCornerShape(2.dp)).background(color)) }
+    }
+}
 
 @Composable
 fun MilanMusicScreen(onClose: () -> Unit) {
@@ -247,7 +285,7 @@ fun MilanMusicScreen(onClose: () -> Unit) {
                         items(shown, key = { it.src + ":" + it.id }) { t ->
                             val cur = same(MusicPlayer.now.value, t)
                             TrackRow(t, cur, cur && MusicPlayer.playing.value) {
-                                if (cur) { if (t.src != "youtube") MusicPlayer.toggle() } else { MusicPlayer.play(ctx, shown, t) }
+                                if (cur) { MusicPlayer.toggle() } else { MusicPlayer.play(ctx, shown, t) }
                             }
                         }
                     }
@@ -262,7 +300,7 @@ fun MilanMusicScreen(onClose: () -> Unit) {
 private fun TrackRow(t: MTrack, current: Boolean, playing: Boolean, onClick: () -> Unit) {
     val yt = t.src == "youtube"
     Row(Modifier.fillMaxWidth().background(if (current) Color(0x1FA78BFA) else Color.Transparent).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        AsyncImage(model = t.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(50.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x22FFFFFF)))
+        AsyncImage(model = t.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(50.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(t.title.trim(), color = if (current) Color(0xFFC4B5FD) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -271,7 +309,10 @@ private fun TrackRow(t: MTrack, current: Boolean, playing: Boolean, onClick: () 
             }
         }
         if (t.duration > 0) Text(fmt(t.duration * 1000L), color = Color(0x77FFFFFF), fontSize = 12.sp)
-        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.padding(start = 10.dp).size(24.dp))
+        Box(Modifier.padding(start = 10.dp).size(26.dp), contentAlignment = Alignment.Center) {
+            if (playing) EqBars(true, if (yt) MYt else MAccent)
+            else Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+        }
     }
 }
 
@@ -279,27 +320,33 @@ private fun TrackRow(t: MTrack, current: Boolean, playing: Boolean, onClick: () 
 @Composable
 private fun MusicYt(id: String, modifier: Modifier) {
     val owner = LocalLifecycleOwner.current
-    var web by remember { mutableStateOf<WebView?>(null) }
     DisposableEffect(owner) {
         val obs = LifecycleEventObserver { _, e ->
-            val w = web
-            if (w != null && e == Lifecycle.Event.ON_STOP) w.loadUrl("about:blank")
-            if (w != null && e == Lifecycle.Event.ON_START && w.tag == id) w.loadUrl(Api.musicYtEmbed(id))
+            if (e == Lifecycle.Event.ON_STOP) { YtBridge.pause(); if (MusicPlayer.now.value?.src == "youtube") MusicPlayer.playing.value = false }
         }
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
+    LaunchedEffect(id) { YtBridge.play(id) }
     AndroidView(
         factory = { c -> WebView(c).apply {
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.mediaPlaybackRequiresUserGesture = false
-            setBackgroundColor(android.graphics.Color.BLACK); webChromeClient = WebChromeClient(); tag = id; loadUrl(Api.musicYtEmbed(id)); web = this
+            setBackgroundColor(android.graphics.Color.BLACK); webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String?) {
+                    YtBridge.loaded = true
+                    if (YtBridge.pending.isNotEmpty()) view.evaluateJavascript("milanPlay('" + YtBridge.pending + "')", null)
+                }
+            }
+            YtBridge.web = this; YtBridge.loaded = false
+            loadUrl(Api.musicYtPlayer())
         } },
-        update = { w -> if (w.tag != id) { w.tag = id; w.loadUrl(Api.musicYtEmbed(id)) } },
-        onRelease = { w -> w.stopLoading(); w.loadUrl("about:blank"); w.destroy() },
+        onRelease = { w -> if (YtBridge.web === w) { YtBridge.web = null; YtBridge.loaded = false }; w.stopLoading(); w.loadUrl("about:blank"); w.destroy() },
         modifier = modifier
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NowBar(t: MTrack, list: List<MTrack>) {
     val ctx = LocalContext.current
@@ -307,35 +354,42 @@ private fun NowBar(t: MTrack, list: List<MTrack>) {
     val d = MusicPlayer.dur.longValue
     val p = MusicPlayer.pos.longValue
     val e = MusicPlayer.error.value
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xF01A1440)).border(1.dp, if (yt) Color(0x55FF4D6D) else Color(0x44A78BFA), RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
-        if (yt) MusicYt(t.id, Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black))
-        Row(Modifier.padding(top = if (yt) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!yt) AsyncImage(model = t.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)))
-            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                Text(t.title.trim(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (e.isNotEmpty() && !yt) e else t.artist + (if (yt) " \u00B7 YouTube" else " \u00B7 Audius"), color = if (e.isNotEmpty() && !yt) Color(0xFFFF8FA3) else MDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val on = MusicPlayer.playing.value
+    val sq = with(LocalDensity.current) { maxOf(64.dp, 201.toDp()) }
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)
+        .clip(RoundedCornerShape(24.dp))
+        .background(Brush.linearGradient(listOf(Color(0xF2271B57), Color(0xF2141033))))
+        .border(1.dp, Brush.linearGradient(listOf(Color(0x66A78BFA), Color(0x22FFFFFF))), RoundedCornerShape(24.dp))
+        .padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(if (yt) sq else 64.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x22FFFFFF))) {
+                if (yt) MusicYt(t.id, Modifier.fillMaxSize())
+                else AsyncImage(model = t.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
-            IconButton(onClick = { MusicPlayer.step(ctx, list, -1) }) { Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = Color.White) }
-            if (yt) {
-                Box(Modifier.size(46.dp).clip(CircleShape).background(Color.White).clickable { MusicPlayer.stopYt() }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Stop", tint = Color(0xFF0B0D1A))
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(t.title.trim(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.basicMarquee())
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                    EqBars(on, if (yt) MYt else MAccent)
+                    Text(if (e.isNotEmpty() && !yt) e else t.artist, color = if (e.isNotEmpty() && !yt) Color(0xFFFF8FA3) else MDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
                 }
-            } else {
-                Box(Modifier.size(46.dp).clip(CircleShape).background(Color.White).clickable { MusicPlayer.toggle() }, contentAlignment = Alignment.Center) {
-                    if (MusicPlayer.buffering.value && !MusicPlayer.playing.value) CircularProgressIndicator(color = Color(0xFF7C3AED), strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
-                    else Icon(if (MusicPlayer.playing.value) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (MusicPlayer.playing.value) "Pause" else "Play", tint = Color(0xFF0B0D1A))
-                }
+                Text(if (yt) "YouTube" else "Audius", color = if (yt) MYt else MAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
             }
-            IconButton(onClick = { MusicPlayer.step(ctx, list, 1) }) { Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = Color.White) }
         }
-        if (!yt) {
-            Slider(value = if (d > 0) (p.toFloat() / d).coerceIn(0f, 1f) else 0f, onValueChange = { MusicPlayer.seek(it) },
-                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = MAccent, inactiveTrackColor = Color(0x33FFFFFF)), modifier = Modifier.fillMaxWidth().height(28.dp))
-            Row(Modifier.fillMaxWidth()) {
-                Text(fmt(p), color = MDim, fontSize = 11.sp)
-                Spacer(Modifier.weight(1f))
-                Text(fmt(d), color = MDim, fontSize = 11.sp)
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            if (yt) IconButton(onClick = { MusicPlayer.stopYt() }) { Icon(Icons.Rounded.Close, contentDescription = "Stop", tint = MDim) } else Spacer(Modifier.size(48.dp))
+            IconButton(onClick = { MusicPlayer.step(ctx, list, -1) }) { Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(30.dp)) }
+            Box(Modifier.padding(horizontal = 14.dp).size(56.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFC4B5FD), Color(0xFF7C3AED)))).clickable { MusicPlayer.toggle() }, contentAlignment = Alignment.Center) {
+                if (!yt && MusicPlayer.buffering.value && !on) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                else Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (on) "Pause" else "Play", tint = Color.White, modifier = Modifier.size(30.dp))
             }
+            IconButton(onClick = { MusicPlayer.step(ctx, list, 1) }) { Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(30.dp)) }
+            Spacer(Modifier.size(48.dp))
+        }
+        if (!yt) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(fmt(p), color = MDim, fontSize = 11.sp)
+            Slider(value = if (d > 0) (p.toFloat() / d).coerceIn(0f, 1f) else 0f, onValueChange = { MusicPlayer.seek(it) },
+                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = MAccent, inactiveTrackColor = Color(0x33FFFFFF)), modifier = Modifier.weight(1f).padding(horizontal = 8.dp).height(24.dp))
+            Text(fmt(d), color = MDim, fontSize = 11.sp)
         }
     }
 }

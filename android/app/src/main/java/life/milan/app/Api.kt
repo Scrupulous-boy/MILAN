@@ -329,6 +329,7 @@ object Api {
     }
     fun chamNewsImg(id: String) = "$BASE/api/news/img/" + enc(id)
     fun musicYtEmbed(id: String) = "$BASE/api/yt/embed/" + id
+    fun musicYtPlayer() = "$BASE/api/yt/player"
     fun musicYtThumb(id: String) = "$BASE/api/yt/thumb/" + enc(id)
     suspend fun musicYt(q: String): List<MTrack> = ytSearch(q).map { MTrack(it.id, it.title, it.channel, musicYtThumb(it.id), 0, "", "youtube") }
     suspend fun ytSearch(q: String): List<YtSong> { val a = JSONObject(call("/api/yt/search?q=" + enc(q))).optJSONArray("items") ?: JSONArray(); return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { YtSong(it.optString("id"), it.optString("title"), it.optString("channel")) }.filter { it.id.isNotEmpty() } }
