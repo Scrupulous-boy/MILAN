@@ -1,1 +1,3 @@
 *.css linguist-vendored
+
+tools/SeoRagApi/*.cs linguist-language=C# linguist-detectable=true
