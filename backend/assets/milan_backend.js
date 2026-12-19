@@ -72,7 +72,7 @@ app.get(["/r/:id", "/api/reel/:id"], function (req, res) {
   res.set("Cache-Control", "public, max-age=300");
   res.set("Content-Security-Policy", "default-src 'none'; img-src https://milanlife.in data:; style-src 'unsafe-inline'; script-src 'nonce-" + n + "'");
   res.type("html").send('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MILAN Reel</title>'
-    + '<meta property="og:site_name" content="MILAN LIFE"><meta property="og:type" content="video.other"><meta property="og:title" content="MILAN Reel"><meta property="og:description" content="Watch this reel on MILAN, the Web5 social app.">'
+    + '<meta property="og:site_name" content="MILAN Life"><meta property="og:type" content="video.other"><meta property="og:title" content="MILAN Reel"><meta property="og:description" content="Watch this reel on MILAN, the Web5 social app.">'
     + '<meta property="og:image" content="https://milanlife.in/assets/og-milan-life.png?v=2"><meta property="og:url" content="' + url + '"><meta name="twitter:card" content="summary_large_image"><meta name="robots" content="noindex"><link rel="icon" href="https://milanlife.in/assets/favicon-48x48.png">'
     + '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 30% 20%,#2a1460,#050E2B 60%);color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center}main{padding:28px;max-width:380px}'
     + '.logo{width:84px;height:84px;border-radius:50%;box-shadow:0 0 0 6px rgba(124,58,237,.18),0 0 50px rgba(6,182,212,.35);animation:p 2.4s ease-in-out infinite}@keyframes p{50%{transform:scale(1.06)}}'
