@@ -1262,7 +1262,8 @@ app.post("/api/posts/:id/report", async function (req, res) {
 });
 try { require("./fortloom_api.js")(app, pool, jwt, JWT_SECRET); } catch (e) { console.error("Fortloom API disabled:", e && e.message); }
 try { require("./fortloom_predict.js")(app); } catch (e) { console.error("Fortloom predict disabled:", e && e.message); }
-try { require("./milan_audius.js")(app); } catch (e) { console.error("MILAN music disabled:", e && e.message); }
+try { require("./milan_audius.js")(app);
+require("./milan_chameleon.js")(app); /* MILAN-CHAMELEON: browsing history in each user DWN */ } catch (e) { console.error("MILAN music disabled:", e && e.message); }
 require("./milan_vitals.js")(app, pool, jwt, JWT_SECRET);
 require("./milan_wallet.js")(app, pool, jwt, JWT_SECRET);
 require("./milan_live.js")(app, pool, jwt, JWT_SECRET);

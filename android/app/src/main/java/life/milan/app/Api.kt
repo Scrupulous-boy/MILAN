@@ -316,6 +316,18 @@ object Api {
     }
     fun musicStreamUrl(id: String) = "$BASE/api/music/stream/" + enc(id)
     fun musicAudioUrl(id: String) = "$BASE/api/music/audio/" + enc(id)
+    suspend fun chamSave(url: String, title: String) { call("/api/chameleon/history", "POST", JSONObject().put("url", url).put("title", title)) }
+    suspend fun chamHistory(): List<ChamVisit> {
+        val a = JSONObject(call("/api/chameleon/history?limit=100")).optJSONArray("items") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { ChamVisit(it.optString("id"), it.optString("url"), it.optString("title"), it.optLong("ms")) } }.filter { it.id.isNotEmpty() && it.url.isNotEmpty() }
+    }
+    suspend fun chamDelete(id: String) { call("/api/chameleon/history/" + enc(id), "DELETE") }
+    suspend fun chamClear() { call("/api/chameleon/history", "DELETE") }
+    suspend fun chamNews(): List<ChamNews> {
+        val a = JSONObject(call("/api/news")).optJSONArray("items") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { ChamNews(it.optString("id"), it.optString("title"), it.optString("source"), it.optString("link"), it.optBoolean("img")) } }.filter { it.id.isNotEmpty() && it.title.isNotEmpty() }
+    }
+    fun chamNewsImg(id: String) = "$BASE/api/news/img/" + enc(id)
     suspend fun ytSearch(q: String): List<YtSong> { val a = JSONObject(call("/api/yt/search?q=" + enc(q))).optJSONArray("items") ?: JSONArray(); return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { YtSong(it.optString("id"), it.optString("title"), it.optString("channel")) }.filter { it.id.isNotEmpty() } }
     suspend fun setSong(postId: String, s: YtSong?) { call("/api/posts/" + enc(postId) + "/song", "PUT", JSONObject().put("song", s?.json() ?: JSONObject.NULL)) }
 

@@ -10,8 +10,8 @@ android {
         applicationId = "life.milan.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 72
-        versionName = "1.40.3"
+        versionCode = 73
+        versionName = "1.40.4"
     }
     signingConfigs {
         create("release") {
