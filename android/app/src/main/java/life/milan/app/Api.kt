@@ -99,7 +99,7 @@ object Api {
         return u + (if (u.contains("?")) "&" else "?") + "t=" + enc(token)
     }
 
-    fun avatarUrl(did: String) = "$BASE/api/social/avatar/" + enc(did) + "?v=" + DpNav.ver.intValue
+    fun avatarUrl(did: String) = "$BASE/api/social/avatar/" + enc(did) + "?v=" + DpNav.key()
 
     suspend fun like(id: String): Pair<Boolean, Int> {
         val o = JSONObject(call("/api/posts/$id/like", "POST"))

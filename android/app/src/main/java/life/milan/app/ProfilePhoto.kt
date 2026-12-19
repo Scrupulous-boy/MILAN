@@ -34,7 +34,25 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
 /* Bumping ver changes every avatar URL, so a new DP shows everywhere at once. */
-object DpNav { val ver = mutableIntStateOf((System.currentTimeMillis() / 86_400_000L).toInt()) }
+object DpNav {
+    val ver = mutableIntStateOf((System.currentTimeMillis() / 86_400_000L).toInt())
+    /* MILAN-DP-LIVE: own new DP version kept on the phone, so it survives app restart */
+    val bump = mutableIntStateOf(0)
+    fun key(): String = ver.intValue.toString() + "-" + bump.intValue
+    fun load(ctx: android.content.Context) { bump.intValue = ctx.getSharedPreferences("milan_dp", android.content.Context.MODE_PRIVATE).getInt("bump", 0) }
+    fun bumped(ctx: android.content.Context, jpeg: ByteArray) {
+        val n = (System.currentTimeMillis() / 1000L).toInt()
+        bump.intValue = n
+        ctx.getSharedPreferences("milan_dp", android.content.Context.MODE_PRIVATE).edit().putInt("bump", n).apply()
+        val did = MeCache.read(ctx).first
+        if (did.isEmpty()) return
+        val bmp = runCatching { android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) }.getOrNull() ?: return
+        val k = coil.memory.MemoryCache.Key(Api.avatarUrl(did))
+        val v = coil.memory.MemoryCache.Value(bmp)
+        runCatching { AvatarImages.loader(ctx).memoryCache?.set(k, v) }
+        runCatching { coil.Coil.imageLoader(ctx).memoryCache?.set(k, v) }
+    }
+}
 
 fun dpJpeg(ctx: Context, uri: Uri): ByteArray {
     val src: Bitmap = if (Build.VERSION.SDK_INT >= 28) {
@@ -64,9 +82,9 @@ fun DpAvatar(did: String?, name: String, size: Dp) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null && !busy) scope.launch {
             busy = true
-            val ok = withContext(Dispatchers.IO) { runCatching { Api.uploadAvatar(dpJpeg(ctx, uri)) }.getOrDefault(false) }
+            val dpBytes = withContext(Dispatchers.IO) { runCatching { dpJpeg(ctx, uri) }.getOrNull() }; val ok = dpBytes != null && withContext(Dispatchers.IO) { runCatching { Api.uploadAvatar(dpBytes) }.getOrDefault(false) }
             busy = false
-            if (ok) DpNav.ver.intValue++
+            if (ok && dpBytes != null) DpNav.bumped(ctx, dpBytes)
             Toast.makeText(ctx, if (ok) "Profile photo updated" else "Could not upload the photo. Please try again.", Toast.LENGTH_SHORT).show()
         }
     }

@@ -80,7 +80,7 @@ val Card = Color(0xFF1A1D2E)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        super.onCreate(savedInstanceState); DpNav.load(this)
         window.statusBarColor = 0xFF090B14.toInt()
         window.navigationBarColor = 0xFF090B14.toInt()
         Api.load(this)

@@ -52,7 +52,7 @@ val StoryRing = Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)
 @Composable
 fun Avatar(did: String?, name: String, size: Dp) {
     val actx = androidx.compose.ui.platform.LocalContext.current
-    var st by remember(did, DpNav.ver.intValue) { mutableStateOf(if (did.isNullOrEmpty()) 2 else 0) }
+    var st by remember(did, DpNav.key()) { mutableStateOf(if (did.isNullOrEmpty()) 2 else 0) }
     Box(Modifier.size(size)) {
     Box(Modifier.size(size).clip(CircleShape).background(Card), contentAlignment = Alignment.Center) {
         if (st == 2) Text(name.trim().take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
