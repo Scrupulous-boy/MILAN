@@ -308,6 +308,14 @@ object Api {
     suspend fun aiCaptions(about: String): List<String> { val a = JSONObject(call("/api/milan-ai/caption", "POST", JSONObject().put("about", about))).optJSONArray("captions") ?: JSONArray(); return (0 until a.length()).map { a.getString(it) } }
     suspend fun aiTranslate(text: String, to: String): String = JSONObject(call("/api/milan-ai/translate", "POST", JSONObject().put("text", text).put("to", to))).optString("text")
 
+    suspend fun musicTrending(genre: String = ""): List<MTrack> = musicParse(call("/api/music/trending" + (if (genre.isEmpty()) "" else "?genre=" + enc(genre))))
+    suspend fun musicSearch(q: String): List<MTrack> = musicParse(call("/api/music/search?q=" + enc(q)))
+    private fun musicParse(s: String): List<MTrack> {
+        val a = JSONObject(s).optJSONArray("tracks") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { MTrack(it.optString("id"), it.optString("title"), it.optString("artist"), it.optString("art"), it.optInt("duration"), it.optString("genre")) } }.filter { it.id.isNotEmpty() }
+    }
+    fun musicStreamUrl(id: String) = "$BASE/api/music/stream/" + enc(id)
+    fun musicAudioUrl(id: String) = "$BASE/api/music/audio/" + enc(id)
     suspend fun ytSearch(q: String): List<YtSong> { val a = JSONObject(call("/api/yt/search?q=" + enc(q))).optJSONArray("items") ?: JSONArray(); return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { YtSong(it.optString("id"), it.optString("title"), it.optString("channel")) }.filter { it.id.isNotEmpty() } }
     suspend fun setSong(postId: String, s: YtSong?) { call("/api/posts/" + enc(postId) + "/song", "PUT", JSONObject().put("song", s?.json() ?: JSONObject.NULL)) }
 
