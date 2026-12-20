@@ -37,7 +37,7 @@ data class Notif(val id: String, val type: String, val text: String, val fromDid
 data class Comment(val id: String, val did: String, val name: String, val text: String, val createdAt: String = "", val likes: Int = 0, val liked: Boolean = false, val mine: Boolean = false, val canDelete: Boolean = false, val re: String = "")
 
 object Api {
-    private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+    private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
     var token: String = ""
 

@@ -418,8 +418,13 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   }
   async function __flChat(system, user, maxTokens) {
     if (!__flModel) { try { var m = await __flReq("GET", "/v1/models"); __flModel = (m.data && m.data[0] && m.data[0].id) || "fortloom"; } catch (e) { __flModel = "fortloom"; } }
-    var o = await __flReq("POST", "/v1/chat/completions", { model: __flModel, messages: [{ role: "system", content: system }, { role: "user", content: user }], temperature: 0.8, max_tokens: maxTokens });
-    return String((o.choices && o.choices[0] && o.choices[0].message && o.choices[0].message.content) || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    /* MILAN-FL-NOTHINK: Fortloom answers directly without hidden thinking, waits long enough, and retries once */
+    var tail = "", out = "";
+    for (var attempt = 0; attempt < 2 && !out; attempt++) {
+      var o = await __flReq("POST", "/v1/chat/completions", { model: __flModel, messages: [{ role: "system", content: system }, { role: "user", content: user + (attempt ? " /no_think" : tail) }], temperature: 0.7, max_tokens: maxTokens, chat_template_kwargs: { enable_thinking: false } });
+      out = String((o.choices && o.choices[0] && o.choices[0].message && o.choices[0].message.content) || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    }
+    return out;
   }
   app.post("/api/milan-ai/caption", async function (req, res) {
     if (!userFrom(req)) return res.status(401).json({ error: "Please sign in again." });
