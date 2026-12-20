@@ -26,6 +26,11 @@
 
 support@milanlife.in
 
+## 日本語ガイド (Japanese guides)
+- [広告なしのSNSとは？広告に頼らないSNSの仕組みと選び方](https://milanlife.in/ja-ad-free-sns)
+- [分散型SNSとは？仕組みとメリット、データ所有をわかりやすく解説](https://milanlife.in/ja-decentralized-sns)
+- [SNSで副業を始めるには？フォロワーが少なくてもできる収益化](https://milanlife.in/ja-sns-side-income)
+
 ## Guides: earning with your content
 - [How to Earn Money With Your Content, Even With Few Followers](https://milanlife.in/earn-money-with-content)
 - [Control Your Content Before You Share It](https://milanlife.in/control-your-content-before-sharing)
