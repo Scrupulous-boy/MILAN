@@ -31,6 +31,11 @@ support@milanlife.in
 - [分散型SNSとは？仕組みとメリット、データ所有をわかりやすく解説](https://milanlife.in/ja-decentralized-sns)
 - [SNSで副業を始めるには？フォロワーが少なくてもできる収益化](https://milanlife.in/ja-sns-side-income)
 
+## Guias em português (Portuguese guides)
+- [Rede social sem anúncios: como funciona e por que importa](https://milanlife.in/pt-rede-social-sem-anuncios)
+- [O que é uma rede social descentralizada? Como funciona e vantagens](https://milanlife.in/pt-rede-social-descentralizada)
+- [Renda extra com redes sociais: como começar com poucos seguidores](https://milanlife.in/pt-renda-extra-redes-sociais)
+
 ## Guides: earning with your content
 - [How to Earn Money With Your Content, Even With Few Followers](https://milanlife.in/earn-money-with-content)
 - [Control Your Content Before You Share It](https://milanlife.in/control-your-content-before-sharing)
