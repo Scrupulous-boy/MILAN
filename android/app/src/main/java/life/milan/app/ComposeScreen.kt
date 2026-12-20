@@ -163,6 +163,8 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
     val sheet = remember { Animatable(0f) }
     LaunchedEffect(Unit) { sheet.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 220f)) }
     val shownProgress by animateFloatAsState(progress, tween(250), label = "up")
+    /* MILAN-COMPOSER-COMPACT: slim media strip that opens into a preview */
+    val mediaH by animateDpAsState(if (uri == null) 84.dp else 220.dp, spring(dampingRatio = 0.8f, stiffness = 300f), label = "mh")
     val can = !busy && !posted && (text.isNotBlank() || uri != null)
     val pubSrc = remember { MutableInteractionSource() }
     val pubPressed by pubSrc.collectIsPressedAsState()
@@ -197,22 +199,27 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                         } else Text("Publish", color = if (can) Color.White else Muted, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
-                        Modifier.composeRise(0).fillMaxWidth().aspectRatio(0.85f).clip(RoundedCornerShape(26.dp))
+                        Modifier.composeRise(0).fillMaxWidth().height(mediaH).clip(RoundedCornerShape(22.dp))
                             .background(Brush.verticalGradient(listOf(Color(0x1A7C3AED), Color(0x0D06B6D4))))
-                            .border(1.5.dp, Brush.linearGradient(listOf(purple, cyan, pink), start = Offset(flow, 0f), end = Offset(flow + 520f, 520f), tileMode = TileMode.Mirror), RoundedCornerShape(26.dp))
+                            .border(1.5.dp, Brush.linearGradient(listOf(purple, cyan, pink), start = Offset(flow, 0f), end = Offset(flow + 520f, 520f), tileMode = TileMode.Mirror), RoundedCornerShape(22.dp))
                             .clickable(enabled = !busy && uri == null) { pick.launch(arrayOf("image/*", "video/*")) },
                         contentAlignment = Alignment.Center
                     ) {
                         Crossfade(targetState = uri, label = "media") { cu ->
-                            if (cu == null) Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            if (cu == null) Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(
-                                    Modifier.size(86.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }.clip(CircleShape).background(Brush.linearGradient(listOf(purple, cyan))),
+                                    Modifier.size(48.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }.clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(purple, cyan))),
                                     contentAlignment = Alignment.Center
-                                ) { MIcon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Color.White, modifier = Modifier.size(38.dp)) }
-                                Text("Add a photo or video", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
-                                Text("Tap to choose from your gallery \u00b7 up to 500 MB", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                                ) { MIcon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp)) }
+                                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                    Text("Add a photo or video", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text("From your gallery \u00b7 up to 500 MB", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                                }
+                                Box(Modifier.size(32.dp).clip(CircleShape).background(Color(0x1FFFFFFF)).border(1.dp, Color(0x22FFFFFF), CircleShape), contentAlignment = Alignment.Center) {
+                                    MIcon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                }
                             } else if (mime.startsWith("image/")) AsyncImage(model = cu, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             else VideoPreview(cu)
                         }
@@ -242,7 +249,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                             .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp)).padding(6.dp)
                     ) {
                         OutlinedTextField(
-                            text, { text = it.take(5000) }, placeholder = { Text("Write a caption...") }, minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth(),
+                            text, { text = it.take(5000) }, placeholder = { Text("Write a caption...") }, minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Color(0xFFC4B5FD),
                                 focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent,
@@ -262,11 +269,11 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                         Text("Who can see this", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
                         val seg by animateFloatAsState(if (isPublic) 0f else 1f, spring(dampingRatio = 0.75f, stiffness = 380f), label = "seg")
                         BoxWithConstraints(
-                            Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(25.dp)).background(Color(0x14FFFFFF))
-                                .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(25.dp)).padding(4.dp)
+                            Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x14FFFFFF))
+                                .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp)).padding(4.dp)
                         ) {
                             val w = maxWidth / 2
-                            Box(Modifier.offset(x = w * seg).width(w).fillMaxHeight().clip(RoundedCornerShape(21.dp)).background(Brush.linearGradient(listOf(purple, pink))))
+                            Box(Modifier.offset(x = w * seg).width(w).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(purple, pink))))
                             Row(Modifier.fillMaxSize()) {
                                 SegItem("Public", Icons.Rounded.Public, Modifier.weight(1f)) { if (!busy) isPublic = true }
                                 SegItem("Only me", Icons.Rounded.Lock, Modifier.weight(1f)) { if (!busy) isPublic = false }
