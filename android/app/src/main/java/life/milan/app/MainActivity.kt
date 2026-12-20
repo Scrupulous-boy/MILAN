@@ -143,7 +143,9 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
             else -> tab = 0
         }
     }
-    ModalNavigationDrawer(drawerState = drawer, drawerContent = {
+    ModalNavigationDrawer(
+            /* MILAN-DRAWER-NOSWIPE: no swipe-to-open while a full-screen tool is open, so pages scroll freely */
+            gesturesEnabled = drawer.isOpen || !(ChameleonNav.open.value || MusicNav.open.value || TravelNav.open.value || AiNav.open.value || VerifyNav.open.value),drawerState = drawer, drawerContent = {
         MilanDrawer(me) { what ->
             DrawerNav.close.intValue++
             fun go(t: Int) { tab = t; clearOverlays() }
