@@ -152,12 +152,8 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                         "Smart Caption" to Icons.Outlined.AutoAwesome, "Style Filter" to Icons.Outlined.Palette, "Best Time" to Icons.Outlined.Schedule,
                         "Translate" to Icons.Outlined.Translate, "Audience" to Icons.Outlined.TrackChanges, "YouTube" to Icons.Outlined.SmartDisplay
                     )
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                        pro.chunked(3).forEachIndexed { r, rowItems ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                                rowItems.forEachIndexed { c, (label, ic) -> ProTool(label, ic, r * 3 + c, Modifier.weight(1f)) { if (!ToolNav.launch(label)) info = "$label opens right here in the next update." } }
-                            }
-                        }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 14.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly) {
+                        pro.forEachIndexed { i, (label, ic) -> ProMiniTool(label, ic, i, Modifier.weight(1f)) { if (!ToolNav.launch(label)) info = "$label opens right here in the next update." } }
                     }
                 } else Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth()) {
