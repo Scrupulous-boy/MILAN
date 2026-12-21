@@ -195,8 +195,8 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
         }
     }) {
         Column(Modifier.fillMaxSize().background(Bg)) {
-            if (tab != 1) MilanTopBar(unread, onHeart = { clearOverlays(); notifOpen = true; unread = 0 }, onMenu = { scope.launch { drawer.open() } })
-            if (tab == 0 && !notifOpen && !settingsOpen) StoriesRow(me, onAuthFail)
+            if (tab != 1 && !ChameleonNav.open.value) MilanTopBar(unread, onHeart = { clearOverlays(); notifOpen = true; unread = 0 }, onMenu = { scope.launch { drawer.open() } })
+            if (tab == 0 && !notifOpen && !settingsOpen && !ChameleonNav.open.value) StoriesRow(me, onAuthFail)
             Box(Modifier.weight(1f).fillMaxWidth().pullToRefresh(isRefreshing = globalBusy, state = globalPull, enabled = globalPullOn, onRefresh = { globalHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); globalBusy = true })) {
                 ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value && !AiNav.open.value && !NotifPrefs.open.value && !TravelNav.open.value && !MusicNav.open.value && !ChameleonNav.open.value && !VerifyNav.open.value && !StoryNav.open.value, showHeader = false, onAuthFail = onAuthFail)
                 AnimatedContent(targetState = tab, modifier = Modifier.fillMaxSize(), transitionSpec = { milanScreenSpec(initialState, targetState) }, label = "tabs") { t ->
@@ -223,7 +223,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 openUser?.let { (d, n) -> androidx.compose.runtime.key(RefreshNav.tick.intValue) { ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } } }
                 PullToRefreshDefaults.Indicator(state = globalPull, isRefreshing = globalBusy, modifier = Modifier.align(Alignment.TopCenter), containerColor = Color(0xFF1A1530), color = Color(0xFF22D3EE))
             }
-            MilanBottomBar(tab, me) { tab = it; clearOverlays() }
+            if (!ChameleonNav.open.value) MilanBottomBar(tab, me) { tab = it; clearOverlays() }
         }
     }
 }
