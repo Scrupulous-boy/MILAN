@@ -82,7 +82,7 @@ object Api {
     }
 
     private fun parsePost(p: JSONObject): Post {
-        p.optJSONObject("song")?.let { sg -> SongClip.put(p.optString("id"), sg.optInt("start"), sg.optInt("dur")) }
+        p.optJSONObject("song")?.let { sg -> SongClip.put(p.optString("id"), sg.optInt("start"), sg.optInt("end").takeIf { it > sg.optInt("start") } ?: (if (sg.optInt("dur") > 0) sg.optInt("start") + sg.optInt("dur") else 0)) }
         val m = p.optJSONObject("media")
         val tg = p.optJSONArray("tags"); val tl = if (tg == null) emptyList() else (0 until tg.length()).map { tg.optString(it) }
         return Post(

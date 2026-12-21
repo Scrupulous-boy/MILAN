@@ -131,6 +131,7 @@ fun ProfileReelPager(list: List<Post>, start: Int, canDelete: Boolean, onClose: 
                         }
                         if (p.text.isNotEmpty()) Text(p.text, color = Color.White, maxLines = 2, modifier = Modifier.padding(top = 8.dp))
                         SongTag(p.id, p.songId, p.songTitle, p.songArtist, p.mine)
+                        if (page == pager.currentPage && p.songId.isNotEmpty() && !p.isVideo && p.ytId.isEmpty()) SongAutoPlayer(p.id, p.songId)
                         if (p.ytId.isNotEmpty()) YtBadge()
                     }
                     Column(Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {

@@ -358,45 +358,66 @@ fun FilterSheet(onClose: () -> Unit) {
 private fun mmss(s: Int): String = "%d:%02d".format(s / 60, s % 60)
 
 @Composable
+private fun ClipChip(label: String, on: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(50)).background(if (on) Brush.linearGradient(listOf(IPurple, ICyan)) else Brush.linearGradient(listOf(Color(0x22FFFFFF), Color(0x22FFFFFF)))).clickable(enabled = enabled) { onClick() }.padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun ClipRow(label: String, sec: Int, enabled: Boolean, minus: () -> Unit, plus: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = IMuted, fontSize = 12.sp, modifier = Modifier.width(44.dp))
+        Text(mmss(sec), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        ClipChip("-1s", false, enabled, minus)
+        ClipChip("+1s", false, enabled, plus)
+    }
+}
+
+@Composable
 private fun SongClipEditor(song: YtSong, enabled: Boolean) {
     var len by remember(song.id) { mutableStateOf(-1) }
+    val total = if (len > 0) len else 600
+    var a by remember(song.id) { mutableStateOf(song.start.toFloat()) }
+    var b by remember(song.id) { mutableStateOf((if (song.end > song.start) song.end else song.start + (if (song.dur > 0) song.dur else 30)).toFloat()) }
+    var playFrom by remember(song.id) { mutableStateOf(0) }
+    var playTo by remember(song.id) { mutableStateOf(0) }
+    var playing by remember(song.id) { mutableStateOf(true) }
+    fun commit() {
+        val maxT = (if (len > 0) len else 600).coerceAtLeast(5)
+        val st = a.toInt().coerceIn(0, maxT - 5)
+        val en = b.toInt().coerceIn(st + 5, maxT)
+        a = st.toFloat(); b = en.toFloat()
+        val cur = SongPick.pending.value ?: return
+        SongPick.pending.value = cur.copy(start = st, dur = 0, end = en)
+        playFrom = st; playTo = en
+    }
     LaunchedEffect(song.id) {
         SongPlayer.now.value = null
-        if (song.dur == 0) SongPick.pending.value = song.copy(dur = 30)
+        commit()
         len = try { Api.ytLen(song.id) } catch (e: Exception) { 0 }
+        commit()
     }
-    val dur = if (song.dur == 15) 15 else 30
-    val total = if (len > 0) len else 600
-    val maxStart = (total - dur).coerceAtLeast(0)
-    var start by remember(song.id) { mutableStateOf(song.start.toFloat()) }
-    var playFrom by remember(song.id) { mutableStateOf(song.start) }
-    var playing by remember(song.id) { mutableStateOf(true) }
-    fun commit(st: Int, d: Int) { val cur = SongPick.pending.value ?: return; SongPick.pending.value = cur.copy(start = st, dur = d); playFrom = st }
-    LaunchedEffect(maxStart, len) { if (len > 0 && start > maxStart) { start = maxStart.toFloat(); commit(maxStart, dur) } }
-    val st = start.toInt()
+    val st = a.toInt(); val en = b.toInt()
+    val sc = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = ICyan, inactiveTrackColor = Color(0x33FFFFFF))
     Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0x332A1B5C), Color(0x2206B6D4)))).border(1.dp, Color(0x33A78BFA), RoundedCornerShape(18.dp)).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SongDisc(34.dp)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(song.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Plays " + mmss(st) + " to " + mmss(st + dur), color = ICyan, fontSize = 12.sp)
-            }
-            listOf(15, 30).forEach { d ->
-                val on = d == dur
-                Box(Modifier.padding(start = 6.dp).clip(RoundedCornerShape(50)).background(if (on) Brush.linearGradient(listOf(IPurple, ICyan)) else Brush.linearGradient(listOf(Color(0x22FFFFFF), Color(0x22FFFFFF)))).clickable(enabled = enabled) { val ns = st.coerceAtMost((total - d).coerceAtLeast(0)); start = ns.toFloat(); commit(ns, d) }.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    Text(d.toString() + "s", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
+                Text("Plays " + mmss(st) + " to " + mmss(en) + "  (" + (en - st) + "s)", color = ICyan, fontSize = 12.sp)
             }
         }
-        Slider(value = start.coerceIn(0f, maxStart.toFloat()), onValueChange = { start = it }, onValueChangeFinished = { commit(start.toInt(), dur) },
-            valueRange = 0f..maxStart.toFloat().coerceAtLeast(1f), enabled = enabled,
-            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = ICyan, inactiveTrackColor = Color(0x33FFFFFF)), modifier = Modifier.padding(top = 4.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("0:00", color = IMuted, fontSize = 11.sp)
-            Text(if (len > 0) "Slide to pick any moment" else if (len < 0) "Reading song length..." else "Length unknown, slide up to 10:00", color = IMuted, fontSize = 11.sp)
-            Text(mmss(total), color = IMuted, fontSize = 11.sp)
+        ClipRow("Start", st, enabled, { a = (a - 1f).coerceAtLeast(0f); commit() }, { a = (a + 1f).coerceAtMost(b - 5f); commit() })
+        Slider(value = a.coerceIn(0f, total.toFloat()), onValueChange = { a = it.coerceAtMost(b - 5f).coerceAtLeast(0f) }, onValueChangeFinished = { commit() }, valueRange = 0f..total.toFloat(), enabled = enabled, colors = sc)
+        ClipRow("End", en, enabled, { b = (b - 1f).coerceAtLeast(a + 5f); commit() }, { b = (b + 1f).coerceAtMost(total.toFloat()); commit() })
+        Slider(value = b.coerceIn(0f, total.toFloat()), onValueChange = { b = it.coerceAtLeast(a + 5f).coerceAtMost(total.toFloat()) }, onValueChangeFinished = { commit() }, valueRange = 0f..total.toFloat(), enabled = enabled, colors = sc)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            listOf(15, 30, 60).forEach { n -> ClipChip(n.toString() + "s", en - st == n, enabled) { b = (a + n).coerceAtMost(total.toFloat()); commit() } }
+            ClipChip("Full song", st == 0 && en >= total, enabled) { a = 0f; b = total.toFloat(); commit() }
         }
-        if (playing) YtPlayer(song.id, Modifier.padding(top = 8.dp).fillMaxWidth().height(84.dp).clip(RoundedCornerShape(12.dp)), playFrom, playFrom + dur)
+        Text(if (len > 0) "Song length " + mmss(len) else if (len < 0) "Reading song length..." else "Song length unknown, up to 10:00", color = IMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+        if (playing && playTo > playFrom) YtPlayer(song.id, Modifier.padding(top = 8.dp).fillMaxWidth().height(64.dp).clip(RoundedCornerShape(12.dp)), playFrom, playTo)
         TextButton(onClick = { playing = !playing }, enabled = enabled) { Text(if (playing) "Stop preview" else "Play preview", color = ICyan, fontSize = 12.sp) }
     }
 }

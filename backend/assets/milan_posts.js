@@ -680,7 +680,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   function ytText(s, n) { return String(s || "").replace(/[\u0000-\u001f<>]/g, "").slice(0, n).trim(); }
   function ytClean(y) {
     if (!y || typeof y !== "object" || !YT_ID.test(String(y.id || ""))) return null;
-    var o = { id: String(y.id), title: ytText(y.title, 200) || "YouTube", channel: ytText(y.channel, 120) }; var st = Math.floor(Number(y.start) || 0); if (st > 0 && st <= 36000) o.start = st; var du = Number(y.dur); if (du === 15 || du === 30) o.dur = du; return o;
+    var o = { id: String(y.id), title: ytText(y.title, 200) || "YouTube", channel: ytText(y.channel, 120) }; var st = Math.floor(Number(y.start) || 0); if (st > 0 && st <= 36000) o.start = st; var du = Number(y.dur); if (du === 15 || du === 30) o.dur = du; var en = Math.floor(Number(y.end) || 0); if (en > (o.start || 0) && en <= 36000) o.end = en; return o;
   }
   function ytDecode(s) {
     return String(s || "").replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(Number(n)); })
