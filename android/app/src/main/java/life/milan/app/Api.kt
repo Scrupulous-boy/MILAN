@@ -161,6 +161,8 @@ object Api {
     suspend fun verifiedDids(): List<String> { val a = JSONObject(call("/api/verified/dids", "GET", null, false)).optJSONArray("dids") ?: JSONArray(); return (0 until a.length()).map { a.optString(it) } }
     suspend fun verifyCheckout(phone: String): String = call("/api/billing/checkout", "POST", JSONObject().put("plan", "verified").put("phone", phone))
     suspend fun viewers(id: String): List<Pair<String, String>> { val a = JSONObject(call("/api/posts/" + enc(id) + "/viewers")).optJSONArray("viewers") ?: JSONArray(); return (0 until a.length()).map { val o = a.getJSONObject(it); o.optString("did") to o.optString("name") } }
+    suspend fun insightBestTime(): JSONObject = JSONObject(call("/api/insights/best-time"))
+    suspend fun insightAudience(): JSONObject = JSONObject(call("/api/insights/audience"))
     suspend fun view(id: String) { try { call("/api/posts/$id/view", "POST") } catch (e: Exception) { } }
     suspend fun follow(did: String) { call("/api/follow", "POST", JSONObject().put("did", did)) }
     suspend fun unfollow(did: String) { call("/api/follow/" + enc(did), "DELETE") }

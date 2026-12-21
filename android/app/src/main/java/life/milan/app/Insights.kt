@@ -1,0 +1,294 @@
+package life.milan.app
+
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.util.Calendar
+
+private val IBg = Color(0xFF161B3D)
+private val IPurple = Color(0xFF8B5CF6)
+private val ICyan = Color(0xFF22D3EE)
+private val IMuted = Color(0xFF9CA3AF)
+private val IRed = Color(0xFFF87171)
+
+@Composable
+fun InsightSheet(label: String, onClose: () -> Unit) {
+    val best = label == "Best Time"
+    var data by remember { mutableStateOf<JSONObject?>(null) }
+    var err by remember { mutableStateOf("") }
+    LaunchedEffect(label) {
+        try { data = if (best) Api.insightBestTime() else Api.insightAudience() }
+        catch (e: Exception) { err = "Could not load your insights. Check your connection and try again." }
+    }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.8f).clip(RoundedCornerShape(22.dp)).background(IBg).padding(18.dp).verticalScroll(rememberScrollState())) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(IPurple, ICyan))))
+                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                    Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(if (best) "When your viewers are most active" else "Who follows and watches you", color = IMuted, fontSize = 12.sp)
+                }
+                TextButton(onClick = onClose) { Text("Close", color = ICyan) }
+            }
+            Spacer(Modifier.height(14.dp))
+            val d = data
+            if (err.isNotEmpty()) Text(err, color = IRed, fontSize = 13.sp)
+            else if (d == null) Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ICyan) }
+            else if (best) BestTimeBody(d)
+            else AudienceBody(d)
+        }
+    }
+}
+
+private fun fmtHour(h: Int): String = when { h == 0 -> "12 AM"; h < 12 -> "$h AM"; h == 12 -> "12 PM"; else -> "${h - 12} PM" }
+
+@Composable
+private fun BestTimeBody(d: JSONObject) {
+    val a = d.optJSONArray("hours")
+    val byHour = IntArray(24)
+    val byDay = IntArray(7)
+    val cal = Calendar.getInstance()
+    if (a != null) for (i in 0 until a.length()) {
+        val h = a.optJSONArray(i) ?: continue
+        cal.timeInMillis = h.optLong(0) * 3600000L
+        val n = h.optInt(1)
+        byHour[cal.get(Calendar.HOUR_OF_DAY)] += n
+        byDay[cal.get(Calendar.DAY_OF_WEEK) - 1] += n
+    }
+    val total = byHour.sum()
+    if (total < 10) {
+        Text("Not enough views yet", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text("MILAN needs at least 10 views on your posts to find your best time. You have $total so far. Keep posting and check again in a few days.", color = IMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+        return
+    }
+    var bestStart = 0
+    var bestSum = -1
+    for (s in 0 until 24) { val sum = byHour[s] + byHour[(s + 1) % 24]; if (sum > bestSum) { bestSum = sum; bestStart = s } }
+    val days = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+    var bestDay = 0
+    for (x in 0 until 7) if (byDay[x] > byDay[bestDay]) bestDay = x
+    Text("Best time to post", color = IMuted, fontSize = 12.sp)
+    Text(fmtHour(bestStart) + " to " + fmtHour((bestStart + 2) % 24), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    Text("Best day: " + days[bestDay], color = ICyan, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+    Spacer(Modifier.height(16.dp))
+    val max = (byHour.maxOrNull() ?: 1).coerceAtLeast(1)
+    Row(Modifier.fillMaxWidth().height(110.dp), verticalAlignment = Alignment.Bottom) {
+        for (hr in 0 until 24) {
+            val frac = (byHour[hr].toFloat() / max).coerceAtLeast(0.03f)
+            val hot = hr == bestStart || hr == (bestStart + 1) % 24
+            Box(Modifier.weight(1f).padding(horizontal = 1.dp).fillMaxHeight(frac).clip(RoundedCornerShape(3.dp)).background(if (hot) ICyan else IPurple.copy(alpha = 0.55f)))
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        listOf("12 AM", "6 AM", "12 PM", "6 PM", "11 PM").forEach { Text(it, color = IMuted, fontSize = 10.sp) }
+    }
+    Text("Based on $total views of your posts in the last 90 days, shown in your phone's time zone.", color = IMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
+}
+
+@Composable
+private fun InStat(n: Int, label: String, m: Modifier) {
+    Column(m.clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(14.dp)) {
+        Text(n.toString(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = IMuted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun AudienceBody(d: JSONObject) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        InStat(d.optInt("followers"), "Followers", Modifier.weight(1f))
+        InStat(d.optInt("new30"), "New in 30 days", Modifier.weight(1f))
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        InStat(d.optInt("views30"), "Views in 30 days", Modifier.weight(1f))
+        InStat(d.optInt("viewers30"), "People who viewed", Modifier.weight(1f))
+    }
+    val v = d.optInt("viewers30")
+    val fv = d.optInt("followerViewers30")
+    if (v > 0) Text("${(fv * 100) / v}% of the people who viewed your posts in the last 30 days follow you.", color = IMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp))
+    Text("New followers in the last 7 days: " + d.optInt("new7"), color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+    val top = d.optJSONArray("top")
+    if (top != null && top.length() > 0) {
+        Text("Your most engaged viewers", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
+        for (i in 0 until top.length()) {
+            val o = top.optJSONObject(i) ?: continue
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${i + 1}", color = ICyan, fontWeight = FontWeight.Bold, modifier = Modifier.width(26.dp))
+                Text(o.optString("name", "MILAN user"), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text("${o.optInt("n")} views", color = IMuted, fontSize = 12.sp)
+            }
+        }
+    } else Text("When people view your posts, your most engaged viewers will appear here.", color = IMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 18.dp))
+}
+
+private fun sat(s: Float): FloatArray = ColorMatrix().apply { setSaturation(s) }.array
+
+private val FILTERS: List<Pair<String, FloatArray?>> = listOf(
+    "Original" to null,
+    "Warm" to floatArrayOf(1.1f, 0f, 0f, 0f, 12f, 0f, 1.02f, 0f, 0f, 4f, 0f, 0f, 0.9f, 0f, -8f, 0f, 0f, 0f, 1f, 0f),
+    "Cool" to floatArrayOf(0.92f, 0f, 0f, 0f, -6f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1.12f, 0f, 12f, 0f, 0f, 0f, 1f, 0f),
+    "Vivid" to sat(1.45f),
+    "Mono" to sat(0f),
+    "Vintage" to floatArrayOf(0.393f, 0.769f, 0.189f, 0f, 0f, 0.349f, 0.686f, 0.168f, 0f, 0f, 0.272f, 0.534f, 0.131f, 0f, 0f, 0f, 0f, 0f, 1f, 0f),
+    "Fade" to floatArrayOf(0.85f, 0f, 0f, 0f, 25f, 0f, 0.85f, 0f, 0f, 25f, 0f, 0f, 0.85f, 0f, 25f, 0f, 0f, 0f, 1f, 0f),
+    "Bright" to floatArrayOf(1.15f, 0f, 0f, 0f, 15f, 0f, 1.15f, 0f, 0f, 15f, 0f, 0f, 1.15f, 0f, 15f, 0f, 0f, 0f, 1f, 0f)
+)
+
+private fun applyFilter(src: Bitmap, m: FloatArray?): Bitmap {
+    if (m == null) return src
+    val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    p.colorFilter = ColorMatrixColorFilter(ColorMatrix(m))
+    Canvas(out).drawBitmap(src, 0f, 0f, p)
+    return out
+}
+
+private fun loadScaled(ctx: Context, uri: Uri, maxSide: Int): Bitmap? {
+    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+    if (o.outWidth <= 0 || o.outHeight <= 0) return null
+    var s = 1
+    while (o.outWidth / s > maxSide || o.outHeight / s > maxSide) s *= 2
+    val o2 = BitmapFactory.Options().apply { inSampleSize = s }
+    val b = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o2) } ?: return null
+    val rot = try { ctx.contentResolver.openInputStream(uri)?.use { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) } ?: 1 } catch (e: Exception) { 1 }
+    val deg = when (rot) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f }
+    if (deg == 0f) return b
+    return Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(deg) }, true)
+}
+
+private fun saveToGallery(ctx: Context, bmp: Bitmap): Boolean {
+    val name = "MILAN_" + System.currentTimeMillis() + ".jpg"
+    return try {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val cv = ContentValues()
+            cv.put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/MILAN")
+            val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv) ?: return false
+            val os = ctx.contentResolver.openOutputStream(uri) ?: return false
+            os.use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+            true
+        } else {
+            @Suppress("DEPRECATION")
+            MediaStore.Images.Media.insertImage(ctx.contentResolver, bmp, name, "MILAN Style Filter") != null
+        }
+    } catch (e: Exception) { false }
+}
+
+@Composable
+fun FilterSheet(onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var src by remember { mutableStateOf<Bitmap?>(null) }
+    var thumb by remember { mutableStateOf<Bitmap?>(null) }
+    var shown by remember { mutableStateOf<Bitmap?>(null) }
+    var sel by remember { mutableStateOf(0) }
+    var note by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            loading = true; note = ""
+            scope.launch {
+                val b = withContext(Dispatchers.IO) { try { loadScaled(ctx, uri, 1600) } catch (e: Exception) { null } }
+                if (b == null) note = "Could not open this photo."
+                else {
+                    src = b; sel = 0; shown = b
+                    thumb = withContext(Dispatchers.Default) { Bitmap.createScaledBitmap(b, 160, (160f * b.height / b.width).toInt().coerceAtLeast(1), true) }
+                }
+                loading = false
+            }
+        }
+    }
+    val thumbs = remember(thumb) { thumb?.let { t -> FILTERS.map { applyFilter(t, it.second) } } }
+    LaunchedEffect(sel, src) {
+        val s = src
+        if (s != null) { val m = FILTERS[sel].second; shown = withContext(Dispatchers.Default) { applyFilter(s, m) } }
+    }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.86f).clip(RoundedCornerShape(22.dp)).background(IBg).padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Style Filter", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Give your photo a look, then save it", color = IMuted, fontSize = 12.sp)
+                }
+                TextButton(onClick = onClose) { Text("Close", color = ICyan) }
+            }
+            Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 12.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x14FFFFFF)), contentAlignment = Alignment.Center) {
+                val b = shown
+                if (loading) CircularProgressIndicator(color = ICyan)
+                else if (b != null) Image(b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                else TextButton(onClick = { pick.launch("image/*") }) { Text("Choose a photo", color = ICyan, fontSize = 16.sp) }
+            }
+            val ts = thumbs
+            if (ts != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ts.forEachIndexed { i, t ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { sel = i }) {
+                        Box(Modifier.size(66.dp).clip(RoundedCornerShape(12.dp)).background(if (i == sel) ICyan else Color.Transparent).padding(2.dp)) {
+                            Image(t.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)))
+                        }
+                        Text(FILTERS[i].first, color = if (i == sel) ICyan else IMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+            }
+            if (note.isNotEmpty()) Text(note, color = if (note.startsWith("Saved")) ICyan else IRed, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = { pick.launch("image/*") }, modifier = Modifier.weight(1f)) { Text(if (src == null) "Choose photo" else "Change photo", color = Color.White) }
+                Button(onClick = {
+                    val b = shown
+                    if (b != null) {
+                        saving = true
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { saveToGallery(ctx, b) }
+                            saving = false
+                            note = if (ok) "Saved to your gallery in Pictures/MILAN. Open New Post and pick it from your gallery." else "Could not save the photo. Please allow storage access and try again."
+                        }
+                    }
+                }, enabled = shown != null && !saving, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = IPurple)) {
+                    if (saving) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp)) else Text("Save photo", color = Color.White)
+                }
+            }
+        }
+    }
+}

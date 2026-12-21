@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 
 object ToolNav {
     val sheet = mutableStateOf("")
-    fun launch(label: String): Boolean = if (label == "Smart Caption" || label == "Translate") { sheet.value = label; true } else if (label == "YouTube") { SongPick.sheet.value = "attach"; true } else false
+    fun launch(label: String): Boolean = if (label == "Smart Caption" || label == "Translate" || label == "Style Filter" || label == "Best Time" || label == "Audience") { sheet.value = label; true } else if (label == "YouTube") { SongPick.sheet.value = "attach"; true } else false
 }
 
 private val AI_LANGS = listOf("English", "Hindi", "Bengali", "Marathi", "Telugu", "Tamil", "Gujarati", "Urdu", "Kannada", "Odia", "Malayalam", "Punjabi", "Assamese", "Maithili", "Sanskrit", "Nepali", "Sindhi", "Konkani", "Dogri", "Kashmiri", "Manipuri", "Bodo", "Santali", "Bhojpuri", "Sinhala", "Spanish", "French", "German", "Italian", "Portuguese", "Russian", "Arabic", "Chinese Simplified", "Chinese Traditional", "Japanese", "Korean", "Turkish", "Persian", "Indonesian", "Malay", "Thai", "Vietnamese", "Filipino", "Dutch", "Polish", "Ukrainian", "Romanian", "Greek", "Czech", "Swedish", "Hungarian", "Hebrew", "Danish", "Finnish", "Norwegian", "Slovak", "Bulgarian", "Croatian", "Serbian", "Lithuanian", "Latvian", "Estonian", "Slovenian", "Irish", "Welsh", "Icelandic", "Albanian", "Macedonian", "Bosnian", "Catalan", "Basque", "Galician", "Afrikaans", "Swahili", "Amharic", "Somali", "Yoruba", "Igbo", "Hausa", "Zulu", "Xhosa", "Burmese", "Khmer", "Lao", "Mongolian", "Kazakh", "Uzbek", "Azerbaijani", "Georgian", "Armenian", "Pashto", "Kurdish", "Tajik", "Kyrgyz", "Turkmen", "Tibetan", "Maori", "Samoan", "Hawaiian", "Haitian Creole", "Malagasy", "Esperanto", "Latin", "Luxembourgish", "Maltese", "Javanese", "Sundanese", "Cebuano", "Belarusian", "Tatar", "Uyghur", "Yiddish", "Scots Gaelic", "Frisian", "Corsican", "Shona", "Sesotho", "Chichewa", "Kinyarwanda", "Oromo", "Tigrinya", "Wolof", "Fula", "Lingala", "Quechua", "Guarani", "Aymara")
@@ -138,6 +138,8 @@ fun AiCaptionBar(text: String, onText: (String) -> Unit) {
 fun AiToolSheet() {
     val label = ToolNav.sheet.value
     if (label.isEmpty()) return
+    if (label == "Style Filter") { FilterSheet { ToolNav.sheet.value = "" }; return }
+    if (label == "Best Time" || label == "Audience") { InsightSheet(label) { ToolNav.sheet.value = "" }; return }
     val tr = label == "Translate"
     val scope = rememberCoroutineScope()
     val clip = LocalClipboardManager.current

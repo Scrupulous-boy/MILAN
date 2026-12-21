@@ -37,6 +37,41 @@ module.exports = function (app, getCtx) {
       res.set("Cache-Control", "no-store"); res.json({ last30: Number(r.l30) || 0, total: Number(r.tot) || 0 });
     } catch (e) { console.error("views summary:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not load views." }); }
   });
+  app.get("/api/insights/best-time", async function (req, res) {
+    try {
+      var me = await actor(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+      await ensure();
+      var u = (await C().pool.execute("SELECT space_id FROM users WHERE did=? LIMIT 1", [me]))[0][0];
+      var sp = u ? String(u.space_id || "").replace(/^space-/, "") : "";
+      var spOk = /^[a-f0-9]{8,64}$/i.test(sp); if (!spOk) return res.json({ hours: [], total: 0 });
+      var rows = (await C().pool.query("SELECT FLOOR(UNIX_TIMESTAMP(created_at)/3600) AS h, COUNT(*) AS n FROM post_views WHERE post_id LIKE ? AND viewer <> ? AND created_at >= NOW() - INTERVAL 90 DAY GROUP BY h ORDER BY h", [sp + "\\_%", me]))[0];
+      var tot = 0; var hours = rows.map(function (x) { var n = Number(x.n) || 0; tot += n; return [Number(x.h), n]; });
+      res.set("Cache-Control", "no-store"); res.json({ hours: hours, total: tot });
+    } catch (e) { console.error("views summary:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not load views." }); }
+  });
+  app.get("/api/insights/audience", async function (req, res) {
+    try {
+      var me = await actor(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+      await ensure();
+      var u = (await C().pool.execute("SELECT space_id FROM users WHERE did=? LIMIT 1", [me]))[0][0];
+      var sp = u ? String(u.space_id || "").replace(/^space-/, "") : "";
+      var spOk = /^[a-f0-9]{8,64}$/i.test(sp); var like = spOk ? sp + "\\_%" : "nomatch"; var pl = C().pool;
+      async function n1(q, a) { try { var x = (await pl.query(q, a))[0][0]; return Number(x && x.n) || 0; } catch (e) { console.error("insights:", e.message); return 0; } }
+      var out = {
+        followers: await n1("SELECT COUNT(*) AS n FROM follows WHERE followee = ?", [me]),
+        following: await n1("SELECT COUNT(*) AS n FROM follows WHERE follower = ?", [me]),
+        new7: await n1("SELECT COUNT(*) AS n FROM follows WHERE followee = ? AND created_at >= NOW() - INTERVAL 7 DAY", [me]),
+        new30: await n1("SELECT COUNT(*) AS n FROM follows WHERE followee = ? AND created_at >= NOW() - INTERVAL 30 DAY", [me]),
+        views30: await n1("SELECT COUNT(*) AS n FROM post_views WHERE post_id LIKE ? AND day >= CURDATE() - INTERVAL 30 DAY", [like]),
+        viewsTotal: await n1("SELECT COUNT(*) AS n FROM post_views WHERE post_id LIKE ?", [like]),
+        viewers30: await n1("SELECT COUNT(DISTINCT viewer) AS n FROM post_views WHERE post_id LIKE ? AND day >= CURDATE() - INTERVAL 30 DAY AND viewer <> ?", [like, me]),
+        followerViewers30: await n1("SELECT COUNT(DISTINCT v.viewer) AS n FROM post_views v JOIN follows f ON f.follower = v.viewer AND f.followee = ? WHERE v.post_id LIKE ? AND v.day >= CURDATE() - INTERVAL 30 DAY", [me, like]),
+        top: []
+      };
+      try { out.top = ((await pl.query("SELECT v.viewer AS did, MAX(u.name) AS name, COUNT(*) AS n FROM post_views v LEFT JOIN users u ON u.did = v.viewer WHERE v.post_id LIKE ? AND v.day >= CURDATE() - INTERVAL 30 DAY AND v.viewer <> ? GROUP BY v.viewer ORDER BY n DESC LIMIT 5", [like, me]))[0] || []).map(function (x) { return { did: x.did, name: x.name || "MILAN user", n: Number(x.n) || 0 }; }); } catch (e) { console.error("insights top:", e.message); }
+      res.set("Cache-Control", "no-store"); res.json(out);
+    } catch (e) { console.error("views summary:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not load views." }); }
+  });
   app.post("/api/posts/:id/view", async function (req, res) {
     try {
       var me = await actor(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
