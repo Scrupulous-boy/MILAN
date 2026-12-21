@@ -98,7 +98,7 @@ fun ProfileReelPager(list: List<Post>, start: Int, canDelete: Boolean, onClose: 
         delay(2000)
         try { Api.view(cur.id) } catch (e: Exception) { }
     }
-    LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f }
+    LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f; SongCtl.paused.value = muted }
     LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
