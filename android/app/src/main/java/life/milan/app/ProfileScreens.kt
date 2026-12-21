@@ -233,6 +233,10 @@ fun PostViewer(p: Post, canDelete: Boolean, onClose: () -> Unit, onDeleted: () -
                 p.text, color = Color.White, fontSize = 14.sp,
                 modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0x99000000)).padding(16.dp)
             )
+            if (p.songId.isNotEmpty() && !p.isVideo && p.ytId.isEmpty()) Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 28.dp)) {
+                SongTag(p.id, p.songId, p.songTitle, p.songArtist, p.mine)
+                SongAutoPlayer(p.id, p.songId)
+            }
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) { MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
             if (canDelete) IconButton(onClick = { confirm = true }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                 MIcon(Icons.Outlined.Delete, contentDescription = "Delete", tint = Color.White)
