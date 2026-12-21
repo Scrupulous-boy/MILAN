@@ -710,28 +710,49 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       res.json({ seconds: sec });
     } catch (e) { res.json({ seconds: 0 }); }
   });
+  async function ytScrape(q) {
+    try {
+      var r = await ytGet("https://www.youtube.com/results?hl=en&search_query=" + encodeURIComponent(q));
+      if (!r || r.status !== 200) return null;
+      var html = r.body.toString("utf8"), out = [], seen = {};
+      var dec = function (x) { try { return JSON.parse('"' + x + '"'); } catch (e) { return x; } };
+      var parts = html.split('"videoRenderer":{"videoId":"');
+      for (var k = 1; k < parts.length && out.length < 10; k++) {
+        var p = parts[k], vid = p.slice(0, 11);
+        if (!YT_ID.test(vid) || seen[vid]) continue;
+        var t = /"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/.exec(p);
+        var o = /"(?:ownerText|longBylineText)":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/.exec(p);
+        var it = ytClean({ id: vid, title: t ? dec(t[1]) : "", channel: o ? dec(o[1]) : "" });
+        if (it) { seen[vid] = 1; out.push(it); }
+      }
+      return out;
+    } catch (e) { console.error("yt scrape:", e.message); return null; }
+  }
   app.get("/api/yt/search", async function (req, res) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });
     var key = process.env.YOUTUBE_API_KEY || "";
-    if (!key) return res.status(503).json({ error: "YouTube search is not set up yet." });
     var q = ytText(req.query.q, 100).toLowerCase();
     if (q.length < 2) return res.json({ items: [] });
     var now = Date.now(), c = ytCache.get(q);
     if (c && c.exp > now) return res.json({ items: c.items });
     var h = (ytHits.get(d.did) || []).filter(function (x) { return x > now - 3600000; });
-    if (h.length >= 20) return res.status(429).json({ error: "Too many searches. Try again later." });
-    h.push(now); ytHits.set(d.did, h);
-    var r = await ytGet("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=10&q=" + encodeURIComponent(q) + "&key=" + encodeURIComponent(key));
-    if (!r || r.status !== 200) { console.error("yt search:", r ? r.status : "network"); return res.status(502).json({ error: "YouTube search failed. Try again." }); }
-    var items = [];
-    try {
-      items = (JSON.parse(r.body.toString("utf8")).items || []).map(function (it) {
-        return ytClean({ id: it.id && it.id.videoId, title: ytDecode(it.snippet && it.snippet.title), channel: ytDecode(it.snippet && it.snippet.channelTitle) });
-      }).filter(Boolean);
-    } catch (e) {}
+    var items = null;
+    if (key && h.length < 60) {
+      h.push(now); ytHits.set(d.did, h);
+      var r = await ytGet("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=10&q=" + encodeURIComponent(q) + "&key=" + encodeURIComponent(key));
+      if (r && r.status === 200) {
+        try {
+          items = (JSON.parse(r.body.toString("utf8")).items || []).map(function (it) {
+            return ytClean({ id: it.id && it.id.videoId, title: ytDecode(it.snippet && it.snippet.title), channel: ytDecode(it.snippet && it.snippet.channelTitle) });
+          }).filter(Boolean);
+        } catch (e) { items = null; }
+      } else console.error("yt search api:", r ? r.status : "network", "- using page search");
+    }
+    if (!items || !items.length) { var sc = await ytScrape(q); if (sc && sc.length) items = sc; }
+    if (!items) return res.status(502).json({ error: "Song search is busy right now. Please try again in a moment." });
     if (ytCache.size > 500) ytCache.clear();
-    ytCache.set(q, { items: items, exp: now + 6 * 3600000 });
+    if (items.length) ytCache.set(q, { items: items, exp: now + 6 * 3600000 });
     res.json({ items: items });
   });
   app.get("/api/yt/thumb/:id", async function (req, res) {
