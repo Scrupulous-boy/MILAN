@@ -316,11 +316,55 @@ fun SongSheet() {
 @Composable
 fun SongAutoPlayer(postId: String, songId: String) {
     val c = SongClip.get(postId)
-    LaunchedEffect(postId) { SongPlayer.now.value = null }
-    if (SongCtl.paused.value) return
-    Box(Modifier.padding(top = 8.dp).size(80.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0x55A78BFA), RoundedCornerShape(14.dp))) {
-        YtPlayer(songId, Modifier.fillMaxSize(), c[0], c[1])
+    val paused = SongCtl.paused.value
+    val life = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    Box(Modifier.padding(top = 8.dp).size(84.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF0E1230))) {
+        AndroidView(factory = { cx -> SongLive.view(cx) }, modifier = Modifier.fillMaxSize())
     }
+    LaunchedEffect(postId, songId) { SongPlayer.now.value = null; SongLive.play(postId, songId, c[0], c[1]); if (SongCtl.paused.value) SongLive.pause() }
+    LaunchedEffect(paused) { if (paused) SongLive.pause() else SongLive.resume() }
+    DisposableEffect(life, postId) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) SongLive.pause()
+            else if (ev == androidx.lifecycle.Lifecycle.Event.ON_RESUME && !SongCtl.paused.value) SongLive.resume()
+        }
+        life.lifecycle.addObserver(obs)
+        onDispose { life.lifecycle.removeObserver(obs); SongLive.stop(postId) }
+    }
+}
+
+object SongLive {
+    private var web: WebView? = null
+    private var key: String? = null
+    private var owner: String? = null
+    private var paused = false
+    private var st = 0
+    private var en = 0
+    private const val KEEP = "(function(){var v=document.querySelector('video');if(!v)return;v.muted=false;if(window.__e>window.__s&&v.currentTime>=window.__e-0.3){v.currentTime=window.__s;}if(window.__p){if(!v.paused)v.pause();}else if(v.paused){v.play().catch(function(){});}})();"
+    private fun js(x: String) { web?.evaluateJavascript(x, null) }
+    private fun vars(): String = "window.__p=" + paused + ";window.__s=" + st + ";window.__e=" + en + ";"
+    private fun setup(c: android.content.Context): WebView = (object : WebView(c) { override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean = false }).apply {
+        settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.mediaPlaybackRequiresUserGesture = false
+        settings.userAgentString = settings.userAgentString.replace("; wv", "")
+        setBackgroundColor(android.graphics.Color.TRANSPARENT); webChromeClient = WebChromeClient()
+        webViewClient = object : android.webkit.WebViewClient() {
+            override fun onPageFinished(v: WebView, u: String) {
+                v.evaluateJavascript(vars() + "clearInterval(window.__t);window.__t=setInterval(function(){" + KEEP + "},300);" +
+                    "var s=document.createElement('style');s.textContent='html,body,#player,.html5-video-player,.html5-video-container{background:#0E1230!important}';document.head.appendChild(s);", null)
+            }
+        }
+    }
+    fun view(c: android.content.Context): WebView { val w = web ?: setup(c).also { web = it }; (w.parent as? android.view.ViewGroup)?.removeView(w); return w }
+    fun play(post: String, id: String, s: Int, e: Int) {
+        owner = post; paused = false; st = s; en = e
+        val k = id + ":" + s + ":" + e
+        if (key == k) { js(vars() + KEEP); return }
+        key = k
+        web?.loadUrl("https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&playsinline=1&controls=0&rel=0&modestbranding=1&start=" + s + (if (e > s) "" else "&loop=1&playlist=" + id) + "&origin=https://milanlife.in", mapOf("Referer" to "https://milanlife.in/"))
+    }
+    fun pause() { paused = true; js(vars() + KEEP) }
+    fun resume() { paused = false; js(vars() + KEEP) }
+    fun stop(post: String) { if (owner == post) { owner = null; key = null; web?.loadUrl("about:blank") } }
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
