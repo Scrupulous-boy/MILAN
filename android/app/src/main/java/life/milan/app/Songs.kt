@@ -1,5 +1,7 @@
 package life.milan.app
 
+import androidx.compose.foundation.basicMarquee
+
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -312,7 +314,16 @@ fun SongSheet() {
 fun SongAutoPlayer(postId: String, songId: String) {
     val c = SongClip.get(postId)
     LaunchedEffect(postId) { SongPlayer.now.value = null }
-    Box(Modifier.padding(top = 8.dp).size(width = 132.dp, height = 74.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, Color(0x55A78BFA), RoundedCornerShape(12.dp))) {
+    Box(Modifier.padding(top = 8.dp).size(80.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, Color(0x55A78BFA), RoundedCornerShape(12.dp))) {
         YtPlayer(songId, Modifier.fillMaxSize(), c[0], c[1])
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun SongTopStrip(title: String, artist: String, modifier: Modifier) {
+    Row(modifier.clip(RoundedCornerShape(50)).background(Color(0x66000000)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        MIcon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+        Text(title + (if (artist.isNotEmpty()) " \u00b7 " + artist else ""), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp).widthIn(max = 220.dp).basicMarquee())
     }
 }

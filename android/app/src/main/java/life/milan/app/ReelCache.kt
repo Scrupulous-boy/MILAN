@@ -54,7 +54,7 @@ object ReelCache {
     fun preload(ctx: Context, reels: List<Post>, page: Int) {
         job?.cancel()
         val next = (page + 1..page + 2).mapNotNull { reels.getOrNull(it) }
-            .filter { it.ytId.isEmpty() }.map { Api.mediaUrl(it) }.filter { it.startsWith("http") }
+            .filter { it.ytId.isEmpty() && !it.mime.startsWith("image/") }.map { Api.mediaUrl(it) }.filter { it.startsWith("http") }
         if (next.isEmpty()) return
         val app = ctx.applicationContext
         job = scope.launch {

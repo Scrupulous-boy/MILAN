@@ -296,7 +296,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
     LaunchedEffect(FeedNav.refresh.intValue) {
-        try { reels = ReelPrefs.rank(ctx, Api.posts("public", 50).filter { (it.isVideo || it.ytId.isNotEmpty()) && !it.story }) }
+        try { reels = ReelPrefs.rank(ctx, Api.posts("public", 50).filter { (it.isVideo || it.ytId.isNotEmpty() || (it.songId.isNotEmpty() && it.mime.startsWith("image/"))) && !it.story }) }
         catch (e: AuthException) { onAuthFail() }
         catch (e: Exception) { err = e.message ?: "Could not load reels" }
     }
@@ -308,9 +308,9 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
     DisposableEffect(Unit) { onDispose { YtCtl.release() } }
     LaunchedEffect(reels, ReelNav.target.value) { val rid = ReelNav.target.value; if (rid.isNotEmpty()) { val ix = reels.indexOfFirst { it.id == rid }; if (ix >= 0) { pager.scrollToPage(ix); ReelNav.target.value = "" } } }
     LaunchedEffect(pager.currentPage, reels.size) {
-        if (reels.isNotEmpty()) { val cur = reels[pager.currentPage.coerceIn(0, reels.size - 1)]; if (cur.ytId.isNotEmpty()) player.playWhenReady = false else { player.seekToDefaultPosition(pager.currentPage); player.playWhenReady = activeNow } }
+        if (reels.isNotEmpty()) { val cur = reels[pager.currentPage.coerceIn(0, reels.size - 1)]; if (cur.ytId.isNotEmpty() || cur.mime.startsWith("image/")) player.playWhenReady = false else { player.seekToDefaultPosition(pager.currentPage); player.playWhenReady = activeNow } }
     }
-    LaunchedEffect(active) { player.playWhenReady = active && reels.getOrNull(pager.currentPage)?.ytId.isNullOrEmpty() }
+    LaunchedEffect(active) { player.playWhenReady = active && reels.getOrNull(pager.currentPage)?.ytId.isNullOrEmpty() && reels.getOrNull(pager.currentPage)?.mime.startsWith("image/") != true }
     LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f; YtCtl.mute(muted) }
     LaunchedEffect(pager.currentPage, reels) { if (reels.isNotEmpty()) ReelCache.preload(ctx, reels, pager.currentPage) }
     LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
@@ -332,16 +332,20 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                 }
                 Box(Modifier.fillMaxSize().pointerInput(p.id) {
                     detectTapGestures(
-                        onTap = { if (p.ytId.isNotEmpty()) YtCtl.toggle() else player.playWhenReady = !player.playWhenReady },
+                        onTap = { if (p.ytId.isNotEmpty()) YtCtl.toggle() else if (!p.mime.startsWith("image/")) player.playWhenReady = !player.playWhenReady },
                         onDoubleTap = { if (!liked) doLike() }
                     )
                 }) {
-                    if (p.ytId.isEmpty() && !p.id.startsWith("cv_")) AsyncImage(model = "https://milanlife.in/api/thumb/${p.id}.jpg", contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    if (p.ytId.isNotEmpty()) { YtFull(p.ytId, page == pager.currentPage, activeNow) } else if (page == pager.currentPage) {
+                    if (p.mime.startsWith("image/")) AsyncImage(model = Api.mediaUrl(p), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) else if (p.ytId.isEmpty() && !p.id.startsWith("cv_")) AsyncImage(model = "https://milanlife.in/api/thumb/${p.id}.jpg", contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    if (p.ytId.isNotEmpty()) { YtFull(p.ytId, page == pager.currentPage, activeNow) } else if (page == pager.currentPage && !p.mime.startsWith("image/")) {
                         AndroidView(
                             factory = { c -> PlayerView(c).apply { useController = false; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; setShutterBackgroundColor(android.graphics.Color.TRANSPARENT); this.player = player } },
                             update = { it.player = player }, modifier = Modifier.fillMaxSize()
                         )
+                    }
+                    if (p.songId.isNotEmpty() && !p.isVideo && p.ytId.isEmpty()) Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, end = 14.dp, top = 64.dp)) {
+                        SongTopStrip(p.songTitle, p.songArtist, Modifier)
+                        if (page == pager.currentPage && activeNow) SongAutoPlayer(p.id, p.songId)
                     }
                     Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 84.dp, bottom = 18.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -352,8 +356,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                             Text(p.name.ifEmpty { "MILAN" }, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
                         }
                         if (p.text.isNotEmpty()) Text(p.text, color = Color.White, maxLines = 2, modifier = Modifier.padding(top = 8.dp))
-                        SongTag(p.id, p.songId, p.songTitle, p.songArtist, p.mine)
-                        if (page == pager.currentPage && activeNow && p.songId.isNotEmpty() && !p.isVideo && p.ytId.isEmpty()) SongAutoPlayer(p.id, p.songId)
+                        if (p.songId.isEmpty() || p.isVideo || p.ytId.isNotEmpty()) SongTag(p.id, p.songId, p.songTitle, p.songArtist, p.mine)
                         if (p.ytId.isNotEmpty()) YtBadge()
                     }
                     Column(

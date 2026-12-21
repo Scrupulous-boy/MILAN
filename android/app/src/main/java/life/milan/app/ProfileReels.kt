@@ -124,14 +124,17 @@ fun ProfileReelPager(list: List<Post>, start: Int, canDelete: Boolean, onClose: 
                             update = { it.player = player }, modifier = Modifier.fillMaxSize()
                         )
                     }
+                    if (p.songId.isNotEmpty() && !p.isVideo && p.ytId.isEmpty()) Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, end = 14.dp, top = 64.dp)) {
+                        SongTopStrip(p.songTitle, p.songArtist, Modifier)
+                        if (page == pager.currentPage) SongAutoPlayer(p.id, p.songId)
+                    }
                     Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 84.dp, bottom = 18.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             AsyncImage(model = Api.avatarUrl(p.did), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0x33FFFFFF)))
                             Text(p.name.ifEmpty { "MILAN" }, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
                         }
                         if (p.text.isNotEmpty()) Text(p.text, color = Color.White, maxLines = 2, modifier = Modifier.padding(top = 8.dp))
-                        SongTag(p.id, p.songId, p.songTitle, p.songArtist, p.mine)
-                        if (page == pager.currentPage && p.songId.isNotEmpty() && !p.isVideo && p.ytId.isEmpty()) SongAutoPlayer(p.id, p.songId)
+                        if (p.songId.isEmpty() || p.isVideo || p.ytId.isNotEmpty()) SongTag(p.id, p.songId, p.songTitle, p.songArtist, p.mine)
                         if (p.ytId.isNotEmpty()) YtBadge()
                     }
                     Column(Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
