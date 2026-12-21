@@ -44,6 +44,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.Calendar
 import java.io.File
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -288,25 +290,25 @@ fun FilterSheet(onClose: () -> Unit) {
         }
     }
     Dialog(onDismissRequest = { if (!posting) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.9f).clip(RoundedCornerShape(22.dp)).background(IBg).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.92f).clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(Color(0xFF1C1440), Color(0xFF0E1230), Color(0xFF070914)))).border(1.dp, Brush.linearGradient(listOf(Color(0x66A78BFA), Color(0x4422D3EE), Color(0x22FFFFFF))), RoundedCornerShape(28.dp)).padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Style Filter", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Photo, filter, song, then post", color = IMuted, fontSize = 12.sp)
+                    Text("Style Filter", fontSize = 24.sp, fontWeight = FontWeight.Black, style = TextStyle(brush = Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFC4B5FD), Color(0xFF22D3EE)))))
+                    Text("Your photo, a look, the perfect moment of a song", color = IMuted, fontSize = 12.sp)
                 }
                 TextButton(onClick = { if (!posting) onClose() }) { Text("Close", color = ICyan) }
             }
-            Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 10.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x14FFFFFF)).clickable(enabled = !posting && !loading) { pick.launch("image/*") }, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 10.dp).clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0x1AFFFFFF), Color(0x08FFFFFF)))).border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(22.dp)).clickable(enabled = !posting && !loading) { pick.launch("image/*") }, contentAlignment = Alignment.Center) {
                 val b = shown
                 if (loading) CircularProgressIndicator(color = ICyan)
                 else if (b != null) Image(b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                else Text("Tap to choose a photo", color = ICyan, fontSize = 16.sp)
+                else Column(horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.size(68.dp).clip(CircleShape).background(Brush.linearGradient(listOf(IPurple, ICyan))), contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold) }; Text("Choose a photo", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp)); Text("8 looks, any song, any moment", color = IMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)) }
             }
             val ts = thumbs
             if (ts != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ts.forEachIndexed { i, t ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(enabled = !posting) { sel = i }) {
-                        Box(Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)).background(if (i == sel) ICyan else Color.Transparent).padding(2.dp)) {
+                        Box(Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)).background(if (i == sel) Brush.linearGradient(listOf(IPurple, ICyan)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).padding(2.dp)) {
                             Image(t.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)))
                         }
                         Text(FILTERS[i].first, color = if (i == sel) ICyan else IMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
@@ -316,12 +318,7 @@ fun FilterSheet(onClose: () -> Unit) {
             if (src != null) {
                 ComposerSongRow()
                 val song = SongPick.pending.value
-                if (song != null) {
-                    var playSong by remember(song.id) { mutableStateOf(true) }
-                    LaunchedEffect(song.id) { SongPlayer.now.value = null }
-                    if (playSong) YtPlayer(song.id, Modifier.padding(top = 8.dp).fillMaxWidth().height(96.dp).clip(RoundedCornerShape(12.dp)))
-                    TextButton(onClick = { playSong = !playSong }, enabled = !posting) { Text(if (playSong) "Stop song" else "Play song", color = ICyan, fontSize = 12.sp) }
-                }
+                if (song != null) SongClipEditor(song, !posting)
                 Box(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 12.dp, vertical = 10.dp)) {
                     if (caption.isEmpty()) Text("Write a caption (optional)", color = IMuted, fontSize = 13.sp)
                     BasicTextField(value = caption, onValueChange = { if (it.length <= 2000) caption = it }, enabled = !posting, textStyle = TextStyle(color = Color.White, fontSize = 13.sp), cursorBrush = SolidColor(ICyan), maxLines = 3, modifier = Modifier.fillMaxWidth())
@@ -355,5 +352,51 @@ fun FilterSheet(onClose: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+private fun mmss(s: Int): String = "%d:%02d".format(s / 60, s % 60)
+
+@Composable
+private fun SongClipEditor(song: YtSong, enabled: Boolean) {
+    var len by remember(song.id) { mutableStateOf(-1) }
+    LaunchedEffect(song.id) {
+        SongPlayer.now.value = null
+        if (song.dur == 0) SongPick.pending.value = song.copy(dur = 30)
+        len = try { Api.ytLen(song.id) } catch (e: Exception) { 0 }
+    }
+    val dur = if (song.dur == 15) 15 else 30
+    val total = if (len > 0) len else 600
+    val maxStart = (total - dur).coerceAtLeast(0)
+    var start by remember(song.id) { mutableStateOf(song.start.toFloat()) }
+    var playFrom by remember(song.id) { mutableStateOf(song.start) }
+    var playing by remember(song.id) { mutableStateOf(true) }
+    fun commit(st: Int, d: Int) { val cur = SongPick.pending.value ?: return; SongPick.pending.value = cur.copy(start = st, dur = d); playFrom = st }
+    LaunchedEffect(maxStart, len) { if (len > 0 && start > maxStart) { start = maxStart.toFloat(); commit(maxStart, dur) } }
+    val st = start.toInt()
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0x332A1B5C), Color(0x2206B6D4)))).border(1.dp, Color(0x33A78BFA), RoundedCornerShape(18.dp)).padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SongDisc(34.dp)
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(song.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Plays " + mmss(st) + " to " + mmss(st + dur), color = ICyan, fontSize = 12.sp)
+            }
+            listOf(15, 30).forEach { d ->
+                val on = d == dur
+                Box(Modifier.padding(start = 6.dp).clip(RoundedCornerShape(50)).background(if (on) Brush.linearGradient(listOf(IPurple, ICyan)) else Brush.linearGradient(listOf(Color(0x22FFFFFF), Color(0x22FFFFFF)))).clickable(enabled = enabled) { val ns = st.coerceAtMost((total - d).coerceAtLeast(0)); start = ns.toFloat(); commit(ns, d) }.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    Text(d.toString() + "s", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Slider(value = start.coerceIn(0f, maxStart.toFloat()), onValueChange = { start = it }, onValueChangeFinished = { commit(start.toInt(), dur) },
+            valueRange = 0f..maxStart.toFloat().coerceAtLeast(1f), enabled = enabled,
+            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = ICyan, inactiveTrackColor = Color(0x33FFFFFF)), modifier = Modifier.padding(top = 4.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("0:00", color = IMuted, fontSize = 11.sp)
+            Text(if (len > 0) "Slide to pick any moment" else if (len < 0) "Reading song length..." else "Length unknown, slide up to 10:00", color = IMuted, fontSize = 11.sp)
+            Text(mmss(total), color = IMuted, fontSize = 11.sp)
+        }
+        if (playing) YtPlayer(song.id, Modifier.padding(top = 8.dp).fillMaxWidth().height(84.dp).clip(RoundedCornerShape(12.dp)), playFrom, playFrom + dur)
+        TextButton(onClick = { playing = !playing }, enabled = enabled) { Text(if (playing) "Stop preview" else "Play preview", color = ICyan, fontSize = 12.sp) }
     }
 }

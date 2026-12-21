@@ -49,22 +49,24 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-data class YtSong(val id: String, val title: String, val channel: String) {
-    fun json(): JSONObject = JSONObject().put("id", id).put("title", title).put("channel", channel)
+data class YtSong(val id: String, val title: String, val channel: String, val start: Int = 0, val dur: Int = 0) {
+    fun json(): JSONObject = JSONObject().put("id", id).put("title", title).put("channel", channel).apply { if (start > 0) put("start", start); if (dur > 0) put("dur", dur) }
 }
 
 object SongPick { val sheet = mutableStateOf(""); val pending = mutableStateOf<YtSong?>(null) }
 object SongPlayer { val now = mutableStateOf<YtSong?>(null) }
+object SongClip { private val m = java.util.concurrent.ConcurrentHashMap<String, IntArray>(); fun put(id: String, st: Int, d: Int) { if (id.isNotEmpty()) m[id] = intArrayOf(st, d) }; fun get(id: String): IntArray = m[id] ?: intArrayOf(0, 0) }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun YtPlayer(id: String, modifier: Modifier) {
+fun YtPlayer(id: String, modifier: Modifier, start: Int = 0, end: Int = 0) {
+    val url = "$BASE/api/yt/embed/$id" + (if (start > 0 || end > 0) "?start=$start&end=$end" else "")
     AndroidView(
         factory = { c -> WebView(c).apply {
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.mediaPlaybackRequiresUserGesture = false
-            setBackgroundColor(android.graphics.Color.BLACK); webChromeClient = WebChromeClient(); tag = id; loadUrl("$BASE/api/yt/embed/$id")
+            setBackgroundColor(android.graphics.Color.BLACK); webChromeClient = WebChromeClient(); tag = url; loadUrl(url)
         } },
-        update = { w -> if (w.tag != id) { w.tag = id; w.loadUrl("$BASE/api/yt/embed/$id") } },
+        update = { w -> if (w.tag != url) { w.tag = url; w.loadUrl(url) } },
         onRelease = { w -> w.stopLoading(); w.loadUrl("about:blank"); w.destroy() },
         modifier = modifier
     )
@@ -109,7 +111,7 @@ fun SongTag(postId: String, id: String, title: String, artist: String, mine: Boo
     Row(
         Modifier.padding(top = 8.dp).graphicsLayer { alpha = a.value.coerceIn(0f, 1f); translationX = (1f - a.value) * -30.dp.toPx() }
             .clip(RoundedCornerShape(50)).background(Color(0x66000000)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
-            .clickable { SongPlayer.now.value = YtSong(id, title, artist) }.padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+            .clickable { val c = SongClip.get(postId); SongPlayer.now.value = YtSong(id, title, artist, c[0], c[1]) }.padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SongDisc(22.dp)
@@ -137,7 +139,7 @@ fun MiniPlayer() {
             Modifier.padding(end = 12.dp, bottom = 96.dp).width(240.dp).graphicsLayer { val v = a.value; alpha = v.coerceIn(0f, 1f); scaleX = 0.8f + 0.2f * v; scaleY = 0.8f + 0.2f * v; translationY = (1f - v) * 60.dp.toPx() }
                 .clip(RoundedCornerShape(18.dp)).background(Color(0xF0101326)).border(1.dp, Color(0x44A78BFA), RoundedCornerShape(18.dp))
         ) {
-            YtPlayer(s.id, Modifier.fillMaxWidth().height(200.dp))
+            YtPlayer(s.id, Modifier.fillMaxWidth().height(200.dp), s.start, if (s.dur > 0) s.start + s.dur else 0)
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SongDisc(22.dp)
                 Text(s.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))

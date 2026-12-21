@@ -594,10 +594,10 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   });
   app.get("/api/yt/embed/:id", function (req, res) {
     var id = String(req.params.id || "");
-    if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return res.status(404).send("Not found");
+    if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return res.status(404).send("Not found"); var yst = Math.max(0, Math.floor(Number(req.query.start) || 0)), yen = Math.max(0, Math.floor(Number(req.query.end) || 0)); var yse = (yst > 0 ? "start=" + yst + "&" : "") + (yen > yst ? "end=" + yen + "&" : "");
     res.set("Cache-Control", "public, max-age=3600");
     res.set("Content-Security-Policy", "default-src 'none'; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'unsafe-inline'");
-    res.type("html").send('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style></head><body><iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>');
+    res.type("html").send('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style></head><body><iframe src="https://www.youtube-nocookie.com/embed/' + id + '?' + yse + 'autoplay=1&playsinline=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>');
   });
   app.put("/api/posts/:id/visibility", async function (req, res) {
     var d = userFrom(req);
@@ -680,7 +680,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   function ytText(s, n) { return String(s || "").replace(/[\u0000-\u001f<>]/g, "").slice(0, n).trim(); }
   function ytClean(y) {
     if (!y || typeof y !== "object" || !YT_ID.test(String(y.id || ""))) return null;
-    return { id: String(y.id), title: ytText(y.title, 200) || "YouTube", channel: ytText(y.channel, 120) };
+    var o = { id: String(y.id), title: ytText(y.title, 200) || "YouTube", channel: ytText(y.channel, 120) }; var st = Math.floor(Number(y.start) || 0); if (st > 0 && st <= 36000) o.start = st; var du = Number(y.dur); if (du === 15 || du === 30) o.dur = du; return o;
   }
   function ytDecode(s) {
     return String(s || "").replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(Number(n)); })
@@ -697,6 +697,19 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     });
   }
   var ytCache = new Map(), ytHits = new Map();
+  var __ytLen = {};
+  app.get("/api/yt/len/:id", async function (req, res) {
+    var id = String(req.params.id || "");
+    if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return res.status(404).json({ error: "Not found" });
+    if (__ytLen[id]) return res.json({ seconds: __ytLen[id] });
+    try {
+      var r = await ytGet("https://www.youtube.com/watch?v=" + id + "&hl=en");
+      var mm = /"lengthSeconds":"(\d+)"/.exec(String((r && r.body) || ""));
+      var sec = mm ? Number(mm[1]) : 0;
+      if (sec > 0) __ytLen[id] = sec;
+      res.json({ seconds: sec });
+    } catch (e) { res.json({ seconds: 0 }); }
+  });
   app.get("/api/yt/search", async function (req, res) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });
