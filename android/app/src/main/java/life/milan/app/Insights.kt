@@ -43,6 +43,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.Calendar
+import java.io.File
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import kotlinx.coroutines.delay
 
 private val IBg = Color(0xFF161B3D)
 private val IPurple = Color(0xFF8B5CF6)
@@ -225,14 +230,19 @@ fun FilterSheet(onClose: () -> Unit) {
     var shown by remember { mutableStateOf<Bitmap?>(null) }
     var sel by remember { mutableStateOf(0) }
     var note by remember { mutableStateOf("") }
+    var good by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    var posting by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf(0f) }
+    var caption by remember { mutableStateOf("") }
+    var isPublic by remember { mutableStateOf(true) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             loading = true; note = ""
             scope.launch {
                 val b = withContext(Dispatchers.IO) { try { loadScaled(ctx, uri, 1600) } catch (e: Exception) { null } }
-                if (b == null) note = "Could not open this photo."
+                if (b == null) { good = false; note = "Could not open this photo." }
                 else {
                     src = b; sel = 0; shown = b
                     thumb = withContext(Dispatchers.Default) { Bitmap.createScaledBitmap(b, 160, (160f * b.height / b.width).toInt().coerceAtLeast(1), true) }
@@ -246,47 +256,95 @@ fun FilterSheet(onClose: () -> Unit) {
         val s = src
         if (s != null) { val m = FILTERS[sel].second; shown = withContext(Dispatchers.Default) { applyFilter(s, m) } }
     }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.86f).clip(RoundedCornerShape(22.dp)).background(IBg).padding(16.dp)) {
+    fun post() {
+        val b = shown ?: return
+        if (posting) return
+        posting = true; note = ""; progress = 0f
+        scope.launch {
+            var id = ""
+            try {
+                val f = withContext(Dispatchers.IO) {
+                    val out = File(ctx.cacheDir, "milan_filter_" + System.currentTimeMillis() + ".jpg")
+                    out.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                    out
+                }
+                val r = Api.createPost(caption.trim(), if (isPublic) "public" else "private", "image/jpeg", f.length(), f.name, false)
+                id = r.first
+                val up = r.second ?: throw Exception("Could not start the upload.")
+                Api.uploadMedia(ctx, up, Uri.fromFile(f), "image/jpeg", f.length()) { progress = it }
+                try { f.delete() } catch (e: Exception) { }
+                FeedNav.refresh.intValue++
+                good = true
+                note = if (SongPick.pending.value != null) "Posted to your feed with your song." else "Posted to your feed."
+                delay(1200)
+                onClose()
+            } catch (e: Exception) {
+                if (id.isNotEmpty()) { try { Api.deletePost(id) } catch (x: Exception) { } }
+                val m = e.message ?: ""
+                val clean = try { JSONObject(m).optString("error").ifEmpty { m } } catch (x: Exception) { m }
+                good = false; note = clean.ifBlank { "Could not publish. Try again." }.take(160)
+                posting = false
+            }
+        }
+    }
+    Dialog(onDismissRequest = { if (!posting) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.9f).clip(RoundedCornerShape(22.dp)).background(IBg).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Style Filter", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Give your photo a look, then save it", color = IMuted, fontSize = 12.sp)
+                    Text("Photo, filter, song, then post", color = IMuted, fontSize = 12.sp)
                 }
-                TextButton(onClick = onClose) { Text("Close", color = ICyan) }
+                TextButton(onClick = { if (!posting) onClose() }) { Text("Close", color = ICyan) }
             }
-            Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 12.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x14FFFFFF)), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 10.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x14FFFFFF)).clickable(enabled = !posting && !loading) { pick.launch("image/*") }, contentAlignment = Alignment.Center) {
                 val b = shown
                 if (loading) CircularProgressIndicator(color = ICyan)
                 else if (b != null) Image(b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                else TextButton(onClick = { pick.launch("image/*") }) { Text("Choose a photo", color = ICyan, fontSize = 16.sp) }
+                else Text("Tap to choose a photo", color = ICyan, fontSize = 16.sp)
             }
             val ts = thumbs
             if (ts != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ts.forEachIndexed { i, t ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { sel = i }) {
-                        Box(Modifier.size(66.dp).clip(RoundedCornerShape(12.dp)).background(if (i == sel) ICyan else Color.Transparent).padding(2.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(enabled = !posting) { sel = i }) {
+                        Box(Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)).background(if (i == sel) ICyan else Color.Transparent).padding(2.dp)) {
                             Image(t.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)))
                         }
                         Text(FILTERS[i].first, color = if (i == sel) ICyan else IMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }
-            if (note.isNotEmpty()) Text(note, color = if (note.startsWith("Saved")) ICyan else IRed, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { pick.launch("image/*") }, modifier = Modifier.weight(1f)) { Text(if (src == null) "Choose photo" else "Change photo", color = Color.White) }
-                Button(onClick = {
+            if (src != null) {
+                ComposerSongRow()
+                Box(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    if (caption.isEmpty()) Text("Write a caption (optional)", color = IMuted, fontSize = 13.sp)
+                    BasicTextField(value = caption, onValueChange = { if (it.length <= 2000) caption = it }, enabled = !posting, textStyle = TextStyle(color = Color.White, fontSize = 13.sp), cursorBrush = SolidColor(ICyan), maxLines = 3, modifier = Modifier.fillMaxWidth())
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (isPublic) "Public post" else "Private post", color = IMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = isPublic, onCheckedChange = { isPublic = it }, enabled = !posting)
+                }
+            }
+            if (posting) Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x22FFFFFF))) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).fillMaxHeight().background(ICyan))
+            }
+            if (note.isNotEmpty()) Text(note, color = if (good) ICyan else IRed, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { pick.launch("image/*") }, enabled = !posting, modifier = Modifier.weight(1f)) { Text(if (src == null) "Choose" else "Change", color = Color.White, fontSize = 13.sp) }
+                OutlinedButton(onClick = {
                     val b = shown
                     if (b != null) {
                         saving = true
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) { saveToGallery(ctx, b) }
-                            saving = false
-                            note = if (ok) "Saved to your gallery in Pictures/MILAN. Open New Post and pick it from your gallery." else "Could not save the photo. Please allow storage access and try again."
+                            saving = false; good = ok
+                            note = if (ok) "Saved to your gallery in Pictures/MILAN." else "Could not save the photo. Please allow storage access and try again."
                         }
                     }
-                }, enabled = shown != null && !saving, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = IPurple)) {
-                    if (saving) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp)) else Text("Save photo", color = Color.White)
+                }, enabled = shown != null && !saving && !posting, modifier = Modifier.weight(1f)) {
+                    if (saving) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp)) else Text("Save", color = Color.White, fontSize = 13.sp)
+                }
+                Button(onClick = { post() }, enabled = shown != null && !posting, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = IPurple)) {
+                    if (posting) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp)) else Text("Post", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
