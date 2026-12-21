@@ -42,6 +42,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -113,6 +114,7 @@ fun LoginScreen(onToken: (String) -> Unit) {
     PremiumLogin(onToken)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -125,6 +127,17 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
     val scope = rememberCoroutineScope()
     /* MILAN-INSTANT-NAV: any option closes every open screen first */
     fun clearOverlays() { notifOpen = false; settingsOpen = false; openUser = null; StorageNav.open.value = false; NotifPrefs.open.value = false; AiNav.open.value = false; TravelNav.open.value = false; MusicNav.open.value = false; ChameleonNav.open.value = false; VerifyNav.open.value = false }
+    var globalBusy by remember { mutableStateOf(false) }
+    val globalPull = rememberPullToRefreshState()
+    val globalHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val globalPullOn = !AiNav.open.value && !ChameleonNav.open.value && !TravelNav.open.value && !MusicNav.open.value && !VerifyNav.open.value
+    LaunchedEffect(globalBusy) {
+        if (globalBusy) {
+            FeedNav.refresh.intValue++; RefreshNav.tick.intValue++
+            try { me = Api.me() } catch (e: Exception) { }
+            delay(900); globalBusy = false
+        }
+    }
     LaunchedEffect(Unit) { try { me = Api.me() } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { } }
     LaunchedEffect(Unit) { while (true) { try { unread = Api.unreadCount() } catch (e: Exception) { }; delay(30000) } }
     LaunchedEffect(Unit) { refreshVerified() }
@@ -184,17 +197,17 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
         Column(Modifier.fillMaxSize().background(Bg)) {
             if (tab != 1) MilanTopBar(unread, onHeart = { clearOverlays(); notifOpen = true; unread = 0 }, onMenu = { scope.launch { drawer.open() } })
             if (tab == 0 && !notifOpen && !settingsOpen) StoriesRow(me, onAuthFail)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxWidth().pullToRefresh(isRefreshing = globalBusy, state = globalPull, enabled = globalPullOn, onRefresh = { globalHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); globalBusy = true })) {
                 ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value && !AiNav.open.value && !NotifPrefs.open.value && !TravelNav.open.value && !MusicNav.open.value && !ChameleonNav.open.value && !VerifyNav.open.value && !StoryNav.open.value, showHeader = false, onAuthFail = onAuthFail)
                 AnimatedContent(targetState = tab, modifier = Modifier.fillMaxSize(), transitionSpec = { milanScreenSpec(initialState, targetState) }, label = "tabs") { t ->
-                    when (t) {
+                    androidx.compose.runtime.key(RefreshNav.tick.intValue) { when (t) {
                         2 -> MessagesScreen(onAuthFail)
                         3 -> PeopleScreen2(onAuthFail) { d, n -> openUser = d to n }
                         4 -> MyProfile(me, onAuthFail)
-                    }
+                    } }
                 }
-                MilanOverlay(settingsOpen) { SettingsScreen(onAuthFail, onLogout) { settingsOpen = false } }
-                MilanOverlay(StorageNav.open.value) { StorageScreen(onAuthFail) { StorageNav.open.value = false } }
+                MilanOverlay(settingsOpen) { androidx.compose.runtime.key(RefreshNav.tick.intValue) { SettingsScreen(onAuthFail, onLogout) { settingsOpen = false } } }
+                MilanOverlay(StorageNav.open.value) { androidx.compose.runtime.key(RefreshNav.tick.intValue) { StorageScreen(onAuthFail) { StorageNav.open.value = false } } }
                 if (NotifPrefs.open.value) NotifPrefsScreen(onOpenList = { NotifPrefs.open.value = false; notifOpen = true }) { NotifPrefs.open.value = false }
                 MilanClockDriver()
                 if (AiNav.open.value) MilanAiScreen(onAuthFail) { AiNav.open.value = false }
@@ -206,8 +219,9 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 SongSheet()
                 if (!StoryNav.open.value) MiniPlayer()
                 AiToolSheet()
-                MilanOverlay(notifOpen) { NotificationsScreen(onAuthFail) { notifOpen = false } }
-                openUser?.let { (d, n) -> ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } }
+                MilanOverlay(notifOpen) { androidx.compose.runtime.key(RefreshNav.tick.intValue) { NotificationsScreen(onAuthFail) { notifOpen = false } } }
+                openUser?.let { (d, n) -> androidx.compose.runtime.key(RefreshNav.tick.intValue) { ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } } }
+                PullToRefreshDefaults.Indicator(state = globalPull, isRefreshing = globalBusy, modifier = Modifier.align(Alignment.TopCenter), containerColor = Color(0xFF1A1530), color = Color(0xFF22D3EE))
             }
             MilanBottomBar(tab, me) { tab = it; clearOverlays() }
         }
@@ -406,4 +420,4 @@ fun UpdateCheck() {
     )
 }
 
-
+object RefreshNav { val tick = androidx.compose.runtime.mutableIntStateOf(0) }
