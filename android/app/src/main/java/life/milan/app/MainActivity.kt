@@ -310,7 +310,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
     LaunchedEffect(pager.currentPage, reels.size) {
         if (reels.isNotEmpty()) { val cur = reels[pager.currentPage.coerceIn(0, reels.size - 1)]; if (cur.ytId.isNotEmpty() || cur.mime.startsWith("image/")) player.playWhenReady = false else { player.seekToDefaultPosition(pager.currentPage); player.playWhenReady = activeNow } }
     }
-    LaunchedEffect(active) { player.playWhenReady = active && reels.getOrNull(pager.currentPage)?.ytId.isNullOrEmpty() && reels.getOrNull(pager.currentPage)?.mime.startsWith("image/") != true }
+    LaunchedEffect(active) { player.playWhenReady = active && reels.getOrNull(pager.currentPage)?.ytId.isNullOrEmpty() && reels.getOrNull(pager.currentPage)?.mime?.startsWith("image/") != true }
     LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f; YtCtl.mute(muted) }
     LaunchedEffect(pager.currentPage, reels) { if (reels.isNotEmpty()) ReelCache.preload(ctx, reels, pager.currentPage) }
     LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
