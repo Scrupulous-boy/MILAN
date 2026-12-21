@@ -87,7 +87,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       text: p.text || "", accessMode: p.accessMode,
       createdAt: new Date(Number(rec.createdMs || p.createdMs)).toISOString(), mine: rec.owner === me.did,
       media: md ? { kind: md.kind, mime: md.mime, bytes: Number(md.bytes || 0), name: md.name, url: "/api/posts/" + encodeURIComponent(rec.recordId) + "/media" } : null,
-      youtube: ytClean(p.youtube), song: ytClean(p.song),
+      youtube: ytClean(p.youtube), song: songClean(p.song),
       likes: Array.isArray(p.likes) ? p.likes.length : 0, liked: Array.isArray(p.likes) && p.likes.indexOf(me.did) > -1,
       comments: Array.isArray(p.comments) ? p.comments.length : 0,
       story: !!p.story,
@@ -168,7 +168,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       /* MILAN-TAGS: people tagged in a post (real MILAN users only, max 20, not yourself) */
       var tags = Array.isArray(b.tags) ? b.tags.map(function (x) { return String(x || ""); }).filter(function (x, i, arr) { return /^did:milan:[A-Za-z0-9]{6,80}$/.test(x) && x !== d.did && arr.indexOf(x) === i && !!engineByDid(x); }).slice(0, 20) : [];
       var data = { text: text, accessMode: mode, createdMs: now, status: m ? "uploading" : "ready",
-        media: m ? { name: name, mime: t.mime, kind: t.kind, bytes: size, file: null } : null, youtube: yt, song: ytClean(b.song), story: !!(b.story && m), tags: tags };
+        media: m ? { name: name, mime: t.mime, kind: t.kind, bytes: size, file: null } : null, youtube: yt, song: songClean(b.song), story: !!(b.story && m), tags: tags };
       var w = await putPost(eng, { recordId: id, createdMs: now, data: data });
       if (w.status !== 201) return res.status(502).json({ error: "Your DWN could not store the post." });
       res.json({ id: id, status: data.status, upload: m ? "/api/posts/" + encodeURIComponent(id) + "/media" : null });
@@ -570,7 +570,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     var eng = engineByDid(d.did);
     if (!eng) return res.status(503).json({ error: "Your DWN is not available." });
     try {
-      var b = req.body || {}, sg = b.song ? ytClean(b.song) : null;
+      var b = req.body || {}, sg = b.song ? songClean(b.song) : null;
       if (b.song && !sg) return res.status(400).json({ error: "Invalid song." });
       var p = await getPost(eng, id);
       if (!p) return res.status(404).json({ error: "Post not found" });
@@ -682,6 +682,17 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     if (!y || typeof y !== "object" || !YT_ID.test(String(y.id || ""))) return null;
     var o = { id: String(y.id), title: ytText(y.title, 200) || "YouTube", channel: ytText(y.channel, 120) }; var st = Math.floor(Number(y.start) || 0); if (st > 0 && st <= 36000) o.start = st; var du = Number(y.dur); if (du === 15 || du === 30) o.dur = du; var en = Math.floor(Number(y.end) || 0); if (en > (o.start || 0) && en <= 36000) o.end = en; return o;
   }
+  function songClean(y) {
+    if (y && typeof y === "object" && y.src === "au") {
+      var id = String(y.id || "");
+      if (!/^[A-Za-z0-9]{2,20}$/.test(id)) return null;
+      var o = { src: "au", id: id, title: ytText(y.title, 200) || "Song", channel: ytText(y.channel, 120) };
+      var st = Math.floor(Number(y.start) || 0); if (st > 0 && st <= 36000) o.start = st;
+      var en = Math.floor(Number(y.end) || 0); if (en > (o.start || 0) && en <= 36000) o.end = en;
+      return o;
+    }
+    return ytClean(y);
+  }
   function ytDecode(s) {
     return String(s || "").replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(Number(n)); })
       .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -709,6 +720,25 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       if (sec > 0) __ytLen[id] = sec;
       res.json({ seconds: sec });
     } catch (e) { res.json({ seconds: 0 }); }
+  });
+  var auCache = new Map();
+  app.get("/api/au/search", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var q = ytText(req.query.q, 100).toLowerCase();
+    if (q.length < 2) return res.json({ items: [] });
+    var now = Date.now(), c = auCache.get(q);
+    if (c && c.exp > now) return res.json({ items: c.items });
+    try {
+      var r = await ytGet("https://api.audius.co/v1/tracks/search?app_name=MILAN&query=" + encodeURIComponent(q));
+      if (!r || r.status !== 200) return res.status(502).json({ error: "Song search is busy right now. Please try again in a moment." });
+      var items = (JSON.parse(r.body.toString("utf8")).data || []).filter(function (t) { return t && t.id && t.is_streamable !== false; }).slice(0, 20).map(function (t) {
+        return { id: String(t.id), title: ytText(t.title, 200) || "Song", channel: ytText(t.user && t.user.name, 120), duration: Math.floor(Number(t.duration) || 0) };
+      });
+      if (auCache.size > 500) auCache.clear();
+      if (items.length) auCache.set(q, { items: items, exp: now + 6 * 3600000 });
+      res.json({ items: items });
+    } catch (e) { console.error("au search:", e.message); res.status(502).json({ error: "Song search is busy right now. Please try again in a moment." }); }
   });
   async function ytScrape(q) {
     try {

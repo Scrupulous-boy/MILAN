@@ -53,14 +53,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-data class YtSong(val id: String, val title: String, val channel: String, val start: Int = 0, val dur: Int = 0, val end: Int = 0) {
-    fun json(): JSONObject = JSONObject().put("id", id).put("title", title).put("channel", channel).apply { if (start > 0) put("start", start); if (dur > 0) put("dur", dur); if (end > start) put("end", end) }
+data class YtSong(val id: String, val title: String, val channel: String, val start: Int = 0, val dur: Int = 0, val end: Int = 0, val src: String = "", val len: Int = 0) {
+    fun json(): JSONObject = JSONObject().put("id", id).put("title", title).put("channel", channel).apply { if (start > 0) put("start", start); if (dur > 0) put("dur", dur); if (end > start) put("end", end); if (src.isNotEmpty()) put("src", src) }
 }
 
 object SongPick { val sheet = mutableStateOf(""); val pending = mutableStateOf<YtSong?>(null) }
 object SongPlayer { val now = mutableStateOf<YtSong?>(null) }
 object SongClip { private val m = java.util.concurrent.ConcurrentHashMap<String, IntArray>(); fun put(id: String, st: Int, d: Int) { if (id.isNotEmpty()) m[id] = intArrayOf(st, d) }; fun get(id: String): IntArray = m[id] ?: intArrayOf(0, 0) }
 object SongCtl { val paused = mutableStateOf(false) }
+object SongSrc { private val m = java.util.concurrent.ConcurrentHashMap<String, String>(); fun put(id: String, v: String) { if (id.isNotEmpty()) m[id] = v }; fun get(id: String): String = m[id] ?: "" }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -107,6 +108,8 @@ private fun EqBars() {
 
 @Composable
 fun SongTag(postId: String, id: String, title: String, artist: String, mine: Boolean) {
+    val tagCtx = LocalContext.current
+    DisposableEffect(postId) { onDispose { SongAudio.stop(postId) } }
     val scope = rememberCoroutineScope()
     var gone by remember(postId) { mutableStateOf(false) }
     var ask by remember(postId) { mutableStateOf(false) }
@@ -116,7 +119,7 @@ fun SongTag(postId: String, id: String, title: String, artist: String, mine: Boo
     Row(
         Modifier.padding(top = 8.dp).graphicsLayer { alpha = a.value.coerceIn(0f, 1f); translationX = (1f - a.value) * -30.dp.toPx() }
             .clip(RoundedCornerShape(50)).background(Color(0x66000000)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
-            .clickable { val c = SongClip.get(postId); SongPlayer.now.value = YtSong(id, title, artist, start = c[0], end = c[1]) }.padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+            .clickable { val c = SongClip.get(postId); if (SongSrc.get(postId) == "au") { if (SongAudio.isOwner(postId)) SongAudio.pause() else SongAudio.play(tagCtx, postId, id, c[0], c[1]) } else SongPlayer.now.value = YtSong(id, title, artist, start = c[0], end = c[1]) }.padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SongDisc(22.dp)
@@ -219,7 +222,7 @@ fun SongSheet() {
         val t = q.trim()
         if (t.length < 2) { results = emptyList(); return@LaunchedEffect }
         delay(400); loading = true; err = ""
-        try { results = Api.ytSearch(t) } catch (e: Exception) { err = niceErr(e, "Search failed. Try again.") }
+        try { results = if (mode == "compose") Api.auSearch(t) else Api.ytSearch(t) } catch (e: Exception) { err = niceErr(e, "Search failed. Try again.") }
         loading = false
     }
     fun close() { SongPick.sheet.value = "" }
@@ -263,7 +266,7 @@ fun SongSheet() {
                     if (searching) Column(Modifier.fillMaxSize()) {
                         val pv = preview
                         if (pv != null) {
-                            YtPlayer(pv.id, Modifier.padding(top = 12.dp).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(14.dp)))
+                            if (pv.src == "au") AuPreview(pv) else YtPlayer(pv.id, Modifier.padding(top = 12.dp).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(14.dp)))
                             if (mode == "attach") Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFFF0033), Purple, Cyan))).clickable { addVideo(pv) }, contentAlignment = Alignment.Center) {
                                 Text(if (adding) "Adding..." else "Add video to my feed", color = Color.White, fontWeight = FontWeight.Bold)
                             }
@@ -315,6 +318,7 @@ fun SongSheet() {
 
 @Composable
 fun SongAutoPlayer(postId: String, songId: String) {
+    if (SongSrc.get(postId) == "au") { SongAudioAuto(postId, songId); return }
     val c = SongClip.get(postId)
     val paused = SongCtl.paused.value
     val life = androidx.compose.ui.platform.LocalLifecycleOwner.current
@@ -376,5 +380,73 @@ fun SongTopStrip(title: String, artist: String, modifier: Modifier) {
             MIcon(if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = if (paused) "Play song" else "Pause song", tint = Color.White, modifier = Modifier.size(15.dp))
         }
         Text(title + (if (artist.isNotEmpty()) " \u00b7 " + artist else ""), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp).widthIn(max = 220.dp).basicMarquee())
+    }
+}
+
+object SongAudio {
+    private var p: androidx.media3.exoplayer.ExoPlayer? = null
+    private var owner: String? = null
+    private var key: String? = null
+    fun url(id: String): String = "https://api.audius.co/v1/tracks/" + id + "/stream?app_name=MILAN"
+    private fun pl(c: android.content.Context): androidx.media3.exoplayer.ExoPlayer = p ?: androidx.media3.exoplayer.ExoPlayer.Builder(c.applicationContext).build().also { it.repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE; p = it }
+    fun play(c: android.content.Context, post: String, id: String, s: Int, e: Int) {
+        val x = pl(c); owner = post
+        val k = id + ":" + s + ":" + e
+        if (key != k) {
+            key = k
+            val cb = androidx.media3.common.MediaItem.ClippingConfiguration.Builder().setStartPositionMs(s * 1000L)
+            if (e > s) cb.setEndPositionMs(e * 1000L)
+            x.setMediaItem(androidx.media3.common.MediaItem.Builder().setUri(url(id)).setClippingConfiguration(cb.build()).build())
+            x.prepare()
+        }
+        x.playWhenReady = true
+    }
+    fun pause() { p?.playWhenReady = false }
+    fun resume() { if (owner != null) p?.playWhenReady = true }
+    fun isOwner(post: String): Boolean = owner == post && p?.playWhenReady == true
+    fun stop(post: String) { if (owner == post) { owner = null; key = null; p?.stop(); p?.clearMediaItems() } }
+}
+
+@Composable
+fun SongAudioAuto(postId: String, songId: String) {
+    val ctx = LocalContext.current
+    val c = SongClip.get(postId)
+    val paused = SongCtl.paused.value
+    val life = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    LaunchedEffect(postId, songId) { SongPlayer.now.value = null; SongAudio.play(ctx, postId, songId, c[0], c[1]); if (SongCtl.paused.value) SongAudio.pause() }
+    LaunchedEffect(paused) { if (paused) SongAudio.pause() else SongAudio.resume() }
+    DisposableEffect(life, postId) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) SongAudio.pause()
+            else if (ev == androidx.lifecycle.Lifecycle.Event.ON_RESUME && !SongCtl.paused.value) SongAudio.resume()
+        }
+        life.lifecycle.addObserver(obs)
+        onDispose { life.lifecycle.removeObserver(obs); SongAudio.stop(postId) }
+    }
+}
+
+@Composable
+fun AuPreview(s: YtSong) {
+    val ctx = LocalContext.current
+    LaunchedEffect(s.id) { SongAudio.play(ctx, "sheet", s.id, 0, 0) }
+    DisposableEffect(s.id) { onDispose { SongAudio.stop("sheet") } }
+    Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x22FFFFFF)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        SongDisc(40.dp)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(s.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Playing preview", color = Color(0xFF22D3EE), fontSize = 12.sp)
+        }
+        EqBars()
+    }
+}
+
+@Composable
+fun AuClipPreview(id: String, s: Int, e: Int) {
+    val ctx = LocalContext.current
+    LaunchedEffect(id, s, e) { SongAudio.play(ctx, "editor", id, s, e) }
+    DisposableEffect(id) { onDispose { SongAudio.stop("editor") } }
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        EqBars()
+        Text("Playing your part of the song", color = Color(0xFF22D3EE), fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp))
     }
 }

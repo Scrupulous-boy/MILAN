@@ -395,7 +395,7 @@ private fun SongClipEditor(song: YtSong, enabled: Boolean, posting: Boolean, onP
     LaunchedEffect(song.id) {
         SongPlayer.now.value = null
         commit()
-        len = try { Api.ytLen(song.id) } catch (e: Exception) { 0 }
+        len = if (song.src == "au" && song.len > 0) song.len else try { Api.ytLen(song.id) } catch (e: Exception) { 0 }
         commit()
     }
     val st = a.toInt(); val en = b.toInt()
@@ -417,7 +417,7 @@ private fun SongClipEditor(song: YtSong, enabled: Boolean, posting: Boolean, onP
             ClipChip("Full song", st == 0 && en >= total, enabled) { a = 0f; b = total.toFloat(); commit() }
         }
         Text(if (len > 0) "Song length " + mmss(len) else if (len < 0) "Reading song length..." else "Song length unknown, up to 10:00", color = IMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
-        if (playing && playTo > playFrom) YtPlayer(song.id, Modifier.padding(top = 8.dp).fillMaxWidth().height(64.dp).clip(RoundedCornerShape(12.dp)), playFrom, playTo)
+        if (playing && playTo > playFrom) { if (song.src == "au") AuClipPreview(song.id, playFrom, playTo) else YtPlayer(song.id, Modifier.padding(top = 8.dp).fillMaxWidth().height(64.dp).clip(RoundedCornerShape(12.dp)), playFrom, playTo) }
         TextButton(onClick = { playing = !playing }, enabled = enabled) { Text(if (playing) "Stop preview" else "Play preview", color = ICyan, fontSize = 12.sp) }
         Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFFF0033), IPurple, ICyan))).clickable(enabled = enabled) { onPublish() }, contentAlignment = Alignment.Center) {
             if (posting) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))

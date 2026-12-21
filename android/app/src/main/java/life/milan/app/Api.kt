@@ -82,6 +82,7 @@ object Api {
     }
 
     private fun parsePost(p: JSONObject): Post {
+        p.optJSONObject("song")?.let { sg -> SongSrc.put(p.optString("id"), sg.optString("src")) }
         p.optJSONObject("song")?.let { sg -> SongClip.put(p.optString("id"), sg.optInt("start"), sg.optInt("end").takeIf { it > sg.optInt("start") } ?: (if (sg.optInt("dur") > 0) sg.optInt("start") + sg.optInt("dur") else 0)) }
         val m = p.optJSONObject("media")
         val tg = p.optJSONArray("tags"); val tl = if (tg == null) emptyList() else (0 until tg.length()).map { tg.optString(it) }
@@ -336,6 +337,7 @@ object Api {
     fun musicYtThumb(id: String) = "$BASE/api/yt/thumb/" + enc(id)
     suspend fun musicYt(q: String): List<MTrack> = ytSearch(q).map { MTrack(it.id, it.title, it.channel, musicYtThumb(it.id), 0, "", "youtube") }
     suspend fun ytSearch(q: String): List<YtSong> { val a = JSONObject(call("/api/yt/search?q=" + enc(q))).optJSONArray("items") ?: JSONArray(); return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { YtSong(it.optString("id"), it.optString("title"), it.optString("channel")) }.filter { it.id.isNotEmpty() } }
+    suspend fun auSearch(q: String): List<YtSong> { val arr = JSONObject(call("/api/au/search?q=" + enc(q))).optJSONArray("items") ?: JSONArray(); return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.map { YtSong(it.optString("id"), it.optString("title"), it.optString("channel"), src = "au", len = it.optInt("duration")) } }
     suspend fun ytLen(id: String): Int = try { JSONObject(call("/api/yt/len/" + enc(id))).optInt("seconds") } catch (e: Exception) { 0 }
     suspend fun setSong(postId: String, s: YtSong?) { call("/api/posts/" + enc(postId) + "/song", "PUT", JSONObject().put("song", s?.json() ?: JSONObject.NULL)) }
 
