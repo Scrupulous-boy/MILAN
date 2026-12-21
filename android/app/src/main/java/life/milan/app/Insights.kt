@@ -315,6 +315,13 @@ fun FilterSheet(onClose: () -> Unit) {
             }
             if (src != null) {
                 ComposerSongRow()
+                val song = SongPick.pending.value
+                if (song != null) {
+                    var playSong by remember(song.id) { mutableStateOf(true) }
+                    LaunchedEffect(song.id) { SongPlayer.now.value = null }
+                    if (playSong) YtPlayer(song.id, Modifier.padding(top = 8.dp).fillMaxWidth().height(96.dp).clip(RoundedCornerShape(12.dp)))
+                    TextButton(onClick = { playSong = !playSong }, enabled = !posting) { Text(if (playSong) "Stop song" else "Play song", color = ICyan, fontSize = 12.sp) }
+                }
                 Box(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 12.dp, vertical = 10.dp)) {
                     if (caption.isEmpty()) Text("Write a caption (optional)", color = IMuted, fontSize = 13.sp)
                     BasicTextField(value = caption, onValueChange = { if (it.length <= 2000) caption = it }, enabled = !posting, textStyle = TextStyle(color = Color.White, fontSize = 13.sp), cursorBrush = SolidColor(ICyan), maxLines = 3, modifier = Modifier.fillMaxWidth())
