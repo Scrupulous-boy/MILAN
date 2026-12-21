@@ -42,6 +42,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -243,12 +246,26 @@ fun MilanBottomBar(tab: Int, me: Me?, onTab: (Int) -> Unit) {
     MilanNavBar(tab, me, onTab)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
     val ctx = LocalContext.current
     val activeNow by rememberUpdatedState(active)
     var reels by remember { mutableStateOf<List<Post>>(emptyList()) }
     var err by remember { mutableStateOf("") }
+    var pullBusy by remember { mutableStateOf(false) }
+    val pullState = rememberPullToRefreshState()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    LaunchedEffect(pullBusy) {
+        if (pullBusy) {
+            val before = reels
+            FeedNav.refresh.intValue++
+            val t0 = System.currentTimeMillis()
+            delay(600)
+            while (reels === before && System.currentTimeMillis() - t0 < 6000) delay(100)
+            pullBusy = false
+        }
+    }
     var muted by remember { mutableStateOf(false) }
     var commentFor by remember { mutableStateOf<String?>(null) }
     var moreFor by remember { mutableStateOf<Post?>(null) }
@@ -288,6 +305,9 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
         if (reels.isEmpty()) {
             Text(if (err.isNotEmpty()) err else "Loading reels...", color = Muted, modifier = Modifier.align(Alignment.Center))
         } else {
+            PullToRefreshBox(isRefreshing = pullBusy, onRefresh = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); pullBusy = true }, modifier = Modifier.fillMaxSize(), state = pullState, indicator = {
+                PullToRefreshDefaults.Indicator(state = pullState, isRefreshing = pullBusy, modifier = Modifier.align(Alignment.TopCenter), containerColor = Color(0xFF1A1530), color = Color(0xFF22D3EE))
+            }) {
             VerticalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
                 val p = reels[page]
                 val scope = rememberCoroutineScope()
@@ -351,6 +371,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                         }
                     }
                 }
+            }
             }
         }
         commentFor?.let { id -> CommentsSheet(id) { commentFor = null } }
