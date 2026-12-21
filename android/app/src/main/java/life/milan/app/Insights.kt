@@ -290,7 +290,7 @@ fun FilterSheet(onClose: () -> Unit) {
         }
     }
     Dialog(onDismissRequest = { if (!posting) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.92f).clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(Color(0xFF1C1440), Color(0xFF0E1230), Color(0xFF070914)))).border(1.dp, Brush.linearGradient(listOf(Color(0x66A78BFA), Color(0x4422D3EE), Color(0x22FFFFFF))), RoundedCornerShape(28.dp)).padding(18.dp)) {
+        Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.92f).clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(Color(0xFF1C1440), Color(0xFF0E1230), Color(0xFF070914)))).border(1.dp, Brush.linearGradient(listOf(Color(0x66A78BFA), Color(0x4422D3EE), Color(0x22FFFFFF))), RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState()).padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Style Filter", fontSize = 24.sp, fontWeight = FontWeight.Black, style = TextStyle(brush = Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFC4B5FD), Color(0xFF22D3EE)))))
@@ -298,7 +298,7 @@ fun FilterSheet(onClose: () -> Unit) {
                 }
                 TextButton(onClick = { if (!posting) onClose() }) { Text("Close", color = ICyan) }
             }
-            Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 10.dp).clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0x1AFFFFFF), Color(0x08FFFFFF)))).border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(22.dp)).clickable(enabled = !posting && !loading) { pick.launch("image/*") }, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(if (src == null) 380.dp else 300.dp).padding(vertical = 10.dp).clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0x1AFFFFFF), Color(0x08FFFFFF)))).border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(22.dp)).clickable(enabled = !posting && !loading) { pick.launch("image/*") }, contentAlignment = Alignment.Center) {
                 val b = shown
                 if (loading) CircularProgressIndicator(color = ICyan)
                 else if (b != null) Image(b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
@@ -318,7 +318,7 @@ fun FilterSheet(onClose: () -> Unit) {
             if (src != null) {
                 ComposerSongRow()
                 val song = SongPick.pending.value
-                if (song != null) SongClipEditor(song, !posting)
+                if (song != null) SongClipEditor(song, !posting, posting) { post() }
                 Box(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 12.dp, vertical = 10.dp)) {
                     if (caption.isEmpty()) Text("Write a caption (optional)", color = IMuted, fontSize = 13.sp)
                     BasicTextField(value = caption, onValueChange = { if (it.length <= 2000) caption = it }, enabled = !posting, textStyle = TextStyle(color = Color.White, fontSize = 13.sp), cursorBrush = SolidColor(ICyan), maxLines = 3, modifier = Modifier.fillMaxWidth())
@@ -348,7 +348,7 @@ fun FilterSheet(onClose: () -> Unit) {
                     if (saving) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp)) else Text("Save", color = Color.White, fontSize = 13.sp)
                 }
                 Button(onClick = { post() }, enabled = shown != null && !posting, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = IPurple)) {
-                    if (posting) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp)) else Text("Post", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    if (posting) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp)) else Text("Publish", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -375,7 +375,7 @@ private fun ClipRow(label: String, sec: Int, enabled: Boolean, minus: () -> Unit
 }
 
 @Composable
-private fun SongClipEditor(song: YtSong, enabled: Boolean) {
+private fun SongClipEditor(song: YtSong, enabled: Boolean, posting: Boolean, onPublish: () -> Unit) {
     var len by remember(song.id) { mutableStateOf(-1) }
     val total = if (len > 0) len else 600
     var a by remember(song.id) { mutableStateOf(song.start.toFloat()) }
@@ -419,5 +419,9 @@ private fun SongClipEditor(song: YtSong, enabled: Boolean) {
         Text(if (len > 0) "Song length " + mmss(len) else if (len < 0) "Reading song length..." else "Song length unknown, up to 10:00", color = IMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
         if (playing && playTo > playFrom) YtPlayer(song.id, Modifier.padding(top = 8.dp).fillMaxWidth().height(64.dp).clip(RoundedCornerShape(12.dp)), playFrom, playTo)
         TextButton(onClick = { playing = !playing }, enabled = enabled) { Text(if (playing) "Stop preview" else "Play preview", color = ICyan, fontSize = 12.sp) }
+        Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFFF0033), IPurple, ICyan))).clickable(enabled = enabled) { onPublish() }, contentAlignment = Alignment.Center) {
+            if (posting) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+            else Text("Publish   " + mmss(st) + " - " + mmss(en), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
