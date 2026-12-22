@@ -4,7 +4,7 @@ Layer 1 (scan): reads every line of MILAN's code and the recent server logs and 
 Layer 2 (fix): sends one real red mark to DeepSeek V3.2 on Amazon Bedrock, applies the smallest
 edit, and keeps it only if the error is gone and no new error appears. Features are never added.
 A hard daily budget stops all model calls once it is reached."""
-import os, re, json, subprocess, hashlib, argparse, time, tempfile, shutil, difflib
+import os, re, json, subprocess, hashlib, argparse, time, tempfile, shutil, difflib, base64, urllib.request, urllib.error, urllib.parse
 from html.parser import HTMLParser
 from datetime import datetime, timezone, timedelta
 
@@ -421,16 +421,200 @@ def selftest():
     finally:
         shutil.rmtree(wt, ignore_errors=True)
 
+# ---------------- layer 3: pull requests on GitHub ----------------
+
+CFG = os.path.expanduser("~/.config/milan-fixer")
+MAX_PRS = 2
+SEEN_DAYS = 7
+
+def gh_env():
+    d = {}
+    with open(os.path.join(CFG, "app.env")) as h:
+        for l in h:
+            if "=" in l:
+                k, v = l.strip().split("=", 1)
+                d[k] = v
+    return d
+
+def b64u(b):
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+def gh_api(method, path, body=None, token=None, auth=None):
+    req = urllib.request.Request("https://api.github.com" + path, method=method,
+                                 data=json.dumps(body).encode() if body is not None else None)
+    req.add_header("Accept", "application/vnd.github+json")
+    req.add_header("X-GitHub-Api-Version", "2022-11-28")
+    req.add_header("User-Agent", "milan-fixer")
+    req.add_header("Authorization", auth or ("token " + token))
+    if body is not None:
+        req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            t = r.read().decode()
+            return json.loads(t) if t.strip() else {}
+    except urllib.error.HTTPError as e:
+        raise RuntimeError("GitHub %s %s failed: %d %s" % (method, path.split("?")[0], e.code, clean(e.read().decode("utf-8", "replace"))[:200]))
+
+def gh_token():
+    e = gh_env()
+    now = int(time.time())
+    h = b64u(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
+    p = b64u(json.dumps({"iat": now - 60, "exp": now + 540, "iss": e["APP_ID"]}).encode())
+    sig = subprocess.run(["openssl", "dgst", "-sha256", "-sign", os.path.join(CFG, "app.pem")],
+                         input=(h + "." + p).encode(), capture_output=True, check=True).stdout
+    d = gh_api("POST", "/app/installations/%s/access_tokens" % e["INSTALLATION_ID"], auth="Bearer " + h + "." + p + "." + b64u(sig))
+    return d["token"], e["REPO"]
+
+def seen_load():
+    try:
+        with open(os.path.join(STATE, "seen.json")) as h:
+            return json.load(h)
+    except Exception:
+        return {}
+
+def seen_save(s):
+    os.makedirs(STATE, exist_ok=True)
+    with open(os.path.join(STATE, "seen.json"), "w") as h:
+        json.dump(s, h, indent=1)
+
+def open_pr(tok, repo, f, rel, new_text, res, base_sha, draft=False, title=None):
+    branch = "agent/fix-%s" % f["fp"]
+    gh_api("POST", "/repos/%s/git/refs" % repo, {"ref": "refs/heads/" + branch, "sha": base_sha}, token=tok)
+    body = {"message": "milan-fixer: fix %s error in %s" % (f["kind"], rel), "branch": branch,
+            "content": base64.b64encode(new_text.encode("utf-8")).decode()}
+    try:
+        cur = gh_api("GET", "/repos/%s/contents/%s?ref=%s" % (repo, urllib.parse.quote(rel), urllib.parse.quote(branch, safe="")), token=tok)
+        body["sha"] = cur["sha"]
+    except RuntimeError as e:
+        if " 404 " not in str(e):
+            raise
+    gh_api("PUT", "/repos/%s/contents/%s" % (repo, urllib.parse.quote(rel)), body, token=tok)
+    where = ("%s:%d" % (rel, f["line"])) if f["line"] else rel
+    src = ("server log, seen %d times" % f["count"]) if f["kind"] == "backend-log" else "code scan"
+    text = "\n".join([
+        "**What was wrong**", "", "`[%s] %s` %s (found by %s)" % (f["kind"], where, f["msg"], src), "",
+        "**What changed**", "", res["explain"], "", "```diff", res["diff"].rstrip(), "```", "",
+        "**Checks passed before this PR was opened**", "",
+        "- The reported error is gone when the file is checked again",
+        "- No new error appeared in the file",
+        "- No risky code was added (scripts, external URLs, eval, innerHTML, network calls, env access)",
+        "- Only the lines needed for this fix were changed", "",
+        "Opened by milan-fixer. It only fixes errors, never adds features, and cannot merge on its own. Approve to merge, or close to reject."])
+    return gh_api("POST", "/repos/%s/pulls" % repo, {"title": title or ("Fix %s error in %s" % (f["kind"], rel.rsplit("/", 1)[-1])),
+                  "head": branch, "base": "main", "body": text, "draft": draft}, token=tok)
+
+def enable_automerge(tok, pr):
+    q = {"query": "mutation($id:ID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:SQUASH}){clientMutationId}}",
+         "variables": {"id": pr["node_id"]}}
+    d = gh_api("POST", "/graphql", q, token=tok)
+    if d.get("errors"):
+        raise RuntimeError(clean(d["errors"][0].get("message", ""))[:200])
+
+def eligible(found):
+    out = []
+    for x in found:
+        if not x["file"] or not x["file"].startswith(SCOPE) or ext_of(x["file"]) not in CHECK_EXT:
+            continue
+        if x["kind"] in CODE_KINDS or (x["kind"] == "backend-log" and x["count"] >= 3 and x["line"] > 0):
+            out.append(x)
+    return out
+
+def run(hours, max_prs=MAX_PRS):
+    found = scan(hours)
+    seen, now = seen_load(), int(time.time())
+    todo = [x for x in eligible(found) if now - seen.get(x["fp"], {}).get("at", 0) > SEEN_DAYS * 86400]
+    if not todo:
+        print("NOTHING TO FIX: no new red marks that need a code change")
+        return 0
+    tok, repo = gh_token()
+    base = gh_api("GET", "/repos/%s/git/ref/heads/main" % repo, token=tok)["object"]["sha"]
+    head = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    if base != head:
+        print("WAIT: server code (%s) and GitHub main (%s) differ, no PR this hour" % (head[:7], base[:7]))
+        return 0
+    opened = 0
+    for f in todo:
+        if opened >= max_prs:
+            break
+        tmp = tempfile.mkdtemp(prefix="milan-fixer-run-")
+        try:
+            rel = f["file"]
+            os.makedirs(os.path.join(tmp, os.path.dirname(rel)), exist_ok=True)
+            shutil.copy2(os.path.join(ROOT, rel), os.path.join(tmp, rel))
+            try:
+                res = fix_one(tmp, f)
+            except RuntimeError as e:
+                print("STOPPED: " + str(e))
+                break
+            seen[f["fp"]] = {"at": now, "file": rel, "ok": res["ok"]}
+            if not res["ok"]:
+                print("NO PR for %s:%d, %s" % (rel, f["line"], res["reason"]))
+                continue
+            with open(os.path.join(tmp, rel), encoding="utf-8") as h:
+                new = h.read()
+            pr = open_pr(tok, repo, f, rel, new, res, base)
+            seen[f["fp"]]["pr"] = pr.get("number")
+            try:
+                enable_automerge(tok, pr)
+                am = "merges itself after your approval"
+            except RuntimeError as e:
+                am = "auto-merge not enabled: %s" % str(e)[:80]
+            print("PR OPENED #%s: %s (%s)" % (pr.get("number"), pr.get("html_url"), am))
+            opened += 1
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+            seen_save(seen)
+    b, _ = budget()
+    print("COST TODAY: $%.4f of $%.2f (%d model calls)" % (b["usd"], DAILY_USD, b["calls"]))
+    return 0
+
+def prtest():
+    tok, repo = gh_token()
+    base = gh_api("GET", "/repos/%s/git/ref/heads/main" % repo, token=tok)["object"]["sha"]
+    tmp = tempfile.mkdtemp(prefix="milan-fixer-prtest-")
+    try:
+        rel = "ops/fixer/selftest/sample.js"
+        os.makedirs(os.path.join(tmp, os.path.dirname(rel)))
+        with open(os.path.join(tmp, rel), "w") as h:
+            h.write(SAMPLE)
+        found = code_findings(tmp, [rel])
+        if not found:
+            print("PRTEST STOP: planted bug not seen")
+            return 1
+        res = fix_one(tmp, found[0])
+        if not res["ok"]:
+            print("PRTEST FAILED: " + res["reason"])
+            return 1
+        with open(os.path.join(tmp, rel), encoding="utf-8") as h:
+            new = h.read()
+        f = dict(found[0])
+        f["fp"] = "selftest-" + time.strftime("%Y%m%d-%H%M%S")
+        pr = open_pr(tok, repo, f, rel, new, res, base, draft=True, title="[selftest] milan-fixer pull request test, please close")
+        print("TEST PR OPENED (draft, safe to close) #%s: %s" % (pr.get("number"), pr.get("html_url")))
+        b, _ = budget()
+        print("COST TODAY: $%.4f of $%.2f (%d model calls)" % (b["usd"], DAILY_USD, b["calls"]))
+        return 0
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="milan-fixer")
     sub = ap.add_subparsers(dest="cmd")
     s = sub.add_parser("scan")
     s.add_argument("--hours", type=int, default=1)
     sub.add_parser("selftest")
+    r = sub.add_parser("run")
+    r.add_argument("--hours", type=int, default=1)
+    r.add_argument("--max-prs", type=int, default=MAX_PRS)
+    sub.add_parser("prtest")
     a = ap.parse_args()
     if a.cmd == "scan":
         scan(a.hours)
     elif a.cmd == "selftest":
         raise SystemExit(selftest())
+    elif a.cmd == "run":
+        raise SystemExit(run(a.hours, a.max_prs))
+    elif a.cmd == "prtest":
+        raise SystemExit(prtest())
     else:
         ap.print_help()
