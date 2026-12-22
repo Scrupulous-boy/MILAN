@@ -589,6 +589,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       + 'window.milanPause=function(){try{if(ready)P.pauseVideo();}catch(e){}};'
       + 'window.milanMute=function(m){mute=!!m;try{if(ready){if(mute)P.mute();else P.unMute();}}catch(e){}};'
       + 'window.milanToggle=function(){try{if(ready){if(P.getPlayerState()===1)P.pauseVideo();else P.playVideo();}}catch(e){}};'
+      + 'window.milanSeek=function(s){try{if(ready)P.seekTo(Math.max(0,Number(s)||0),true);}catch(e){}};window.milanTime=function(){try{if(ready)return [P.getCurrentTime()||0,P.getDuration()||0,P.getPlayerState()].join(",");}catch(e){}return "";};'
       + 'function onYouTubeIframeAPIReady(){P=new YT.Player("p",{host:"https://www.youtube-nocookie.com",width:"100%",height:"100%",playerVars:{autoplay:1,playsinline:1,rel:0,modestbranding:1,controls:0},events:{onReady:function(){ready=true;if(mute)P.mute();if(pend)P.loadVideoById(pend);},onStateChange:function(e){if(e.data===0)P.playVideo();}}});}</script>'
       + '<script src="https://www.youtube.com/iframe_api"></script></body></html>');
   });

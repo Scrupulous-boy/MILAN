@@ -94,6 +94,18 @@ object YtBridge {
     }
     fun toggle() { if (loaded) web?.evaluateJavascript("milanToggle()", null) }
     fun pause() { if (loaded) web?.evaluateJavascript("milanPause()", null) }
+    fun seek(sec: Long) { if (loaded) web?.evaluateJavascript("milanSeek(" + sec + ")", null) }
+    fun poll(cb: (Long, Long, Int) -> Unit) {
+        val w = web ?: return
+        if (!loaded) return
+        w.evaluateJavascript("(window.milanTime?milanTime():'')") { r ->
+            val parts = (r ?: "").trim('"').split(",")
+            if (parts.size == 3) {
+                val c = parts[0].toDoubleOrNull(); val d = parts[1].toDoubleOrNull(); val s = parts[2].trim().toIntOrNull()
+                if (c != null && d != null && s != null) cb((c * 1000).toLong(), (d * 1000).toLong(), s)
+            }
+        }
+    }
 }
 
 object MusicPlayer {
@@ -175,8 +187,14 @@ object MusicPlayer {
     }
     fun stopYt() { if (now.value?.src == "youtube") { YtBridge.pause(); now.value = null; playing.value = false } }
     fun pause() { p?.pause(); if (now.value?.src == "youtube") { YtBridge.pause(); playing.value = false } }
-    fun seek(f: Float) { val x = p ?: return; val d = x.duration; if (d > 0) x.seekTo((d * f).toLong()) }
-    fun tick() { val x = p ?: return; if (now.value?.src == "youtube") return; pos.longValue = x.currentPosition; if (x.duration > 0) dur.longValue = x.duration }
+    fun seek(f: Float) {
+        if (now.value?.src == "youtube") { val d = dur.longValue; if (d > 0) { val ms = (d * f).toLong(); pos.longValue = ms; YtBridge.seek(ms / 1000) }; return }
+        val x = p ?: return; val d = x.duration; if (d > 0) { val ms = (d * f).toLong(); x.seekTo(ms); pos.longValue = ms }
+    }
+    fun tick() {
+        if (now.value?.src == "youtube") { YtBridge.poll { c, d, s -> pos.longValue = c; if (d > 0) dur.longValue = d; if (s == 1) playing.value = true else if (s == 2) playing.value = false }; return }
+        val x = p ?: return; pos.longValue = x.currentPosition; if (x.duration > 0) dur.longValue = x.duration
+    }
 }
 
 private val MAccent = Color(0xFFA78BFA)
@@ -354,6 +372,7 @@ private fun NowBar(t: MTrack, list: List<MTrack>) {
     val p = MusicPlayer.pos.longValue
     val e = MusicPlayer.error.value
     val on = MusicPlayer.playing.value
+    var drag by remember(t.id) { mutableStateOf<Float?>(null) }
     val sq = with(LocalDensity.current) { maxOf(64.dp, 201.toDp()) }
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)
         .clip(RoundedCornerShape(24.dp))
@@ -384,11 +403,12 @@ private fun NowBar(t: MTrack, list: List<MTrack>) {
             IconButton(onClick = { MusicPlayer.step(ctx, list, 1) }) { Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(30.dp)) }
             Spacer(Modifier.size(48.dp))
         }
-        if (!yt) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(fmt(p), color = MDim, fontSize = 11.sp)
-            Slider(value = if (d > 0) (p.toFloat() / d).coerceIn(0f, 1f) else 0f, onValueChange = { MusicPlayer.seek(it) },
-                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = MAccent, inactiveTrackColor = Color(0x33FFFFFF)), modifier = Modifier.weight(1f).padding(horizontal = 8.dp).height(24.dp))
-            Text(fmt(d), color = MDim, fontSize = 11.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(fmt(drag?.let { (it * d).toLong() } ?: p), color = MDim, fontSize = 11.sp)
+            Slider(value = drag ?: (if (d > 0) (p.toFloat() / d).coerceIn(0f, 1f) else 0f), enabled = d > 0,
+                onValueChange = { drag = it }, onValueChangeFinished = { drag?.let { MusicPlayer.seek(it) }; drag = null },
+                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = if (yt) MYt else MAccent, inactiveTrackColor = Color(0x33FFFFFF)), modifier = Modifier.weight(1f).padding(horizontal = 8.dp).height(24.dp))
+            Text(if (d > 0) fmt(d) else "--:--", color = MDim, fontSize = 11.sp)
         }
     }
 }
