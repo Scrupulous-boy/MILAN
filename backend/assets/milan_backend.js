@@ -7,6 +7,8 @@ var mysql = require("mysql2/promise");
 var crypto = require("crypto");
 var app = express();
 /* MILAN-VISIBILITY: robots.txt with sitemaps, llms.txt for AI assistants, IndexNow key */
+/* MILAN-NOINDEX-AUTO: auto-generated live/city/country pages stay open but are kept out of search results */
+app.use(function (req, res, next) { if (/^\/(live|city|country)(\/|$)/.test(req.path)) res.set("X-Robots-Tag", "noindex, follow"); next(); });
 app.get("/robots.txt", function (req, res) { res.type("text/plain").set("Cache-Control", "public, max-age=3600").sendFile(require("path").join(__dirname, "../../frontend/robots.txt")); });
 app.get("/llms.txt", function (req, res) { res.type("text/plain").set("Cache-Control", "public, max-age=3600").sendFile(require("path").join(__dirname, "../../frontend/llms.txt")); });
 app.get("/427264f9f0f3467c2c35b97dd6752780.txt", function (req, res) { res.type("text/plain").send("427264f9f0f3467c2c35b97dd6752780"); });
