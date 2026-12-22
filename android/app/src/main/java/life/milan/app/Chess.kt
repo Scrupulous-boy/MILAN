@@ -224,6 +224,41 @@ private fun chBest(p: ChessPos, level: Int): ChessMove? {
     return pool[Random.nextInt(pool.size)].first
 }
 
+/* MILAN-CHESS-SOUND: a short wooden "tak" on every move and a deeper one on captures, made on the phone (no audio file) */
+private object ChessSound {
+    private var move: android.media.AudioTrack? = null
+    private var cap: android.media.AudioTrack? = null
+    var on = true
+    private fun make(freq: Double, ms: Int, gain: Double, noise: Double): android.media.AudioTrack? = try {
+        val rate = 44100
+        val n = rate * ms / 1000
+        val pcm = ShortArray(n)
+        val rnd = java.util.Random(7)
+        for (i in 0 until n) {
+            val s = i.toDouble() / rate
+            val body = (Math.sin(2 * Math.PI * freq * s) * 0.6 + Math.sin(2 * Math.PI * freq * 2.3 * s) * 0.25) * Math.exp(-s * 90.0)
+            val click = (rnd.nextDouble() * 2 - 1) * noise * Math.exp(-s * 400.0)
+            pcm[i] = ((body + click) * gain * 32767).coerceIn(-32767.0, 32767.0).toInt().toShort()
+        }
+        val at = android.media.AudioTrack.Builder()
+            .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_GAME).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            .setAudioFormat(android.media.AudioFormat.Builder().setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+            .setTransferMode(android.media.AudioTrack.MODE_STATIC).setBufferSizeInBytes(n * 2).build()
+        at.write(pcm, 0, n)
+        at
+    } catch (e: Exception) { null }
+    fun play(capture: Boolean) {
+        if (!on) return
+        try {
+            val tr = if (capture) (cap ?: make(520.0, 90, 0.9, 0.5).also { cap = it }) else (move ?: make(780.0, 60, 0.7, 0.35).also { move = it })
+            if (tr == null) return
+            try { tr.stop() } catch (e: Exception) { }
+            tr.reloadStaticData()
+            tr.play()
+        } catch (e: Exception) { }
+    }
+}
+
 @Composable
 fun MilanGamesScreen(onClose: () -> Unit) {
     var game by remember { mutableStateOf(false) }
@@ -295,7 +330,8 @@ private fun ChessGame(vsAi: Boolean, level: Int, onBack: () -> Unit) {
     val legal = remember(pos) { chLegal(pos) }
     val st = remember(pos, legal) { chStatus(pos, legal) }
     val check = remember(pos) { chInCheck(pos) }
-    fun play(m: ChessMove) { hist.add(pos); last = m; sel = -1; promo = null; pos = chMake(pos, m) }
+    var sound by remember { mutableStateOf(ChessSound.on) }
+    fun play(m: ChessMove) { ChessSound.play(pos.b[m.to] != 0 || (abs(pos.b[m.from]) == 1 && m.to == pos.ep)); hist.add(pos); last = m; sel = -1; promo = null; pos = chMake(pos, m) }
     LaunchedEffect(pos) {
         if (vsAi && pos.side == -1 && st == 0) {
             val here = pos
@@ -337,6 +373,7 @@ private fun ChessGame(vsAi: Boolean, level: Int, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
             Text("Chess", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(if (sound) "Sound on" else "Sound off", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 8.dp).clip(RoundedCornerShape(12.dp)).background(if (sound) Color(0x337C3AED) else Color(0x1AFFFFFF)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp)).clickable { sound = !sound; ChessSound.on = sound }.padding(horizontal = 10.dp, vertical = 5.dp))
             Text(if (vsAi) "vs MILAN, " + (when (level) { 1 -> "Easy"; 2 -> "Medium"; else -> "Hard" }) else "2 Players", color = Color(0xFFC4B5FD), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 12.dp))
         }
         Text(msg, color = if (st != 0) Color(0xFFF5D0A9) else if (check) Color(0xFFFF8FA3) else Color.White, fontSize = if (st != 0) 18.sp else 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
