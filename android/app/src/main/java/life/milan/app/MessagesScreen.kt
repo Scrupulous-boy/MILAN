@@ -79,7 +79,7 @@ fun ConversationList(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
     var searching by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
-        while (true) {
+        while (true) { AppFg.awaitOn();
             try { convs = Api.chatConversations(); err = "" }
             catch (e: AuthException) { onAuthFail(); return@LaunchedEffect }
             catch (e: Exception) { if (convs == null) err = niceErr(e, "Could not load chats.") }
@@ -159,7 +159,7 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
     }
     LaunchedEffect(did) {
         var tick = 0
-        while (true) {
+        while (true) { AppFg.awaitOn();
             try {
                 val last = if (tick % 5 == 0) null else msgs.lastOrNull { !it.pending }?.sentAt
                 merge(Api.chatMessages(did, last))

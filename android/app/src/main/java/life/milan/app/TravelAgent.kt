@@ -164,7 +164,7 @@ fun TravelAgentScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         try { cur = JSONObject(Api.travelGet()).optJSONObject("current") } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { err = niceErr(e, "Travel Agent could not load.") }
     }
-    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    LaunchedEffect(Unit) { while (true) { AppFg.awaitOn(); now = System.currentTimeMillis(); delay(1000) } }
 
     DisposableEffect(tracking, hasLoc) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager

@@ -83,6 +83,9 @@ val Muted = Color(0xFF94A3B8)
 val Card = Color(0xFF1A1D2E)
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() { super.onStart(); AppFg.on = true }
+    override fun onStop() { AppFg.on = false; super.onStop() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); DpNav.load(this)
         window.statusBarColor = 0xFF090B14.toInt()
@@ -425,3 +428,9 @@ fun UpdateCheck() {
 }
 
 object RefreshNav { val tick = androidx.compose.runtime.mutableIntStateOf(0) }
+
+/* MILAN-FG: true while MILAN is on screen. Polling and frame loops wait here, so nothing runs while the app is in the background. */
+object AppFg {
+    @Volatile var on = true
+    suspend fun awaitOn() { while (!on) kotlinx.coroutines.delay(400) }
+}

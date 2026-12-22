@@ -36,7 +36,7 @@ fun StorageAlert() {
     var kind by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         delay(5000)
-        while (true) {
+        while (true) { AppFg.awaitOn();
             if (!StorageNav.open.value && info == null) {
                 try {
                     val i = fetchStorage()

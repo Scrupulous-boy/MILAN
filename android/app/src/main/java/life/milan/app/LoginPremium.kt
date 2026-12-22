@@ -343,7 +343,7 @@ private fun LoginFx(taps: List<Pair<Offset, Long>>) {
     val drift by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
     var frame by remember { mutableLongStateOf(0L) }
     val ps = remember { mutableListOf<LxP>() }
-    LaunchedEffect(Unit) { while (true) { withFrameNanos { frame = it } } }
+    LaunchedEffect(Unit) { while (true) { AppFg.awaitOn(); withFrameNanos { frame = it } } }
     Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
             val f = frame
