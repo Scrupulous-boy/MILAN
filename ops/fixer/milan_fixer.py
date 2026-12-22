@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""milan-fixer, layer 1: reads every line of MILAN's code and the recent server logs and lists
-red marks (JS syntax errors, broken JSON, HTML structure errors, CSS brace errors, backend
-crashes, 5xx responses). Read-only: it changes nothing and calls no AI."""
-import os, re, json, subprocess, hashlib, argparse, time
+"""milan-fixer: MILAN Life's code repair agent.
+Layer 1 (scan): reads every line of MILAN's code and the recent server logs and lists red marks.
+Layer 2 (fix): sends one real red mark to DeepSeek V3.2 on Amazon Bedrock, applies the smallest
+edit, and keeps it only if the error is gone and no new error appears. Features are never added.
+A hard daily budget stops all model calls once it is reached."""
+import os, re, json, subprocess, hashlib, argparse, time, tempfile, shutil, difflib
 from html.parser import HTMLParser
 from datetime import datetime, timezone, timedelta
 
@@ -14,6 +16,12 @@ SKIP = re.compile(r"(^|/)(node_modules|vendor|build|dist|\.gradle|\.idea)/|\.min
 CONTAINERS = {"div", "section", "main", "header", "footer", "nav", "article", "aside", "form",
               "ul", "ol", "table", "button", "select", "textarea", "label"}
 CODE_KINDS = ("js", "json", "html", "css")
+READ_EXT = ("js", "mjs", "cjs", "html", "htm", "css", "json", "kt", "kts", "xml", "py")
+CHECK_EXT = ("js", "mjs", "cjs", "html", "htm", "css", "json")
+TRANSIENT = re.compile(r"ECONNREFUSED|ETIMEDOUT|ECONNRESET|EAI_AGAIN|socket hang up", re.I)
+MODEL, REGION = "deepseek.v3.2", "ap-southeast-2"
+PRICE_IN, PRICE_OUT = 0.6386, 1.9055   # USD per 1M tokens, DeepSeek V3.2 on Bedrock, Sydney
+DAILY_USD = float(os.environ.get("MILAN_FIXER_DAILY_USD", "0.50"))
 
 def clean(s):
     s = " ".join(str(s).split())
@@ -27,14 +35,19 @@ def finding(kind, file, line, msg, sev="error", count=1):
     return {"kind": kind, "file": file, "line": int(line or 0), "msg": msg, "sev": sev,
             "count": count, "fp": hashlib.sha1(key.encode()).hexdigest()[:12]}
 
-def tracked():
-    out = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], capture_output=True, text=True, check=True).stdout
-    return sorted(f for f in out.split("\0") if f.startswith(SCOPE) and not SKIP.search(f)
-                  and os.path.isfile(os.path.join(ROOT, f)))
+def ext_of(f):
+    b = f.rsplit("/", 1)[-1]
+    return b.rsplit(".", 1)[-1].lower() if "." in b else ""
 
-def read(f):
-    with open(os.path.join(ROOT, f), encoding="utf-8", errors="replace") as h:
-        return h.read()
+def tracked(root=ROOT):
+    out = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True, text=True, check=True).stdout
+    return sorted(f for f in out.split("\0") if f.startswith(SCOPE) and not SKIP.search(f)
+                  and os.path.isfile(os.path.join(root, f)))
+
+def read(root, f):
+    with open(os.path.join(root, f), encoding="utf-8", errors="replace") as h:
+        t = h.read()
+    return t[1:] if t.startswith("\ufeff") else t
 
 def sh(cmd, timeout=90):
     try:
@@ -130,59 +143,13 @@ def js_check(items):
         raise RuntimeError("jscheck failed: " + r.stderr[-300:])
     return [finding("js", e["file"], e["line"], e["msg"]) for e in json.loads(r.stdout or "[]")]
 
-def backend_logs(hours):
-    lines = sh("sudo -n journalctl -u milan --since '-%dh' -o cat --no-pager 2>/dev/null | tail -n 20000" % hours).splitlines()
-    err = re.compile(r"\b(TypeError|ReferenceError|SyntaxError|RangeError|Unhandled|uncaught|ER_[A-Z_]+|ECONNREFUSED|ETIMEDOUT|EADDRINUSE|FATAL)\b|Error:", re.I)
-    loc = re.compile(re.escape(ROOT) + r"/((?:backend|frontend)/[^:)\s]+):(\d+)")
-    groups = {}
-    for i, l in enumerate(lines):
-        if not err.search(l) or l.lstrip().startswith("at "):
+def code_findings(root, files):
+    found, js = [], []
+    for f in files:
+        ext = ext_of(f)
+        if ext not in CHECK_EXT:
             continue
-        file, ln = "", 0
-        for nxt in [l] + lines[i + 1:i + 8]:
-            m = loc.search(nxt)
-            if m:
-                file, ln = m.group(1), int(m.group(2))
-                break
-        key = (file, re.sub(r"\d+", "#", l.strip())[:140])
-        g = groups.setdefault(key, [file, ln, l.strip(), 0])
-        g[3] += 1
-    return [finding("backend-log", f, ln, msg, count=c) for f, ln, msg, c in groups.values()], len(lines)
-
-MON = dict((m, i) for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), 1))
-
-def nginx_5xx(hours):
-    txt = sh("sudo -n tail -n 300000 /var/log/nginx/access.log 2>/dev/null").splitlines()
-    since = datetime.now(timezone.utc) - timedelta(hours=hours)
-    rx = re.compile(r'\[(\d{2})/(\w{3})/(\d{4}):(\d{2}):(\d{2}):(\d{2}) ([+-])(\d{2})(\d{2})\] "(\w+) (\S+)[^"]*" (\d{3})')
-    groups = {}
-    for l in txt:
-        m = rx.search(l)
-        if not m or int(m.group(12)) < 500:
-            continue
-        off = timedelta(hours=int(m.group(8)), minutes=int(m.group(9)))
-        tz = timezone(off if m.group(7) == "+" else -off)
-        t = datetime(int(m.group(3)), MON.get(m.group(2), 1), int(m.group(1)), int(m.group(4)), int(m.group(5)), int(m.group(6)), tzinfo=tz)
-        if t < since:
-            continue
-        k = (int(m.group(12)), m.group(11).split("?")[0][:120])
-        groups[k] = groups.get(k, 0) + 1
-    out = [finding("http-5xx", "", 0, "HTTP %d on %s" % (st, p), count=c) for (st, p), c in groups.items()]
-    return out, len(txt)
-
-def scan(hours):
-    t0 = time.time()
-    found, js, counts, lines, nfiles = [], [], {}, 0, 0
-    for f in tracked():
-        ext = f.rsplit(".", 1)[-1].lower() if "." in f.rsplit("/", 1)[-1] else ""
-        if ext not in ("js", "mjs", "cjs", "html", "htm", "css", "json", "kt", "kts", "xml", "py"):
-            continue
-        text = read(f)
-        if text.startswith("\ufeff"):
-            text = text[1:]
-        nfiles += 1
-        lines += text.count("\n") + 1
-        counts[ext] = counts.get(ext, 0) + 1
+        text = read(root, f)
         if ext in ("js", "mjs", "cjs"):
             code = ("//" + text[2:]) if text.startswith("#!") else text
             mod = ext == "mjs" or bool(re.search(r"^\s*(import\s+[\w{*'\"]|export\s)", code, re.M))
@@ -209,17 +176,70 @@ def scan(hours):
             found += css_check(f, text)
         elif ext == "json":
             found += json_check(f, text)
-    found += js_check(js)
+    return found + js_check(js)
+
+def backend_logs(hours):
+    lines = sh("sudo -n journalctl -u milan --since '-%dh' -o cat --no-pager 2>/dev/null | tail -n 20000" % hours).splitlines()
+    err = re.compile(r"\b(TypeError|ReferenceError|SyntaxError|RangeError|Unhandled|uncaught|ER_[A-Z_]+|ECONNREFUSED|ETIMEDOUT|EADDRINUSE|FATAL)\b|Error:", re.I)
+    loc = re.compile(re.escape(ROOT) + r"/((?:backend|frontend)/[^:)\s]+):(\d+)")
+    groups = {}
+    for i, l in enumerate(lines):
+        if not err.search(l) or l.lstrip().startswith("at "):
+            continue
+        file, ln = "", 0
+        for nxt in [l] + lines[i + 1:i + 8]:
+            m = loc.search(nxt)
+            if m:
+                file, ln = m.group(1), int(m.group(2))
+                break
+        key = (file, re.sub(r"\d+", "#", l.strip())[:140])
+        g = groups.setdefault(key, [file, ln, l.strip(), 0])
+        g[3] += 1
+    out, quiet = [], 0
+    for f, ln, msg, c in groups.values():
+        if TRANSIENT.search(msg) and c < 3:
+            quiet += 1
+            continue
+        out.append(finding("backend-log", f, ln, msg, count=c))
+    return out, len(lines), quiet
+
+MON = dict((m, i) for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), 1))
+
+def nginx_5xx(hours):
+    txt = sh("sudo -n tail -n 300000 /var/log/nginx/access.log 2>/dev/null").splitlines()
+    since = datetime.now(timezone.utc) - timedelta(hours=hours)
+    rx = re.compile(r'\[(\d{2})/(\w{3})/(\d{4}):(\d{2}):(\d{2}):(\d{2}) ([+-])(\d{2})(\d{2})\] "(\w+) (\S+)[^"]*" (\d{3})')
+    groups = {}
+    for l in txt:
+        m = rx.search(l)
+        if not m or int(m.group(12)) < 500:
+            continue
+        off = timedelta(hours=int(m.group(8)), minutes=int(m.group(9)))
+        tz = timezone(off if m.group(7) == "+" else -off)
+        t = datetime(int(m.group(3)), MON.get(m.group(2), 1), int(m.group(1)), int(m.group(4)), int(m.group(5)), int(m.group(6)), tzinfo=tz)
+        if t < since:
+            continue
+        k = (int(m.group(12)), m.group(11).split("?")[0][:120])
+        groups[k] = groups.get(k, 0) + 1
+    return [finding("http-5xx", "", 0, "HTTP %d on %s" % (st, p), count=c) for (st, p), c in groups.items()], len(txt)
+
+def scan(hours):
+    t0 = time.time()
+    files = [f for f in tracked() if ext_of(f) in READ_EXT]
+    counts, lines = {}, 0
+    for f in files:
+        lines += read(ROOT, f).count("\n") + 1
+        counts[ext_of(f)] = counts.get(ext_of(f), 0) + 1
+    found = code_findings(ROOT, files)
     secs = time.time() - t0
-    blog, nb = backend_logs(hours)
+    blog, nb, quiet = backend_logs(hours)
     hlog, nh = nginx_5xx(hours)
     found += blog + hlog
     os.makedirs(STATE, exist_ok=True)
     with open(os.path.join(STATE, "last_scan.json"), "w") as h:
-        json.dump({"at": int(time.time()), "hours": hours, "files": nfiles, "lines": lines, "findings": found}, h, indent=1)
-    print("READ: %d files, %d lines in %.1fs (%s)" % (nfiles, lines, secs, ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
-    print("CHECKED: %d JavaScript blocks; Kotlin is checked by the Android build in the next step" % len(js))
-    print("LOGS: %d backend log lines, %d nginx lines (last %dh)" % (nb, nh, hours))
+        json.dump({"at": int(time.time()), "hours": hours, "files": len(files), "lines": lines, "findings": found}, h, indent=1)
+    print("READ: %d files, %d lines in %.1fs (%s)" % (len(files), lines, secs, ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
+    print("LOGS: %d backend log lines, %d nginx lines (last %dh); %d one-off connection blips ignored" % (nb, nh, hours, quiet))
     kinds = {}
     for x in found:
         kinds[x["kind"]] = kinds.get(x["kind"], 0) + 1
@@ -228,16 +248,189 @@ def scan(hours):
     for x in order[:25]:
         where = ("%s:%d" % (x["file"], x["line"])) if x["file"] else "-"
         print("  [%s] %s  %s%s" % (x["kind"], where, x["msg"][:150], ("  (x%d)" % x["count"]) if x["count"] > 1 else ""))
-    if len(order) > 25:
-        print("  ... %d more in ops/fixer/state/last_scan.json" % (len(order) - 25))
+    return found
+
+# ---------------- layer 2: repair with DeepSeek ----------------
+
+SYSTEM = """You are milan-fixer, a careful code repair agent for the MILAN Life codebase.
+You fix exactly one reported error. Rules:
+1. Change as little as possible. Fix only the reported error. Do not refactor, rename, reformat or add features.
+2. Never add new scripts, external URLs, network calls, eval, innerHTML, dependencies, secrets or credentials.
+3. The file is shown with line numbers like "   12| code". Line numbers are not part of the file.
+4. Reply with JSON only, no other text:
+{"explain": "one or two sentences: what was wrong and what you changed", "edits": [{"search": "exact text copied from the file without line numbers, unique in the file, at most 15 lines", "replace": "corrected text"}]}
+5. If you are not confident the fix is correct and safe, reply {"explain": "why not", "edits": []}."""
+
+RISKY = [r"<script\b", r"\beval\s*\(", r"new\s+Function\b", r"\.innerHTML\b", r"https?://", r"\bchild_process\b",
+         r"process\.env\b", r"\brequire\s*\(", r"\bimport\s*\(", r"document\.write\b", r"\bfetch\s*\(", r"XMLHttpRequest"]
+
+def budget():
+    p = os.path.join(STATE, "budget.json")
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    try:
+        with open(p) as h:
+            b = json.load(h)
+    except Exception:
+        b = {}
+    if b.get("day") != today:
+        b = {"day": today, "usd": 0.0, "calls": 0}
+    return b, p
+
+def spend(b, p, tin, tout):
+    b["usd"] = round(b["usd"] + tin * PRICE_IN / 1e6 + tout * PRICE_OUT / 1e6, 6)
+    b["calls"] += 1
+    os.makedirs(STATE, exist_ok=True)
+    with open(p, "w") as h:
+        json.dump(b, h)
+
+def ask_model(system, user, max_tokens=2000):
+    b, p = budget()
+    if b["usd"] >= DAILY_USD:
+        raise RuntimeError("daily budget reached ($%.4f of $%.2f), no model call made" % (b["usd"], DAILY_USD))
+    req = {"modelId": MODEL, "system": [{"text": system}],
+           "messages": [{"role": "user", "content": [{"text": user}]}],
+           "inferenceConfig": {"maxTokens": max_tokens, "temperature": 0}}
+    fd, rp = tempfile.mkstemp(suffix=".json")
+    with os.fdopen(fd, "w") as h:
+        json.dump(req, h)
+    try:
+        r = subprocess.run(["aws", "bedrock-runtime", "converse", "--region", REGION, "--cli-input-json", "file://" + rp,
+                            "--cli-read-timeout", "120", "--output", "json"], capture_output=True, text=True, timeout=180)
+    finally:
+        os.unlink(rp)
+    if r.returncode != 0:
+        raise RuntimeError("model call failed: " + clean(r.stderr)[-200:])
+    d = json.loads(r.stdout)
+    u = d.get("usage", {})
+    spend(b, p, u.get("inputTokens", 0), u.get("outputTokens", 0))
+    parts = d.get("output", {}).get("message", {}).get("content", [])
+    return "".join(x.get("text", "") for x in parts if isinstance(x, dict) and "text" in x)
+
+def parse_json(reply):
+    t = reply.strip()
+    a, z = t.find("{"), t.rfind("}")
+    if a < 0 or z < a:
+        raise ValueError("model did not reply with JSON")
+    d = json.loads(t[a:z + 1])
+    if not isinstance(d, dict):
+        raise ValueError("model reply is not a JSON object")
+    return d
+
+def excerpt(text, line, radius=80):
+    L = text.split("\n")
+    if len(L) <= 400:
+        a, z = 0, len(L)
+    else:
+        a, z = max(0, line - 1 - radius), min(len(L), line - 1 + radius)
+    return "\n".join("%5d| %s" % (i + 1, L[i]) for i in range(a, z)), a + 1, z
+
+def apply_edits(text, edits):
+    if not isinstance(edits, list) or not edits or len(edits) > 3:
+        raise ValueError("expected 1 to 3 edits")
+    changed = 0
+    for e in edits:
+        if not isinstance(e, dict):
+            raise ValueError("edit is not an object")
+        s, r = str(e.get("search", "")), str(e.get("replace", ""))
+        if not s:
+            raise ValueError("empty search text")
+        n = text.count(s)
+        if n != 1:
+            raise ValueError("search text was found %d times in the file, it must be found exactly once" % n)
+        for rx in RISKY:
+            if len(re.findall(rx, r)) > len(re.findall(rx, s)):
+                raise ValueError("the edit adds risky code (%s), which is not allowed" % rx)
+        changed += max(s.count("\n"), r.count("\n")) + 1
+        text = text.replace(s, r, 1)
+    if changed > 40:
+        raise ValueError("the edit is too large (%d lines), keep it under 40" % changed)
+    return text
+
+def fix_one(root, f, tries=2):
+    rel = f["file"]
+    path = os.path.join(root, rel)
+    with open(path, encoding="utf-8") as h:
+        orig = h.read()
+    before = set(x["fp"] for x in code_findings(root, [rel]))
+    ex, a, z = excerpt(orig, f["line"] or 1)
+    user = "Reported error (%s) in %s at line %d:\n%s\n\nFile %s, lines %d-%d:\n%s" % (
+        f["kind"], rel, f["line"], f["msg"], rel, a, z, ex)
+    note = ""
+    for t in range(1, tries + 1):
+        reply = ask_model(SYSTEM, user + note)
+        try:
+            d = parse_json(reply)
+            if not d.get("edits"):
+                return {"ok": False, "tries": t, "reason": "model declined: " + clean(d.get("explain", ""))[:200]}
+            new = apply_edits(orig, d["edits"])
+            with open(path, "w", encoding="utf-8") as h:
+                h.write(new)
+            after = code_findings(root, [rel])
+            if any(x["fp"] == f["fp"] for x in after):
+                raise ValueError("the reported error is still there after your edit")
+            extra = [x for x in after if x["fp"] not in before]
+            if extra:
+                raise ValueError("your edit created a new error: " + extra[0]["msg"][:150])
+            diff = "".join(difflib.unified_diff(orig.splitlines(True), new.splitlines(True), "a/" + rel, "b/" + rel, n=2))
+            return {"ok": True, "tries": t, "explain": clean(d.get("explain", ""))[:300], "diff": diff}
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            with open(path, "w", encoding="utf-8") as h:
+                h.write(orig)
+            note = "\n\nYour previous answer was rejected: %s. Try again and follow the rules exactly." % e
+            last = str(e)
+    return {"ok": False, "tries": tries, "reason": "rejected after %d tries: %s" % (tries, last)}
+
+SAMPLE = """// milan-fixer selftest sample (temporary, never part of MILAN)
+function countActive(list) {
+  const total = list.filter(function (x) { return x.active; }).length;
+  if (total > 0 {
+    console.log("active: " + total);
+  }
+  return total;
+}
+module.exports = { countActive };
+"""
+
+def selftest():
+    wt = tempfile.mkdtemp(prefix="milan-fixer-selftest-")
+    try:
+        rel = "frontend/assets/js/fixer-selftest.js"
+        os.makedirs(os.path.join(wt, os.path.dirname(rel)))
+        with open(os.path.join(wt, rel), "w") as h:
+            h.write(SAMPLE)
+        found = code_findings(wt, [rel])
+        if not found:
+            print("SELFTEST STOP: the scanner did not see the planted bug")
+            return 1
+        f = found[0]
+        print("PLANTED BUG FOUND: [%s] %s:%d  %s" % (f["kind"], f["file"], f["line"], f["msg"]))
+        try:
+            res = fix_one(wt, f)
+        except RuntimeError as e:
+            res = {"ok": False, "tries": 0, "reason": str(e)}
+        b, _ = budget()
+        if res["ok"]:
+            print("FIXED BY DEEPSEEK in %d try: %s" % (res["tries"], res["explain"]))
+            print(res["diff"].rstrip())
+            print("RECHECK: the error is gone and no new error appeared")
+            print("SELFTEST PASSED")
+        else:
+            print("SELFTEST FAILED: " + res["reason"])
+        print("COST TODAY: $%.4f of $%.2f daily limit (%d model calls)" % (b["usd"], DAILY_USD, b["calls"]))
+        return 0 if res["ok"] else 1
+    finally:
+        shutil.rmtree(wt, ignore_errors=True)
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="milan-fixer")
     sub = ap.add_subparsers(dest="cmd")
     s = sub.add_parser("scan")
     s.add_argument("--hours", type=int, default=1)
+    sub.add_parser("selftest")
     a = ap.parse_args()
     if a.cmd == "scan":
         scan(a.hours)
+    elif a.cmd == "selftest":
+        raise SystemExit(selftest())
     else:
         ap.print_help()
