@@ -283,6 +283,7 @@ object Api {
         }
     }
 
+    suspend fun inviteMe(): JSONObject = JSONObject(call("/api/invite/me"))
     suspend fun register(body: JSONObject): String = call("/api/auth/register", "POST", body)
 
     suspend fun registerDevice(x: String, y: String): String {

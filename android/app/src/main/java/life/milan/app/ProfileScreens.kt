@@ -147,6 +147,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                         }
                     }
                 }
+                if (isMe) InviteCard()
                 if (true) {
                     val pro: List<Pair<String, ImageVector>> = listOf(
                         "Smart Caption" to Icons.Outlined.AutoAwesome, "Style Filter" to Icons.Outlined.Palette, "Best Time" to Icons.Outlined.Schedule,
