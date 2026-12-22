@@ -44,6 +44,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.Calendar
 import java.io.File
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.border
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.BasicTextField
@@ -219,12 +220,9 @@ private fun saveToGallery(ctx: Context, bmp: Bitmap): Boolean {
         } else {
             @Suppress("DEPRECATION")
             MediaStore.Images.Media.insertImage(ctx.contentResolver, bmp, name, "MILAN Style Filter") != null
-        }
-    } catch (e: Exception) { false }
-}
-
 @Composable
 fun FilterSheet(onClose: () -> Unit) {
+    /* milan-sheet-v2: compact premium bottom sheet */
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var src by remember { mutableStateOf<Bitmap?>(null) }
@@ -239,6 +237,8 @@ fun FilterSheet(onClose: () -> Unit) {
     var progress by remember { mutableStateOf(0f) }
     var caption by remember { mutableStateOf("") }
     var isPublic by remember { mutableStateOf(true) }
+    val enter = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 340f)) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             loading = true; note = ""
@@ -289,66 +289,105 @@ fun FilterSheet(onClose: () -> Unit) {
             }
         }
     }
-    Dialog(onDismissRequest = { if (!posting) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.92f).clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(Color(0xFF1C1440), Color(0xFF0E1230), Color(0xFF070914)))).border(1.dp, Brush.linearGradient(listOf(Color(0x66A78BFA), Color(0x4422D3EE), Color(0x22FFFFFF))), RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState()).padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Style Filter", fontSize = 24.sp, fontWeight = FontWeight.Black, style = TextStyle(brush = Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFC4B5FD), Color(0xFF22D3EE)))))
-                    Text("Your photo, a look, the perfect moment of a song", color = IMuted, fontSize = 12.sp)
-                }
-                TextButton(onClick = { if (!posting) onClose() }) { Text("Close", color = ICyan) }
-            }
-            Box(Modifier.fillMaxWidth().height(if (src == null) 380.dp else 300.dp).padding(vertical = 10.dp).clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0x1AFFFFFF), Color(0x08FFFFFF)))).border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(22.dp)).clickable(enabled = !posting && !loading) { pick.launch("image/*") }, contentAlignment = Alignment.Center) {
-                val b = shown
-                if (loading) CircularProgressIndicator(color = ICyan)
-                else if (b != null) Image(b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                else Column(horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.size(68.dp).clip(CircleShape).background(Brush.linearGradient(listOf(IPurple, ICyan))), contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold) }; Text("Choose a photo", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp)); Text("8 looks, any song, any moment", color = IMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)) }
-            }
-            val ts = thumbs
-            if (ts != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ts.forEachIndexed { i, t ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(enabled = !posting) { sel = i }) {
-                        Box(Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)).background(if (i == sel) Brush.linearGradient(listOf(IPurple, ICyan)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).padding(2.dp)) {
-                            Image(t.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)))
-                        }
-                        Text(FILTERS[i].first, color = if (i == sel) ICyan else IMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+    fun close() { if (!posting) onClose() }
+    val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.88f).dp
+    val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+    val song = SongPick.pending.value
+    Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color(0x8C000000)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { close() }, contentAlignment = Alignment.BottomCenter) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = maxH)
+                    .graphicsLayer { translationY = (1f - enter.value) * 900f; alpha = enter.value.coerceIn(0f, 1f) }
+                    .clip(sheetShape)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF1B1340), Color(0xFF0C1028))))
+                    .border(1.dp, Brush.verticalGradient(listOf(Color(0x66A78BFA), Color(0x00000000))), sheetShape)
+                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { }
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 16.dp)
+            ) {
+                Box(Modifier.align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(50)).background(Color(0x40FFFFFF)))
+                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), IPurple, ICyan))))
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text("Style Filter", fontSize = 20.sp, fontWeight = FontWeight.Black, style = TextStyle(brush = Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFC4B5FD), Color(0xFF22D3EE)))))
+                        Text("A look, a song, one perfect moment", color = IMuted, fontSize = 12.sp)
+                    }
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0x1AFFFFFF)).clickable { close() }, contentAlignment = Alignment.Center) {
+                        Text("\u2715", color = Color.White, fontSize = 14.sp)
                     }
                 }
-            }
-            if (src != null) {
-                ComposerSongRow()
-                val song = SongPick.pending.value
-                if (song != null) SongClipEditor(song, !posting, posting) { post() }
-                Box(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    if (caption.isEmpty()) Text("Write a caption (optional)", color = IMuted, fontSize = 13.sp)
-                    BasicTextField(value = caption, onValueChange = { if (it.length <= 2000) caption = it }, enabled = !posting, textStyle = TextStyle(color = Color.White, fontSize = 13.sp), cursorBrush = SolidColor(ICyan), maxLines = 3, modifier = Modifier.fillMaxWidth())
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (isPublic) "Public post" else "Private post", color = IMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    Switch(checked = isPublic, onCheckedChange = { isPublic = it }, enabled = !posting)
-                }
-            }
-            if (posting) Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x22FFFFFF))) {
-                Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).fillMaxHeight().background(ICyan))
-            }
-            if (note.isNotEmpty()) Text(note, color = if (good) ICyan else IRed, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { pick.launch("image/*") }, enabled = !posting, modifier = Modifier.weight(1f)) { Text(if (src == null) "Choose" else "Change", color = Color.White, fontSize = 13.sp) }
-                OutlinedButton(onClick = {
+                Box(Modifier.padding(top = 14.dp).fillMaxWidth().height(if (src == null) 190.dp else 260.dp).clip(RoundedCornerShape(22.dp))
+                    .background(Brush.linearGradient(listOf(Color(0x1AFFFFFF), Color(0x08FFFFFF)))).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(22.dp))
+                    .clickable(enabled = src == null && !loading) { pick.launch("image/*") }, contentAlignment = Alignment.Center) {
                     val b = shown
-                    if (b != null) {
-                        saving = true
-                        scope.launch {
-                            val ok = withContext(Dispatchers.IO) { saveToGallery(ctx, b) }
-                            saving = false; good = ok
-                            note = if (ok) "Saved to your gallery in Pictures/MILAN." else "Could not save the photo. Please allow storage access and try again."
+                    if (loading) CircularProgressIndicator(color = ICyan)
+                    else if (b != null) {
+                        Image(b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        Box(Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(50)).background(Color(0x99000000)).clickable(enabled = !posting) { pick.launch("image/*") }.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                            Text("Change", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(56.dp).clip(CircleShape).background(Brush.linearGradient(listOf(IPurple, ICyan))), contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
+                        Text("Choose a photo", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                        Text("8 looks, any song, any moment", color = IMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                    }
+                }
+                val ts = thumbs
+                if (ts != null) Row(Modifier.padding(top = 12.dp).fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ts.forEachIndexed { i, tb ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(enabled = !posting) { sel = i }) {
+                            Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(if (i == sel) Brush.linearGradient(listOf(IPurple, ICyan)) else Brush.linearGradient(listOf(Color(0x14FFFFFF), Color(0x14FFFFFF)))).padding(2.dp)) {
+                                Image(tb.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
+                            }
+                            Text(FILTERS[i].first, color = if (i == sel) Color.White else IMuted, fontSize = 10.sp, fontWeight = if (i == sel) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
-                }, enabled = shown != null && !saving && !posting, modifier = Modifier.weight(1f)) {
-                    if (saving) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp)) else Text("Save", color = Color.White, fontSize = 13.sp)
                 }
-                Button(onClick = { post() }, enabled = shown != null && !posting, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = IPurple)) {
-                    if (posting) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp)) else Text("Publish", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                if (src != null) {
+                    ComposerSongRow()
+                    if (song != null) SongClipEditor(song, !posting, posting) { post() }
+                    Box(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x12FFFFFF)).padding(horizontal = 14.dp, vertical = 12.dp)) {
+                        if (caption.isEmpty()) Text("Write a caption", color = IMuted, fontSize = 13.sp)
+                        BasicTextField(value = caption, onValueChange = { if (it.length <= 2000) caption = it }, enabled = !posting, textStyle = TextStyle(color = Color.White, fontSize = 13.sp), cursorBrush = SolidColor(ICyan), maxLines = 3, modifier = Modifier.fillMaxWidth())
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (isPublic) "Public, everyone can see it" else "Private, only you", color = IMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Switch(checked = isPublic, onCheckedChange = { isPublic = it }, enabled = !posting)
+                    }
+                }
+                if (posting) Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x22FFFFFF))) {
+                    Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).fillMaxHeight().background(Brush.horizontalGradient(listOf(IPurple, ICyan))))
+                }
+                if (note.isNotEmpty()) Text(note, color = if (good) ICyan else IRed, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (src == null) {
+                        Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(IPurple, ICyan))).clickable(enabled = !loading) { pick.launch("image/*") }, contentAlignment = Alignment.Center) {
+                            Text("Choose photo", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x14FFFFFF)).border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(16.dp)).clickable(enabled = shown != null && !saving && !posting) {
+                            val b = shown
+                            if (b != null) {
+                                saving = true
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) { saveToGallery(ctx, b) }
+                                    saving = false; good = ok
+                                    note = if (ok) "Saved to your gallery in Pictures/MILAN." else "Could not save the photo. Please allow storage access and try again."
+                                }
+                            }
+                        }, contentAlignment = Alignment.Center) {
+                            if (saving) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp)) else Text("Save", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (song == null) Box(Modifier.weight(2f).height(50.dp).clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFFF0033), IPurple, ICyan))).clickable(enabled = shown != null && !posting) { post() }, contentAlignment = Alignment.Center) {
+                            if (posting) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp)) else Text("Publish", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
                 }
             }
         }
