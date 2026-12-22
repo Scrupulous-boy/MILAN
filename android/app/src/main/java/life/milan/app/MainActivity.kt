@@ -343,20 +343,18 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                             update = { it.player = player }, modifier = Modifier.fillMaxSize()
                         )
                     }
-                    if (p.songId.isNotEmpty() && !p.isVideo && p.ytId.isEmpty()) Column(Modifier.align(Alignment.TopStart).padding(start = 14.dp, end = 14.dp, top = 64.dp)) {
-                        SongTopStrip(p.songTitle, p.songArtist, Modifier)
-                        if (page == pager.currentPage && activeNow) SongAutoPlayer(p.id, p.songId)
+                    Row(Modifier.align(Alignment.TopStart).padding(start = 12.dp, end = 72.dp, top = if (showHeader) 64.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp)) {
+                            AsyncImage(model = Api.avatarUrl(p.did), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF151827)))
+                        }
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text(p.name.ifEmpty { "MILAN" }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(color = Color(0x99000000), blurRadius = 8f)))
+                            if (p.songId.isNotEmpty()) SongHeaderLine(p.id, p.songId, p.songTitle, p.songArtist, !p.isVideo && p.ytId.isEmpty())
+                            if (page == pager.currentPage && activeNow && p.songId.isNotEmpty() && !p.isVideo && p.ytId.isEmpty()) SongAutoPlayer(p.id, p.songId)
+                        }
                     }
                     Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 84.dp, bottom = 18.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            AsyncImage(
-                                model = Api.avatarUrl(p.did), contentDescription = null, contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(34.dp).clip(CircleShape).background(Card)
-                            )
-                            Text(p.name.ifEmpty { "MILAN" }, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
-                        }
                         if (p.text.isNotEmpty()) Text(p.text, color = Color.White, maxLines = 2, modifier = Modifier.padding(top = 8.dp))
-                        if (p.songId.isEmpty() || p.isVideo || p.ytId.isNotEmpty()) SongTag(p.id, p.songId, p.songTitle, p.songArtist, p.mine)
                         if (p.ytId.isNotEmpty()) YtBadge()
                     }
                     Column(

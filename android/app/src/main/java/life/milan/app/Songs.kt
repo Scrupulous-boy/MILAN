@@ -450,3 +450,24 @@ fun AuClipPreview(id: String, s: Int, e: Int) {
         Text("Playing your part of the song", color = Color(0xFF22D3EE), fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp))
     }
 }
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun SongHeaderLine(postId: String, songId: String, title: String, artist: String, photoSong: Boolean) {
+    val ctx = LocalContext.current
+    if (!photoSong) DisposableEffect(postId) { onDispose { SongAudio.stop(postId) } }
+    val paused = SongCtl.paused.value
+    Row(Modifier.padding(top = 2.dp).clickable {
+        if (photoSong) SongCtl.paused.value = !paused
+        else {
+            val c = SongClip.get(postId)
+            if (SongSrc.get(postId) == "au") { if (SongAudio.isOwner(postId)) SongAudio.pause() else SongAudio.play(ctx, postId, songId, c[0], c[1]) }
+            else SongPlayer.now.value = YtSong(songId, title, artist, start = c[0], end = c[1])
+        }
+    }, verticalAlignment = Alignment.CenterVertically) {
+        MIcon(if (!photoSong) Icons.Rounded.MusicNote else if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = "Song", tint = Color.White, modifier = Modifier.size(14.dp))
+        Text(title + (if (artist.isNotEmpty()) " \u00b7 " + artist else ""), color = Color.White, fontSize = 12.sp, maxLines = 1,
+            style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(color = Color(0x99000000), blurRadius = 8f)),
+            modifier = Modifier.padding(start = 5.dp).widthIn(max = 230.dp).basicMarquee())
+    }
+}
