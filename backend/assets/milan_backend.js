@@ -510,7 +510,8 @@ app.get(MILAN_SEO.map(function (x) { return "/" + x; }), function (req, res) {
 });
 app.get("/sitemap-pages.xml", function (req, res) {
   var d = new Date().toISOString().slice(0, 10);
-  var u = [""].concat(MILAN_SEO).map(function (x) { return "<url><loc>https://milanlife.in/" + x + "</loc><lastmod>" + d + "</lastmod><priority>" + (x ? "0.8" : "1.0") + "</priority></url>"; }).join("");
+  function milanLastmod(x) { try { var pp = require("path"), ff = x ? pp.join(__dirname, "../../frontend/seo", x + ".html") : pp.join(__dirname, "../../frontend/index.html"); return require("fs").statSync(ff).mtime.toISOString().slice(0, 10); } catch (e) { return d; } }
+  var u = [""].concat(MILAN_SEO).map(function (x) { return "<url><loc>https://milanlife.in/" + x + "</loc><lastmod>" + milanLastmod(x) + "</lastmod><priority>" + (x ? "0.8" : "1.0") + "</priority></url>"; }).join("");
   res.type("application/xml").send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + u + "</urlset>");
 });
 /* MILAN-THUMBS: small square JPEG thumbnails of public post media (ffmpeg), cached on disk; private media never served */
