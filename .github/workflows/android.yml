@@ -35,7 +35,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk "MILAN-${{ steps.v.outputs.code }}.apk"
-          gh release create "v${{ steps.v.outputs.name }}" "MILAN-${{ steps.v.outputs.code }}.apk" --title "MILAN ${{ steps.v.outputs.name }}" --notes "Android build ${{ steps.v.outputs.code }}" --latest
+          gh release create "v${{ steps.v.outputs.name }}-b${{ steps.v.outputs.code }}" "MILAN-${{ steps.v.outputs.code }}.apk" --title "MILAN ${{ steps.v.outputs.name }} (build ${{ steps.v.outputs.code }})" --notes "Android build ${{ steps.v.outputs.code }}" --latest
 
       - name: Also publish as milanlife.apk
         env:
