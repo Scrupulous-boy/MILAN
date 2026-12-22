@@ -181,8 +181,7 @@ fun ReelMoreSheet(p: Post, speed: Float, canSpeed: Boolean, onSpeed: (Float) -> 
             asking = false
         }
     }
-    val inf = rememberInfiniteTransition(label = "orb")
-    val glow by inf.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "g")
+    val glow = 0.8f
     ModalBottomSheet(
         onDismissRequest = onClose, sheetState = state, containerColor = Color(0xFF0E1230), contentColor = Color.White,
         dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0x55FFFFFF)) }

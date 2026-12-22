@@ -88,8 +88,7 @@ fun DpAvatar(did: String?, name: String, size: Dp) {
             Toast.makeText(ctx, if (ok) "Profile photo updated" else "Could not upload the photo. Please try again.", Toast.LENGTH_SHORT).show()
         }
     }
-    val inf = rememberInfiniteTransition(label = "dp")
-    val pulse by inf.animateFloat(1f, 1.1f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p")
+    val pulse = 1f
     val b = (size * 0.36f).coerceAtLeast(22.dp)
     Box(Modifier.size(size)) {
         Avatar(did, name, size)

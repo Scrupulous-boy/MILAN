@@ -46,9 +46,8 @@ fun Modifier.milanStagger(i: Int, key: Int): Modifier = composed {
 }
 
 fun Modifier.milanHalo(key: Int): Modifier = composed {
-    val inf = rememberInfiniteTransition(label = "halo")
-    val rot by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "r")
-    val glow by inf.animateFloat(0.35f, 0.85f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "g")
+    val rot = 0f
+    val glow = 0.6f
     val pop = remember { Animatable(1f) }
     LaunchedEffect(key) { if (key > 0) { pop.snapTo(0.7f); pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 260f)) } }
     graphicsLayer { scaleX = pop.value; scaleY = pop.value }.drawBehind {
@@ -69,8 +68,9 @@ fun milanTabColor(selected: Boolean): Color = animateColorAsState(if (selected) 
 
 @Composable
 fun milanShimmerBrush(): Brush {
-    val inf = rememberInfiniteTransition(label = "sb")
-    val x by inf.animateFloat(-300f, 900f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "x")
+    val sweep = remember { Animatable(-300f) }
+    LaunchedEffect(Unit) { sweep.animateTo(900f, tween(3200, easing = LinearEasing)) }
+    val x = sweep.value
     return Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFC4B5FD), Color(0xFFFFFFFF), Color(0xFFA78BFA), Color(0xFFF5D0A9)), start = Offset(x, 0f), end = Offset(x + 300f, 60f), tileMode = TileMode.Mirror)
 }
 

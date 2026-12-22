@@ -71,8 +71,7 @@ suspend fun refreshVerified() { try { VerifiedNav.dids.value = Api.verifiedDids(
 
 @Composable
 fun VerifiedTick(size: Dp, modifier: Modifier = Modifier) {
-    val inf = rememberInfiniteTransition(label = "vt")
-    val shine by inf.animateFloat(0.82f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "s")
+    val shine = 1f
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Box(Modifier.size(size * 0.5f).clip(CircleShape).background(Color.White))
         Icon(Icons.Rounded.Verified, contentDescription = "Verified", tint = Color(0xFF1D9BF0).copy(alpha = shine), modifier = Modifier.size(size))

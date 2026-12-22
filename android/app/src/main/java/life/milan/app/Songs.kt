@@ -80,8 +80,7 @@ fun YtPlayer(id: String, modifier: Modifier, start: Int = 0, end: Int = 0) {
 
 @Composable
 fun SongDisc(d: Dp) {
-    val inf = rememberInfiniteTransition(label = "disc")
-    val rot by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(4000, easing = LinearEasing)), label = "r")
+    val rot = 0f
     Canvas(Modifier.size(d)) {
         val r = size.minDimension / 2f
         rotate(rot) {
@@ -96,8 +95,7 @@ fun SongDisc(d: Dp) {
 
 @Composable
 private fun EqBars() {
-    val inf = rememberInfiniteTransition(label = "eq")
-    val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(700, easing = LinearEasing)), label = "t")
+    val t = 0.25f
     Row(Modifier.height(12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         for (k in 0..2) {
             val h = 0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin((t + k * 0.33f) * Math.PI.toFloat()))

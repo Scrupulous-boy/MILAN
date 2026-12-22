@@ -194,10 +194,9 @@ private fun same(a: MTrack?, b: MTrack): Boolean = a != null && a.id == b.id && 
 
 @Composable
 private fun EqBars(on: Boolean, color: Color) {
-    val inf = rememberInfiniteTransition(label = "eq")
-    val a by inf.animateFloat(0.3f, 1f, infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "a")
-    val b by inf.animateFloat(1f, 0.25f, infiniteRepeatable(tween(560), RepeatMode.Reverse), label = "b")
-    val c by inf.animateFloat(0.45f, 0.95f, infiniteRepeatable(tween(350), RepeatMode.Reverse), label = "c")
+    val a = 0.8f
+    val b = 0.5f
+    val c = 0.7f
     Row(Modifier.height(14.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         listOf(a, b, c).forEach { h -> Box(Modifier.width(3.dp).fillMaxHeight(if (on) h else 0.25f).clip(RoundedCornerShape(2.dp)).background(color)) }
     }

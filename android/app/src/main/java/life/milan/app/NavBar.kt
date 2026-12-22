@@ -52,10 +52,12 @@ private val navItems = listOf(
 @Composable
 fun MilanNavBar(tab: Int, me: Me?, onTab: (Int) -> Unit) {
     val haptic = LocalHapticFeedback.current
-    val inf = rememberInfiniteTransition(label = "nav")
-    val breath by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b")
-    val sheen by inf.animateFloat(-0.4f, 1.4f, infiniteRepeatable(tween(3200, delayMillis = 1400, easing = FastOutSlowInEasing)), label = "sh")
-    val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(3600, easing = LinearEasing)), label = "s")
+    /* MILAN-COOL: no endless nav animations; the highlight sweeps once when the tab changes */
+    val breath = 0.5f
+    val sheenA = remember { Animatable(1.4f) }
+    LaunchedEffect(tab) { sheenA.snapTo(-0.4f); sheenA.animateTo(1.4f, tween(900, easing = FastOutSlowInEasing)) }
+    val sheen = sheenA.value
+    val spin = 0f
     val pos by animateFloatAsState(tab.toFloat(), spring(dampingRatio = 0.7f, stiffness = 300f), label = "pos")
     val shape = RoundedCornerShape(28.dp)
     Box(
