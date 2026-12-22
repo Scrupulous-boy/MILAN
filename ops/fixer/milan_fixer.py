@@ -552,7 +552,11 @@ def run(hours, max_prs=MAX_PRS):
                 continue
             with open(os.path.join(tmp, rel), encoding="utf-8") as h:
                 new = h.read()
-            pr = open_pr(tok, repo, f, rel, new, res, base)
+            try:
+                pr = open_pr(tok, repo, f, rel, new, res, base)
+            except RuntimeError as e:
+                print("PR FAILED for %s: %s" % (rel, str(e)[:160]))
+                continue
             seen[f["fp"]]["pr"] = pr.get("number")
             try:
                 enable_automerge(tok, pr)
@@ -597,6 +601,69 @@ def prtest():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+# ---------------- layer 4: deploy merged bot fixes, hourly entry ----------------
+
+REMOTE = "https://github.com/Scrupulous-boy/MILAN.git"
+
+def git(*a, **k):
+    return subprocess.run(["git", "-C", ROOT] + list(a), capture_output=True, text=True, **k)
+
+def site_ok():
+    for _ in range(15):
+        r = subprocess.run(["curl", "-sk", "-o", "/dev/null", "-w", "%{http_code}", "-m", "5", "--resolve",
+                            "milanlife.in:443:127.0.0.1", "https://milanlife.in/robots.txt"], capture_output=True, text=True)
+        if r.stdout.strip() == "200":
+            return True
+        time.sleep(2)
+    return False
+
+def deploy_merged():
+    if git("diff", "--quiet").returncode or git("diff", "--cached", "--quiet").returncode:
+        print("DEPLOY WAIT: server has uncommitted changes")
+        return
+    if git("fetch", "-q", REMOTE, "main", timeout=90).returncode:
+        print("DEPLOY WAIT: could not fetch GitHub main")
+        return
+    head, new = git("rev-parse", "HEAD").stdout.strip(), git("rev-parse", "FETCH_HEAD").stdout.strip()
+    if head == new:
+        print("DEPLOY: server already matches GitHub main (%s)" % head[:7])
+        return
+    if git("merge-base", "--is-ancestor", head, new).returncode:
+        print("DEPLOY WAIT: server has commits GitHub does not yet have; the normal sync handles that")
+        return
+    commits = git("rev-list", head + ".." + new).stdout.split()
+    others = [c for c in commits if "milan-fixer" not in git("log", "-1", "--format=%an%n%B", c).stdout]
+    if others:
+        print("DEPLOY WAIT: %d new GitHub commit(s) were not made by milan-fixer; left for the normal sync" % len(others))
+        return
+    files = git("diff", "--name-only", head, new).stdout.split()
+    if git("merge", "-q", "--ff-only", new).returncode:
+        print("DEPLOY FAILED: fast-forward refused")
+        return
+    bad = [f for f in files if f.startswith("backend/") and f.endswith(".js")
+           and subprocess.run(["node", "--check", os.path.join(ROOT, f)], capture_output=True).returncode]
+    restart = any(f.startswith(("backend/", "frontend/")) for f in files)
+    ok = not bad
+    if ok and restart:
+        subprocess.run(["sudo", "-n", "systemctl", "restart", "milan"], capture_output=True)
+        ok = site_ok()
+    if not ok:
+        git("reset", "-q", "--hard", head)
+        if restart:
+            subprocess.run(["sudo", "-n", "systemctl", "restart", "milan"], capture_output=True)
+            site_ok()
+        print("DEPLOY ROLLED BACK: merged fix failed (%s); server is back on %s" % (", ".join(bad) or "site health check", head[:7]))
+        return
+    print("DEPLOYED %d merged bot fix(es): %s -> %s (%s)" % (len(commits), head[:7], new[:7], ", ".join(files)[:200]))
+
+def hourly():
+    print("== milan-fixer hourly run %s ==" % datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
+    try:
+        deploy_merged()
+    except Exception as e:
+        print("DEPLOY ERROR: " + clean(e))
+    return run(1)
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="milan-fixer")
     sub = ap.add_subparsers(dest="cmd")
@@ -607,6 +674,8 @@ if __name__ == "__main__":
     r.add_argument("--hours", type=int, default=1)
     r.add_argument("--max-prs", type=int, default=MAX_PRS)
     sub.add_parser("prtest")
+    sub.add_parser("deploy")
+    sub.add_parser("hourly")
     a = ap.parse_args()
     if a.cmd == "scan":
         scan(a.hours)
@@ -616,5 +685,9 @@ if __name__ == "__main__":
         raise SystemExit(run(a.hours, a.max_prs))
     elif a.cmd == "prtest":
         raise SystemExit(prtest())
+    elif a.cmd == "deploy":
+        deploy_merged()
+    elif a.cmd == "hourly":
+        raise SystemExit(hourly())
     else:
         ap.print_help()

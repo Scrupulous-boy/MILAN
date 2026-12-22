@@ -1,0 +1,14 @@
+[Unit]
+Description=MILAN fixer agent (hourly scan, fix, pull requests, deploy of merged bot fixes)
+After=network-online.target milan.service
+
+[Service]
+Type=oneshot
+User=ec2-user
+WorkingDirectory=/home/ec2-user/MILAN
+Environment=MILAN_FIXER_DAILY_USD=0.50
+ExecStart=/usr/bin/python3 /home/ec2-user/MILAN/ops/fixer/milan_fixer.py hourly
+Nice=15
+CPUQuota=50%
+MemoryMax=500M
+TimeoutStartSec=1200
