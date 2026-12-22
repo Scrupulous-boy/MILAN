@@ -120,6 +120,48 @@ private fun chamHost(u: String): String = runCatching { Uri.parse(u).host }.getO
 private fun chamTime(ms: Long): String = runCatching { java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(ms)) }.getOrDefault("")
 private fun Context.findActivity(): Activity? { var c: Context? = this; while (c is ContextWrapper) { if (c is Activity) return c; c = c.baseContext }; return null }
 
+/* MILAN-CHAM-FULLSCREEN: videos on any site (YouTube and others) can go full screen, rotate with the phone and keep the screen on */
+private object ChamFull {
+    private var view: android.view.View? = null
+    private var cb: WebChromeClient.CustomViewCallback? = null
+    private var back: androidx.activity.OnBackPressedCallback? = null
+    private var oldOrient = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    private var barsWereShown = true
+    fun show(act: Activity?, v: android.view.View, c: WebChromeClient.CustomViewCallback?) {
+        val decor = act?.window?.decorView as? ViewGroup
+        if (act == null || decor == null) { try { c?.onCustomViewHidden() } catch (e: Exception) { }; return }
+        if (view != null) hide(act, true)
+        (v.parent as? ViewGroup)?.removeView(v)
+        v.setBackgroundColor(android.graphics.Color.BLACK)
+        decor.addView(v, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        view = v; cb = c
+        barsWereShown = androidx.core.view.ViewCompat.getRootWindowInsets(decor)?.isVisible(WindowInsetsCompat.Type.statusBars()) ?: true
+        val ctl = WindowCompat.getInsetsController(act.window, decor)
+        ctl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        ctl.hide(WindowInsetsCompat.Type.systemBars())
+        act.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        oldOrient = act.requestedOrientation
+        act.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+        (act as? androidx.activity.ComponentActivity)?.let { ca ->
+            val b = object : androidx.activity.OnBackPressedCallback(true) { override fun handleOnBackPressed() { hide(act, true) } }
+            back = b; ca.onBackPressedDispatcher.addCallback(b)
+        }
+    }
+    fun hide(act: Activity?, tellWeb: Boolean) {
+        val v = view ?: return
+        view = null
+        back?.remove(); back = null
+        (v.parent as? ViewGroup)?.removeView(v)
+        if (act != null) {
+            act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            act.requestedOrientation = oldOrient
+            if (barsWereShown) WindowCompat.getInsetsController(act.window, act.window.decorView).show(WindowInsetsCompat.Type.systemBars())
+        }
+        val c = cb; cb = null
+        if (tellWeb) try { c?.onCustomViewHidden() } catch (e: Exception) { }
+    }
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 private fun makeWeb(ctx: Context, tab: ChamTab, cfg: ChamCfg, onSave: (ChamTab, String?, String?) -> Unit, onFile: (ValueCallback<Array<Uri>>) -> Unit): WebView {
     val w = WebView(ctx)
@@ -156,6 +198,11 @@ private fun makeWeb(ctx: Context, tab: ChamTab, cfg: ChamCfg, onSave: (ChamTab, 
     w.webChromeClient = object : WebChromeClient() {
         override fun onProgressChanged(view: WebView, newProgress: Int) { tab.prog = newProgress }
         override fun onReceivedTitle(view: WebView, title: String?) { tab.title = title ?: "" }
+        override fun onShowCustomView(view: android.view.View?, callback: CustomViewCallback?) {
+            if (view == null) { try { callback?.onCustomViewHidden() } catch (e: Exception) { }; return }
+            ChamFull.show(ctx.findActivity(), view, callback)
+        }
+        override fun onHideCustomView() { ChamFull.hide(ctx.findActivity(), false) }
         override fun onShowFileChooser(webView: WebView?, filePathCallback: ValueCallback<Array<Uri>>?, fileChooserParams: FileChooserParams?): Boolean {
             if (filePathCallback == null) return false
             onFile(filePathCallback); return true
@@ -271,6 +318,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
         onDispose {
             persist()
             ctx.findActivity()?.let { WindowCompat.getInsetsController(it.window, view).show(WindowInsetsCompat.Type.systemBars()) }
+            ChamFull.hide(ctx.findActivity(), true)
             tabs.forEach { t -> t.web?.let { w -> (w.parent as? ViewGroup)?.removeView(w); w.stopLoading(); w.destroy() }; t.web = null }
         }
     }
