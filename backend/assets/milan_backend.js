@@ -458,7 +458,7 @@ app.post(["/auth/register", "/api/auth/register"], function (req, res, next) {
   if (b.name && String(b.name).trim().length > 60) return res.status(400).json({ error: "Name is too long." });
   var h = (suHits[ip] || []).filter(function (t) { return now - t < 3600000; });
   if (h.length >= 5) return res.status(429).json({ error: "Too many sign-ups from this network. Please try again in an hour." });
-  h.push(now); suHits[ip] = h; next();
+  h.push(now); suHits[ip] = h; milanInviteHook(req, res); next();
 });
 app.post(["/auth/register", "/api/auth/register"], async (req, res) => {
   try {
@@ -475,6 +475,44 @@ app.post(["/auth/register", "/api/auth/register"], async (req, res) => {
     var token = jwt.sign({ id: r.insertId, email, did, space_id: spaceId }, JWT_SECRET, { expiresIn: "7d" });
     res.status(201).json({ message: "Registered successfully", id: r.insertId, name, email, did, space_id: spaceId, token });
   } catch (e) { if (e.code === "ER_DUP_ENTRY") return res.status(409).json({ error: "Email already registered" }); console.error(e); res.status(500).json({ error: e.message }); }
+});
+/* MILAN-INVITES: each user gets an invite link; a successful sign-up records who invited them */
+pool.query("CREATE TABLE IF NOT EXISTS invites (invitee_id INT NOT NULL PRIMARY KEY, inviter_id INT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, KEY inviter_idx (inviter_id))").catch(function (e) { console.error("invites table:", e.message); });
+function milanInviteId(c) { var m = /^m([0-9a-z]{1,10})$/.exec(String(c || "")); var n = m ? parseInt(m[1], 36) : 0; return n > 0 ? n : 0; }
+function milanInviteHook(req, res) {
+  var inviter = milanInviteId((req.body || {}).invite); if (!inviter) return;
+  var email = String((req.body || {}).email || "").toLowerCase().trim(); if (!email) return;
+  var orig = res.json.bind(res);
+  res.json = function (o) {
+    if (res.statusCode === 201) {
+      (async function () {
+        var [u] = await pool.execute("SELECT id FROM users WHERE email = ?", [email]);
+        var [w] = await pool.execute("SELECT id FROM users WHERE id = ?", [inviter]);
+        if (u.length && w.length && u[0].id !== inviter) await pool.execute("INSERT IGNORE INTO invites (invitee_id, inviter_id) VALUES (?, ?)", [u[0].id, inviter]);
+      })().catch(function (e) { console.error("invite record:", e.message); });
+    }
+    return orig(o);
+  };
+}
+app.get("/api/invite/me", async (req, res) => {
+  var d = authFromReq(req, res); if (!d) return;
+  try {
+    var uid = Number(d.id) || 0;
+    if (!uid && d.did) { var [x] = await pool.execute("SELECT id FROM users WHERE did = ?", [d.did]); uid = x.length ? x[0].id : 0; }
+    if (!uid) return res.status(404).json({ error: "Account not found." });
+    var code = "m" + uid.toString(36);
+    var [r] = await pool.execute("SELECT COUNT(*) AS n FROM invites WHERE inviter_id = ?", [uid]);
+    res.set("Cache-Control", "no-store");
+    res.json({ code: code, link: "https://milanlife.in/?invite=" + code, invited: Number(r[0].n) || 0 });
+  } catch (e) { console.error("invite me:", e.message); res.status(500).json({ error: "Could not load your invite link." }); }
+});
+app.get("/api/invite/who", async (req, res) => {
+  var id = milanInviteId(req.query.c); if (!id) return res.json({ name: "" });
+  try {
+    var [r] = await pool.execute("SELECT name FROM users WHERE id = ?", [id]);
+    var n = r.length ? String(r[0].name || "").trim().split(/\s+/)[0].slice(0, 30) : "";
+    res.set("Cache-Control", "public, max-age=300"); res.json({ name: n });
+  } catch (e) { res.json({ name: "" }); }
 });
 app.post(["/auth/login", "/api/auth/login"], async (req, res) => {
   try {
