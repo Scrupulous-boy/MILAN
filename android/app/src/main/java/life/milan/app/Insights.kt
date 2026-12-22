@@ -220,6 +220,10 @@ private fun saveToGallery(ctx: Context, bmp: Bitmap): Boolean {
         } else {
             @Suppress("DEPRECATION")
             MediaStore.Images.Media.insertImage(ctx.contentResolver, bmp, name, "MILAN Style Filter") != null
+        }
+    } catch (e: Exception) { false }
+}
+
 @Composable
 fun FilterSheet(onClose: () -> Unit) {
     /* milan-sheet-v2: compact premium bottom sheet */
@@ -383,11 +387,6 @@ fun FilterSheet(onClose: () -> Unit) {
                             if (posting) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp)) else Text("Publish", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                }
-            }
-        }
-    }
-}
                 }
             }
         }
