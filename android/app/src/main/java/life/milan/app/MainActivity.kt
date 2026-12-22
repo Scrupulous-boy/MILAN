@@ -126,11 +126,11 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     /* MILAN-INSTANT-NAV: any option closes every open screen first */
-    fun clearOverlays() { notifOpen = false; settingsOpen = false; openUser = null; StorageNav.open.value = false; NotifPrefs.open.value = false; AiNav.open.value = false; TravelNav.open.value = false; MusicNav.open.value = false; ChameleonNav.open.value = false; VerifyNav.open.value = false }
+    fun clearOverlays() { GamesNav.open.value = false; notifOpen = false; settingsOpen = false; openUser = null; StorageNav.open.value = false; NotifPrefs.open.value = false; AiNav.open.value = false; TravelNav.open.value = false; MusicNav.open.value = false; ChameleonNav.open.value = false; VerifyNav.open.value = false }
     var globalBusy by remember { mutableStateOf(false) }
     val globalPull = rememberPullToRefreshState()
     val globalHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val globalPullOn = !AiNav.open.value && !ChameleonNav.open.value && !TravelNav.open.value && !MusicNav.open.value && !VerifyNav.open.value
+    val globalPullOn = !GamesNav.open.value && !AiNav.open.value && !ChameleonNav.open.value && !TravelNav.open.value && !MusicNav.open.value && !VerifyNav.open.value
     LaunchedEffect(globalBusy) {
         if (globalBusy) {
             FeedNav.refresh.intValue++; RefreshNav.tick.intValue++
@@ -161,7 +161,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
     }
     ModalNavigationDrawer(
             /* MILAN-DRAWER-NOSWIPE: no swipe-to-open while a full-screen tool is open, so pages scroll freely */
-            gesturesEnabled = drawer.isOpen || !(ChameleonNav.open.value || MusicNav.open.value || TravelNav.open.value || AiNav.open.value || VerifyNav.open.value),drawerState = drawer, drawerContent = {
+            gesturesEnabled = drawer.isOpen || !(GamesNav.open.value || ChameleonNav.open.value || MusicNav.open.value || TravelNav.open.value || AiNav.open.value || VerifyNav.open.value),drawerState = drawer, drawerContent = {
         MilanDrawer(me) { what ->
             DrawerNav.close.intValue++
             fun go(t: Int) { tab = t; clearOverlays() }
@@ -177,6 +177,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 "travel" -> { go(tab); TravelNav.open.value = true }
                 "music" -> { go(tab); MusicNav.open.value = true }
                 "chameleon" -> { go(tab); ChameleonNav.open.value = true }
+                "games" -> { go(tab); GamesNav.open.value = true }
                 "verify" -> { go(tab); VerifyNav.open.value = true }
                 else -> {
             scope.launch { drawer.close() }
@@ -198,7 +199,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
             if (tab != 1 && !ChameleonNav.open.value) MilanTopBar(unread, onHeart = { clearOverlays(); notifOpen = true; unread = 0 }, onMenu = { scope.launch { drawer.open() } })
             if (tab == 0 && !notifOpen && !settingsOpen && !ChameleonNav.open.value) StoriesRow(me, onAuthFail)
             Box(Modifier.weight(1f).fillMaxWidth().pullToRefresh(isRefreshing = globalBusy, state = globalPull, enabled = globalPullOn, onRefresh = { globalHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); globalBusy = true })) {
-                ReelsScreen(active = tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value && !AiNav.open.value && !NotifPrefs.open.value && !TravelNav.open.value && !MusicNav.open.value && !ChameleonNav.open.value && !VerifyNav.open.value && !StoryNav.open.value, showHeader = false, onAuthFail = onAuthFail)
+                ReelsScreen(active = !GamesNav.open.value && tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value && !AiNav.open.value && !NotifPrefs.open.value && !TravelNav.open.value && !MusicNav.open.value && !ChameleonNav.open.value && !VerifyNav.open.value && !StoryNav.open.value, showHeader = false, onAuthFail = onAuthFail)
                 AnimatedContent(targetState = tab, modifier = Modifier.fillMaxSize(), transitionSpec = { milanScreenSpec(initialState, targetState) }, label = "tabs") { t ->
                     androidx.compose.runtime.key(RefreshNav.tick.intValue) { when (t) {
                         2 -> MessagesScreen(onAuthFail)
@@ -214,6 +215,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 if (TravelNav.open.value) TravelAgentScreen(onAuthFail) { TravelNav.open.value = false }
                 if (MusicNav.open.value) MilanMusicScreen { MusicNav.open.value = false }
                 if (ChameleonNav.open.value) ChameleonScreen { ChameleonNav.open.value = false }
+                if (GamesNav.open.value) MilanGamesScreen { GamesNav.open.value = false }
                 if (VerifyNav.open.value) VerifyScreen(onAuthFail) { VerifyNav.open.value = false }
                 StorageAlert()
                 SongSheet()

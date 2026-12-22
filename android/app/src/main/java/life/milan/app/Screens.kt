@@ -1,5 +1,6 @@
 package life.milan.app
 
+import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.Public
 
 import androidx.compose.material.icons.outlined.LibraryMusic
@@ -236,7 +237,7 @@ fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
         val rows = listOf(
             Triple("home", Icons.Outlined.Home, "Home Feed"), Triple("reels", MilanIcons.Reels, "Reels"),
             Triple("people", Icons.Outlined.People, "People"), Triple("notifs", Icons.Outlined.Notifications, "Notifications"), Triple("verify", Icons.Outlined.Verified, "MILAN Verification"),
-            Triple("profile", Icons.Outlined.Person, "My Profile"), Triple("storage", Icons.Outlined.Cloud, "Upgrade storage"), Triple("ai", Icons.Outlined.AutoAwesome, "MILAN AI"), Triple("travel", Icons.Outlined.Explore, "Travel Agent"), Triple("music", Icons.Outlined.LibraryMusic, "MILAN Music"), Triple("chameleon", Icons.Outlined.Public, "Chameleon Browser"), Triple("settings", Icons.Outlined.Settings, "Settings")
+            Triple("profile", Icons.Outlined.Person, "My Profile"), Triple("storage", Icons.Outlined.Cloud, "Upgrade storage"), Triple("ai", Icons.Outlined.AutoAwesome, "MILAN AI"), Triple("games", Icons.Outlined.SportsEsports, "MILAN Games"), Triple("travel", Icons.Outlined.Explore, "Travel Agent"), Triple("music", Icons.Outlined.LibraryMusic, "MILAN Music"), Triple("chameleon", Icons.Outlined.Public, "Chameleon Browser"), Triple("settings", Icons.Outlined.Settings, "Settings")
         )
         val colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent, unselectedTextColor = Color.White, unselectedIconColor = Color.White)
         val pulse = MotionNav.drawerPulse.intValue
