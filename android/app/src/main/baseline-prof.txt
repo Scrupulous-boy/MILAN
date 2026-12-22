@@ -1,0 +1,4 @@
+# MILAN-PROFILE: compile all MILAN app code ahead of time after install,
+# so every screen opens fast from the first launch, not only after days of use.
+HSPLlife/milan/app/**->**(**)**
+Llife/milan/app/**;
