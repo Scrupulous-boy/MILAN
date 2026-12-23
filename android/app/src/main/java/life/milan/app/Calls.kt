@@ -1,5 +1,16 @@
 package life.milan.app
 
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import kotlin.math.roundToInt
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -84,6 +95,7 @@ object CallNav {
     val peerDid = mutableStateOf(""); val peerName = mutableStateOf(""); val video = mutableStateOf(false)
     val muted = mutableStateOf(false); val speaker = mutableStateOf(false); val camOff = mutableStateOf(false)
     val startedAt = mutableStateOf(0L); val remoteVideo = mutableStateOf(false); val localReady = mutableStateOf(false)
+    val mini = mutableStateOf(false)
 }
 
 object CallEngine {
@@ -302,6 +314,7 @@ object CallEngine {
 
     @Suppress("DEPRECATION")
     fun cleanup() {
+        CallNav.mini.value = false
         stopRing()
         app?.let { CallPush.cancel(it) }
         try { capturer?.stopCapture() } catch (e: Exception) { }
@@ -348,7 +361,7 @@ fun CallHost() {
             } catch (e: AuthException) { delay(10000) } catch (e: Exception) { delay(3000) }
         }
     }
-    if (CallNav.state.value != "idle") CallScreen()
+    if (CallNav.state.value != "idle") { if (CallNav.mini.value && CallNav.state.value != "incoming") CallMini() else CallScreen() }
 }
 
 @Composable
@@ -390,7 +403,7 @@ private fun CallScreen() {
     val tr = rememberInfiniteTransition(label = "call")
     val pulse by tr.animateFloat(1f, 1.14f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse")
     val glass = Color(0x33FFFFFF)
-    Dialog(onDismissRequest = { }, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
+    Dialog(onDismissRequest = { if (CallNav.state.value != "incoming") CallNav.mini.value = true }, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = true, dismissOnClickOutside = false)) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1A1035), Color(0xFF0B1A2E), Color(0xFF05060F))))) {
             val remoteOn = video && CallNav.remoteVideo.value && st == "active"
             if (remoteOn) VideoView(true, Modifier.fillMaxSize())
@@ -407,6 +420,9 @@ private fun CallScreen() {
             }
             if (video && CallNav.localReady.value && !CallNav.camOff.value && st != "incoming")
                 VideoView(false, Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 16.dp).size(110.dp, 160.dp).clip(RoundedCornerShape(18.dp)))
+            if (st != "incoming") Box(Modifier.align(Alignment.TopStart).padding(top = 40.dp, start = 16.dp).size(44.dp).clip(CircleShape).background(glass).clickable { CallNav.mini.value = true }, contentAlignment = Alignment.Center) {
+                MIcon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Minimize", tint = Color.White, modifier = Modifier.size(28.dp))
+            }
             Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (st == "incoming") {
                     CallBtn(Icons.Rounded.CallEnd, Color(0xFFEF4444), "Decline") { CallEngine.reject() }
@@ -425,5 +441,57 @@ private fun CallScreen() {
                 }
             }
         }
+    }
+}
+
+/* MILAN-CALL-MINI: back during a call shrinks it into a small floating window, so MILAN stays usable; tap it to return */
+@Composable
+private fun CallMini() {
+    val dens = LocalDensity.current
+    val conf = LocalConfiguration.current
+    val st = CallNav.state.value; val video = CallNav.video.value; val name = CallNav.peerName.value; val did = CallNav.peerDid.value
+    val remoteOn = video && CallNav.remoteVideo.value && st == "active"
+    var secs by remember { mutableIntStateOf(0) }
+    LaunchedEffect(st) { while (CallNav.state.value == "active") { secs = ((System.currentTimeMillis() - CallNav.startedAt.value) / 1000).toInt(); delay(1000) } }
+    val label = when (st) { "active" -> "%d:%02d".format(secs / 60, secs % 60); "outgoing" -> "Calling\u2026"; else -> "Connecting\u2026" }
+    val wPx = with(dens) { (if (remoteOn) 120.dp else 236.dp).roundToPx() }
+    val hPx = with(dens) { (if (remoteOn) 172.dp else 64.dp).roundToPx() }
+    val maxX = maxOf(0, with(dens) { conf.screenWidthDp.dp.roundToPx() } - wPx)
+    val maxY = maxOf(0, with(dens) { conf.screenHeightDp.dp.roundToPx() } - hPx)
+    var off by remember { mutableStateOf(IntOffset(with(dens) { 12.dp.roundToPx() }, with(dens) { 110.dp.roundToPx() })) }
+    val pos = IntOffset(off.x.coerceIn(0, maxX), off.y.coerceIn(0, maxY))
+    val shape = RoundedCornerShape(if (remoteOn) 18.dp else 32.dp)
+    Popup(alignment = Alignment.TopStart, offset = pos, properties = PopupProperties(focusable = false)) {
+        Box(Modifier
+            .pointerInput(remoteOn) { detectDragGestures { ch, d -> ch.consume(); off = IntOffset((off.x + d.x.roundToInt()).coerceIn(0, maxX), (off.y + d.y.roundToInt()).coerceIn(0, maxY)) } }
+            .shadow(18.dp, shape).clip(shape)
+            .background(Brush.linearGradient(listOf(Color(0xFF2A1858), Color(0xFF0B1A2E))))
+            .clickable { CallNav.mini.value = false }) {
+            if (remoteOn) {
+                Box(Modifier.size(120.dp, 172.dp)) {
+                    VideoView(true, Modifier.fillMaxSize())
+                    Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(horizontal = 6.dp, vertical = 2.dp))
+                    MiniEnd(Modifier.align(Alignment.TopEnd).padding(6.dp), 30.dp)
+                }
+            } else {
+                Row(Modifier.size(236.dp, 64.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RealDp(did, name, 44.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text((if (video) "Video \u00b7 " else "Voice \u00b7 ") + label, color = Color(0xFF86EFAC), fontSize = 12.sp, maxLines = 1)
+                    }
+                    MiniEnd(Modifier, 40.dp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniEnd(m: Modifier, s: Dp) {
+    Box(m.size(s).clip(CircleShape).background(Color(0xFFEF4444)).clickable { CallEngine.hangup() }, contentAlignment = Alignment.Center) {
+        MIcon(Icons.Rounded.CallEnd, contentDescription = "End call", tint = Color.White, modifier = Modifier.size(s * 0.5f))
     }
 }
