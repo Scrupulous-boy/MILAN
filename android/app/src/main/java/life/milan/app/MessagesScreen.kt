@@ -1,5 +1,8 @@
 package life.milan.app
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -52,7 +55,7 @@ import java.util.TimeZone
 
 data class Conv(val did: String, val name: String, val last: String, val at: String, val lastSender: String)
 data class ChatFriend(val did: String, val name: String)
-data class ChatMsg(val id: String, val text: String, val sender: String, val sentAt: String, val readAt: String, val deleted: Boolean, val pending: Boolean = false)
+data class ChatMsg(val id: String, val text: String, val sender: String, val sentAt: String, val readAt: String, val deleted: Boolean, val pending: Boolean = false, val replyTo: String = "")
 
 object ChatNav {
     val target = mutableStateOf<Pair<String, String>?>(null)
@@ -166,6 +169,10 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
     var loaded by remember(did) { mutableStateOf(false) }
     var err by remember(did) { mutableStateOf("") }
     var input by remember(did) { mutableStateOf("") }
+    var extras by remember(did) { mutableStateOf(ChatExtras()) }
+    var actFor by remember(did) { mutableStateOf<ChatMsg?>(null) }
+    var replyFor by remember(did) { mutableStateOf<ChatMsg?>(null) }
+    var editFor by remember(did) { mutableStateOf<ChatMsg?>(null) }
     val listState = rememberLazyListState()
     fun merge(add: List<ChatMsg>) {
         if (add.isEmpty()) return
@@ -179,7 +186,7 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
         while (true) { AppFg.awaitOn();
             try {
                 val last = if (tick % 5 == 0) null else msgs.lastOrNull { !it.pending }?.sentAt
-                merge(Api.chatMessages(did, last))
+                Api.chatMessagesX(did, last).let { (l, x) -> merge(l); extras = x }
                 loaded = true; err = ""
                 val unread = msgs.filter { it.sender == did && it.readAt.isEmpty() && !it.pending }.map { it.id }
                 if (unread.isNotEmpty()) {
@@ -195,12 +202,14 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
     fun send() {
         val t = input.trim()
         if (t.isEmpty()) return
+        editFor?.let { e -> val eid = e.id; editFor = null; input = ""; scope.launch { try { extras = Api.chatEdit(did, eid, t) } catch (ex: AuthException) { onAuthFail() } catch (ex: Exception) { err = niceErr(ex, "Could not edit.") } }; return }
+        val rt = replyFor?.id ?: ""; replyFor = null
         val cid = "a" + System.currentTimeMillis().toString(36) + (1000..9999).random()
         input = ""
-        merge(listOf(ChatMsg(cid, t, "me", nowIso(), "", false, pending = true)))
+        merge(listOf(ChatMsg(cid, t, "me", nowIso(), "", false, pending = true, replyTo = rt)))
         scope.launch {
             try {
-                val m = Api.sendChat(did, t, cid)
+                val m = Api.sendChat(did, t, cid, rt)
                 msgs = msgs.filter { it.id != cid }
                 merge(listOf(if (m.id.isEmpty()) m.copy(id = cid) else m))
                 err = ""
@@ -208,7 +217,7 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
             catch (e: Exception) { msgs = msgs.filter { it.id != cid }; input = t; err = niceErr(e, "Message could not be sent.") }
         }
     }
-    LaunchedEffect(Unit) { if (ChatMe.name.value.isEmpty()) try { ChatMe.name.value = Api.me().name } catch (e: Exception) { } }
+    LaunchedEffect(Unit) { if (ChatMe.did.value.isEmpty()) try { val me0 = Api.me(); ChatMe.name.value = me0.name; ChatMe.did.value = me0.did } catch (e: Exception) { } }
     var rec by remember(did) { mutableStateOf(false) }
     fun sendVoice(f: java.io.File, secs: Int) {
         val cid = "v" + System.currentTimeMillis().toString(36) + (1000..9999).random()
@@ -244,11 +253,20 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
                 !loaded -> Loader()
                 msgs.isEmpty() -> Text(if (err.isNotEmpty()) err else "Say hi to $name.", color = Muted, modifier = Modifier.align(Alignment.Center).padding(24.dp))
                 else -> LazyColumn(state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxSize()) {
-                    items(msgs, key = { it.id }) { m -> Bubble(m, m.sender != did, name, did) }
+                    items(msgs, key = { it.id }) { m0 ->
+                        val m = applyExtras(m0, extras)
+                        val rp = (extras.replies[m.id] ?: m.replyTo.ifEmpty { null })?.let { pid -> msgs.firstOrNull { it.id == pid } }
+                        Bubble(m, m.sender != did, name, did,
+                            replyText = rp?.let { r -> (if (r.sender == did) name else "You") + ": " + quoteText(applyExtras(r, extras)) } ?: "",
+                            reacts = extras.reacts[m.id] ?: emptyMap(), edited = extras.edits.containsKey(m.id),
+                            onLong = { if (!m.pending && !m.deleted) actFor = m })
+                    }
                 }
             }
         }
         if (err.isNotEmpty() && msgs.isNotEmpty()) Text(err, color = Color(0xFFF87171), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
+        replyFor?.let { r -> ChatReplyBar("Replying to " + (if (r.sender == did) name else "yourself"), quoteText(applyExtras(r, extras))) { replyFor = null } }
+        editFor?.let { e -> ChatReplyBar("Editing message", quoteText(applyExtras(e, extras))) { editFor = null; input = "" } }
         if (rec) VoiceRecordBar(onCancel = { rec = false }, onDone = { f, s -> rec = false; sendVoice(f, s) }, onErr = { rec = false; err = it })
         else Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
@@ -261,11 +279,30 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
             }
         }
     }
+    actFor?.let { a ->
+        val mineA = a.sender != did
+        val clip = LocalClipboardManager.current
+        ChatActionsDialog(a, myReact = extras.reacts[a.id]?.get(ChatMe.did.value) ?: "", onDismiss = { actFor = null },
+            onReact = { e -> actFor = null; scope.launch { try { extras = Api.chatReact(did, a.id, e) } catch (ex: AuthException) { onAuthFail() } catch (ex: Exception) { err = niceErr(ex, "Could not react.") } } },
+            onReply = { replyFor = a; editFor = null; actFor = null },
+            onCopy = { clip.setText(androidx.compose.ui.text.AnnotatedString(applyExtras(a, extras).text)); actFor = null },
+            onEdit = if (mineA && voiceOf(a.text) == null && chatWithin(a.sentAt, 15)) ({ editFor = a; replyFor = null; input = applyExtras(a, extras).text; actFor = null }) else null,
+            onUnsend = if (mineA) ({
+                actFor = null
+                scope.launch {
+                    try {
+                        Api.unsend(did, a.id)
+                        voiceOf(a.text)?.let { v -> try { Api.deleteVoice(v.first) } catch (ex: Exception) { } }
+                        msgs = msgs.map { if (it.id == a.id) it.copy(deleted = true) else it }
+                    } catch (ex: AuthException) { onAuthFail() } catch (ex: Exception) { err = niceErr(ex, "Could not unsend.") }
+                }
+            }) else null)
+    }
     }
 }
 
 @Composable
-fun Bubble(m: ChatMsg, mine: Boolean, peerName: String = "", peerDid: String = "") {
+fun Bubble(m: ChatMsg, mine: Boolean, peerName: String = "", peerDid: String = "", replyText: String = "", reacts: Map<String, String> = emptyMap(), edited: Boolean = false, onLong: () -> Unit = {}) {
     /* MILAN-CHAT-PREMIUM: gradient and glass bubbles, new messages spring in, voice notes show who sent them */
     val enter = remember(m.id) { Animatable(if (m.pending || chatFresh(m.sentAt)) 0f else 1f) }
     LaunchedEffect(m.id) { if (enter.value < 1f) enter.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 340f)) }
@@ -282,12 +319,15 @@ fun Bubble(m: ChatMsg, mine: Boolean, peerName: String = "", peerDid: String = "
                 .clip(shape)
                 .background(if (mine) Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFF6D28D9), Color(0xFF4338CA))) else Brush.linearGradient(listOf(Color(0x26FFFFFF), Color(0x12FFFFFF))))
                 .border(1.dp, if (mine) Color(0x33FFFFFF) else Color(0x22FFFFFF), shape)
+                .pointerInput(m.id) { detectTapGestures(onLongPress = { onLong() }) }
                 .padding(horizontal = if (vo != null) 10.dp else 14.dp, vertical = if (vo != null) 8.dp else 9.dp)
         ) {
+            if (replyText.isNotEmpty() && !m.deleted) ChatQuote(replyText)
             if (m.deleted) Text("This message was deleted", color = Muted, fontStyle = FontStyle.Italic, fontSize = 14.sp)
             else if (vo != null) VoicePlayer(vo.first, vo.second, vo.first.substringBefore("/"), if (mine) ChatMe.name.value else peerName)
             else Text(m.text, color = Color.White, fontSize = 15.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
             Row(Modifier.align(Alignment.End).padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (edited && !m.deleted) Text("Edited  ", color = Color(0xB3FFFFFF), fontSize = 10.sp, fontStyle = FontStyle.Italic)
                 Text(hhmm(m.sentAt), color = Color(0xB3FFFFFF), fontSize = 10.sp)
                 if (mine) {
                     Spacer(Modifier.width(4.dp))
@@ -296,6 +336,7 @@ fun Bubble(m: ChatMsg, mine: Boolean, peerName: String = "", peerDid: String = "
                     else MIcon(Icons.Rounded.Done, contentDescription = "Sent", tint = Color(0xB3FFFFFF), modifier = Modifier.size(14.dp))
                 }
             }
+            if (reacts.isNotEmpty() && !m.deleted) ReactChips(reacts)
         }
     }
 }

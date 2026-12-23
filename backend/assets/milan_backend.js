@@ -418,8 +418,10 @@ app.get(["/chat/with/:did", "/api/chat/with/:did"], async function (req, res) {
     if (req.query.after !== undefined) { after = Date.parse(String(req.query.after || "")); if (!isFinite(after)) after = 0; }
     var r = await chCall(eng, "history", { peerDid: other, afterMs: after, limit: 200 });
     var msgs = ((r.body && r.body.messages) || []).map(chFromEng);
+    var extras = { reacts: {}, edits: {}, replies: {} };
+    try { extras = await cxGet(me.did, other); } catch (e) { }
     res.set("Cache-Control", "no-store");
-    res.json({ messages: msgs, hiddenMessageIds: [] });
+    res.json({ messages: msgs, hiddenMessageIds: [], extras: extras });
   } catch (e) { console.error(e); res.status(500).json({ error: "Could not load messages." }); }
 });
 app.post(["/chat/with/:did/messages", "/api/chat/with/:did/messages"], async function (req, res) {
@@ -441,6 +443,11 @@ app.post(["/chat/with/:did/messages", "/api/chat/with/:did/messages"], async fun
     if (r.status !== 201 || !r.body.message) return res.status(502).json({ error: "Your DWN could not store the message." });
     if (!r.body.delivered) console.warn("chat: stored in sender DWN but not yet delivered to", to);
     var msg = chFromEng(r.body.message);
+    var rto = String((req.body || {}).replyTo || "");
+    if (rto && /^[\w.\-]{1,64}$/.test(rto) && rto !== mid) {
+      try { await cxLock(cxId(me.did, to), async function () { var cx = await cxGet(me.did, to); cx.replies[mid] = rto; await cxPut(me.did, to, cxTrim(cx)); }); msg.replyTo = rto; }
+      catch (e) { console.error("chat reply:", e.message); }
+    }
     var ev = { type: "notify", notifType: "chat_message", message: msg };
     chPush(to, ev); chPush(me.did, ev);
     pushNotify(to, "chat_message", me.did, "/chat/");
@@ -466,6 +473,69 @@ app.post(["/chat/with/:did/read", "/api/chat/with/:did/read"], async function (r
   } catch (e) { console.error(e); res.status(500).json({ error: "Failed." }); }
 });
 /* MILAN-CHAT-DWN-END */
+/* MILAN-CHAT-EXTRAS: reactions, replies and edits; one hidden record per conversation, kept in both people's DWNs */
+var CX_EMOJI = ["\u2764\uFE0F", "\uD83D\uDE02", "\uD83D\uDE2E", "\uD83D\uDE22", "\uD83D\uDD25", "\uD83D\uDC4D"];
+var cxLocks = {};
+function cxLock(k, fn) { var prev = cxLocks[k] || Promise.resolve(); var run = prev.then(fn, fn); cxLocks[k] = run.catch(function () {}); return run; }
+function cxId(a, b) { return "cmeta-" + crypto.createHash("sha1").update(chKey(a, b)).digest("hex").slice(0, 24); }
+async function cxGet(did, other) {
+  var r = await pfRecord(did, "read", { recordId: cxId(did, other) });
+  var d = r && r.status === 200 && r.body && r.body.data ? r.body.data : {};
+  function o(v) { return v && typeof v === "object" && !Array.isArray(v) ? v : {}; }
+  return { reacts: o(d.reacts), edits: o(d.edits), replies: o(d.replies) };
+}
+function cxTrim(cx) { ["reacts", "edits", "replies"].forEach(function (k) { var ks = Object.keys(cx[k]); if (ks.length > 800) ks.slice(0, ks.length - 800).forEach(function (z) { delete cx[k][z]; }); }); return cx; }
+async function cxPut(a, b, cx) {
+  await chEnsureEngine(a); await chEnsureEngine(b);
+  var body = { recordId: cxId(a, b), protocol: "milan-chat-meta", protocolPath: "meta", createdMs: 1, data: cx };
+  var p = await pfRecord(a, "write", body), q = await pfRecord(b, "write", body);
+  return !!(p && (p.status === 201 || p.status === 200) && q && (q.status === 201 || q.status === 200));
+}
+async function cxFriend(req, res) {
+  var me = await spMe(req); if (!me) { res.status(401).json({ error: "Please sign in again." }); return null; }
+  var other = String(req.params.did || "");
+  if (!SP_DID.test(other) || other === me.did || !(await chIsFriend(me.did, other))) { res.status(403).json({ error: "Friends only." }); return null; }
+  var mid = String((req.body || {}).messageId || "");
+  if (!/^[\w.\-]{1,64}$/.test(mid)) { res.status(400).json({ error: "Invalid message." }); return null; }
+  return { me: me, other: other, mid: mid };
+}
+app.post(["/chat/with/:did/react", "/api/chat/with/:did/react"], async function (req, res) {
+  try {
+    var c = await cxFriend(req, res); if (!c) return;
+    var emo = String((req.body || {}).emoji || "");
+    if (emo && CX_EMOJI.indexOf(emo) < 0) return res.status(400).json({ error: "Choose one of the reactions." });
+    var x = await cxLock(cxId(c.me.did, c.other), async function () {
+      var cx = await cxGet(c.me.did, c.other), m = cx.reacts[c.mid] && typeof cx.reacts[c.mid] === "object" ? cx.reacts[c.mid] : {};
+      if (emo) m[c.me.did] = emo; else delete m[c.me.did];
+      if (Object.keys(m).length) cx.reacts[c.mid] = m; else delete cx.reacts[c.mid];
+      if (!(await cxPut(c.me.did, c.other, cxTrim(cx)))) throw new Error("dwn write");
+      return cx;
+    });
+    chPush(c.other, { type: "notify", notifType: "chat_extra", senderDid: c.me.did });
+    res.json({ extras: x });
+  } catch (e) { console.error("chat react:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not react." }); }
+});
+app.post(["/chat/with/:did/edit", "/api/chat/with/:did/edit"], async function (req, res) {
+  try {
+    var c = await cxFriend(req, res); if (!c) return;
+    var text = String((req.body || {}).text || "").trim();
+    if (!text) return res.status(400).json({ error: "Message is empty." });
+    if (text.length > 4000) return res.status(400).json({ error: "Message is too long." });
+    var eng = await chEnsureEngine(c.me.did); if (!eng) return res.status(503).json({ error: "Your DWN is not available." });
+    var h = await chCall(eng, "history", { peerDid: c.other, limit: 200 });
+    var orig = ((h.body && h.body.messages) || []).filter(function (m) { return m.messageId === c.mid; })[0];
+    if (!orig || orig.senderDid !== c.me.did || orig.deletedForEveryone) return res.status(403).json({ error: "You can edit only your own messages." });
+    if (/\[milan-voice:/.test(String(orig.text || ""))) return res.status(400).json({ error: "Voice messages cannot be edited." });
+    if (Date.now() - Number(orig.sentMs) > 15 * 60000) return res.status(400).json({ error: "Messages can be edited for 15 minutes after sending." });
+    var x = await cxLock(cxId(c.me.did, c.other), async function () {
+      var cx = await cxGet(c.me.did, c.other); cx.edits[c.mid] = { text: text, at: Date.now() };
+      if (!(await cxPut(c.me.did, c.other, cxTrim(cx)))) throw new Error("dwn write");
+      return cx;
+    });
+    chPush(c.other, { type: "notify", notifType: "chat_extra", senderDid: c.me.did });
+    res.json({ extras: x });
+  } catch (e) { console.error("chat edit:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not edit." }); }
+});
 app.post(["/chat/with/:did/typing", "/api/chat/with/:did/typing"], async function (req, res) {
   try {
     var me = await spMe(req);

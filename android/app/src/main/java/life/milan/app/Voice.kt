@@ -177,4 +177,4 @@ fun RealDp(did: String, name: String, size: Dp) {
 }
 
 /* your own real name, used for the letter on your own messages when you have no photo */
-object ChatMe { val name = androidx.compose.runtime.mutableStateOf("") }
+object ChatMe { val name = androidx.compose.runtime.mutableStateOf(""); val did = androidx.compose.runtime.mutableStateOf("") }

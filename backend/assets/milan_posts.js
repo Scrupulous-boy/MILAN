@@ -173,6 +173,14 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       finally { try { fs.unlinkSync(file); } catch (e) {} }
     });
   });
+  app.delete("/api/voice/:did/:key", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var did = String(req.params.did || ""), key = String(req.params.key || "");
+    if (did !== d.did || !/^[0-9a-f]{24}-[0-9a-f]{16}$/.test(key)) return res.status(403).json({ error: "You can remove only your own voice messages." });
+    var eng = engineByDid(did); if (!eng) return res.status(503).json({ error: "Your DWN is not available." });
+    try { await blobDelete(eng, "voice-" + key); res.json({ ok: true }); } catch (e) { res.status(500).json({ error: "Could not remove the voice message." }); }
+  });
   app.get("/api/voice/:did/:key", async function (req, res) {
     var d = userFrom(req);
     if (!d) return res.status(401).end();

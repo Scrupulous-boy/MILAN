@@ -258,8 +258,8 @@ object Api {
         return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> chatMsg(o) } }.filter { it.id.isNotEmpty() }
     }
 
-    suspend fun sendChat(did: String, text: String, cid: String): ChatMsg {
-        val o = JSONObject(call("/api/chat/with/" + enc(did) + "/messages", "POST", JSONObject().put("text", text).put("clientMessageId", cid)))
+    suspend fun sendChat(did: String, text: String, cid: String, replyTo: String = ""): ChatMsg {
+        val o = JSONObject(call("/api/chat/with/" + enc(did) + "/messages", "POST", JSONObject().put("text", text).put("clientMessageId", cid).apply { if (replyTo.isNotEmpty()) put("replyTo", replyTo) }))
         return chatMsg(o.optJSONObject("message") ?: JSONObject())
     }
 
@@ -273,6 +273,26 @@ object Api {
             JSONObject(s).optString("ref").ifEmpty { throw Exception("Voice message could not be sent.") }
         }
     }
+
+    /* MILAN-CHAT-EXTRAS */
+    private fun chatX(o: JSONObject?): ChatExtras {
+        if (o == null) return ChatExtras()
+        val r = o.optJSONObject("reacts") ?: JSONObject(); val e = o.optJSONObject("edits") ?: JSONObject(); val p = o.optJSONObject("replies") ?: JSONObject()
+        return ChatExtras(
+            r.keys().asSequence().toList().associateWith { k -> val m = r.optJSONObject(k) ?: JSONObject(); m.keys().asSequence().toList().associateWith { m.optString(it) } },
+            e.keys().asSequence().toList().associateWith { k -> e.optJSONObject(k)?.optString("text") ?: "" }.filterValues { it.isNotEmpty() },
+            p.keys().asSequence().toList().associateWith { k -> p.optString(k) })
+    }
+    suspend fun chatMessagesX(did: String, after: String?): Pair<List<ChatMsg>, ChatExtras> {
+        val q = if (after.isNullOrEmpty()) "" else "?after=" + enc(after)
+        val o = JSONObject(call("/api/chat/with/" + enc(did) + q))
+        val a = o.optJSONArray("messages") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { x -> chatMsg(x) } }.filter { it.id.isNotEmpty() } to chatX(o.optJSONObject("extras"))
+    }
+    suspend fun chatReact(did: String, mid: String, emoji: String): ChatExtras = chatX(JSONObject(call("/api/chat/with/" + enc(did) + "/react", "POST", JSONObject().put("messageId", mid).put("emoji", emoji))).optJSONObject("extras"))
+    suspend fun chatEdit(did: String, mid: String, text: String): ChatExtras = chatX(JSONObject(call("/api/chat/with/" + enc(did) + "/edit", "POST", JSONObject().put("messageId", mid).put("text", text))).optJSONObject("extras"))
+    suspend fun unsend(did: String, mid: String) { call("/api/chat/with/" + enc(did) + "/messages/" + enc(mid), "DELETE", JSONObject().put("mode", "everyone")) }
+    suspend fun deleteVoice(ref: String) { call("/api/voice/" + ref, "DELETE") }
 
     suspend fun markChatRead(did: String, ids: List<String>) {
         call("/api/chat/with/" + enc(did) + "/read", "POST", JSONObject().put("messageIds", JSONArray(ids)))
