@@ -148,6 +148,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
     var drafts by remember { mutableStateOf(Drafts.list(dctx)) }
     var showDrafts by remember { mutableStateOf(drafts.isNotEmpty()) }
     var draftId by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { StickerPick.pending.value = null }
     fun publish() {
         scope.launch {
             busy = true; msg = ""; progress = 0f
@@ -157,6 +158,8 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
             val made = mutableListOf<String>()
             try {
                 val r = Api.createPost(text.trim(), (if (story && closeOnly) "close" else if (isPublic) "public" else "private"), if (u != null) mime else null, size, fname, story && u != null)
+                if (story && u != null) StickerPick.pending.value?.let { sk -> try { Api.setSticker(r.first, sk) } catch (e: Exception) { } }
+                if (story) StickerPick.pending.value = null
                 id = r.first
                 val up = r.second
                 val total = 1 + extras.size
@@ -326,6 +329,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                                 Text("Shows on your story circle for 24 hours", color = Muted, fontSize = 11.sp)
                             }
                             Switch(checked = story, onCheckedChange = { story = it }, colors = SwitchDefaults.colors(checkedTrackColor = Purple))
+                            if (story) StickerChip()
                         }
                     }
                     AnimatedVisibility(visible = story && uri != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {

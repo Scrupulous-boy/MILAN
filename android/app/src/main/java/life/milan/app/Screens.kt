@@ -177,6 +177,7 @@ fun StoryViewer(u: StoryUser, onClose: () -> Unit) {
                 Text(u.name, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
                 if (item.accessMode == "close") Text("Close Friends", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF22C55E)).padding(horizontal = 8.dp, vertical = 2.dp))
             }
+            StoryStickerView(item, Modifier.align(Alignment.Center).padding(horizontal = 28.dp))
             StoryDelete(item, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 48.dp)) { onClose() }
             if (item.mine) StoryOwnerBar(item, Modifier.align(Alignment.BottomCenter)) { onClose() }
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(top = 14.dp)) {

@@ -90,7 +90,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       youtube: ytClean(p.youtube), song: songClean(p.song),
       likes: Array.isArray(p.likes) ? p.likes.length : 0, liked: Array.isArray(p.likes) && p.likes.indexOf(me.did) > -1,
       comments: Array.isArray(p.comments) ? p.comments.length : 0,
-      story: !!p.story, archived: !!p.archived,
+      story: !!p.story, archived: !!p.archived, sticker: stickerOut(p, me && me.did, !!(me && rec.owner === me.did)),
       reposts: Array.isArray(p.reposts) ? p.reposts.length : 0, reposted: Array.isArray(p.reposts) && p.reposts.indexOf(me.did) > -1,
       mentions: Array.isArray(p.mentions) ? p.mentions.slice(0, 20) : [],
       highlight: p.hl && p.hl.id ? { id: String(p.hl.id), title: String(p.hl.title || "") } : null,
@@ -852,6 +852,78 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       res.set("Cache-Control", "no-store");
       res.json(__cvMix({ items: all.map(function (x) { return toItem(x, names[x.owner], d); }), hasMore: more, nextBefore: all.length ? all[all.length - 1].createdMs : null }, scope, before));
     } catch (e) { console.error("posts feed:", e.message); res.status(500).json({ error: "Could not load posts." }); }
+  });
+
+  /* MILAN-STICKERS: poll, question and quiz stickers on stories; one vote per person, the owner sees every answer */
+  function stClean(v, n) { return String(v || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n); }
+  function stickerOut(p, meDid, isOwner) {
+    var s = p && p.sticker; if (!s || !s.type) return null;
+    var o = { type: s.type, q: s.q, opts: Array.isArray(s.opts) ? s.opts : [], counts: [], total: 0, mine: -1, answer: -1, answered: false, answers: [] };
+    if (s.type === "question") {
+      var A = Array.isArray(p.stickerAnswers) ? p.stickerAnswers : [];
+      o.total = A.length; o.answered = A.some(function (a) { return a.did === meDid; });
+      if (isOwner) o.answers = A.slice(-100).reverse().map(function (a) { return { did: a.did, text: a.text }; });
+      return o;
+    }
+    var v = p.stickerVotes && typeof p.stickerVotes === "object" ? p.stickerVotes : {};
+    o.counts = o.opts.map(function () { return 0; });
+    Object.keys(v).forEach(function (k) { var c = v[k]; if (c >= 0 && c < o.counts.length) { o.counts[c]++; o.total++; } });
+    if (meDid && v[meDid] !== undefined) o.mine = v[meDid];
+    if (s.type === "quiz" && (isOwner || o.mine > -1)) o.answer = s.answer;
+    return o;
+  }
+  app.post("/api/posts/:id/sticker-set", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var id = String(req.params.id || ""), pid = parseId(id);
+    if (!pid || pid.space !== d.space_id) return res.status(403).json({ error: "You can add stickers only to your own story." });
+    var eng = engineByDid(d.did);
+    if (!eng || eng.space !== d.space_id) return res.status(503).json({ error: "Your DWN is not available." });
+    var b = req.body || {}, type = String(b.type || "");
+    if (["poll", "quiz", "question"].indexOf(type) < 0) return res.status(400).json({ error: "Choose a sticker type." });
+    var q = stClean(b.q, 120); if (!q) return res.status(400).json({ error: "Write a question." });
+    var opts = (Array.isArray(b.opts) ? b.opts : []).map(function (x) { return stClean(x, 30); }).filter(Boolean);
+    if (type === "poll" && opts.length !== 2) return res.status(400).json({ error: "A poll needs two answers." });
+    if (type === "quiz" && (opts.length < 2 || opts.length > 4)) return res.status(400).json({ error: "A quiz needs two to four options." });
+    var ans = parseInt(b.answer, 10);
+    if (type === "quiz" && !(ans >= 0 && ans < opts.length)) return res.status(400).json({ error: "Pick the right answer." });
+    try {
+      var ok = await withLock(id, async function () {
+        var p = await getPost(eng, id); if (!p || !p.data || !p.data.story) return false;
+        p.data.sticker = { type: type, q: q, opts: type === "question" ? [] : opts, answer: type === "quiz" ? ans : -1 };
+        await savePost(eng, id, p); return true;
+      });
+      if (!ok) return res.status(404).json({ error: "Story not found." });
+      res.json({ ok: true });
+    } catch (e) { console.error("sticker set:", e.message); res.status(500).json({ error: "Could not add the sticker." }); }
+  });
+  app.post("/api/posts/:id/sticker", async function (req, res) {
+    try {
+      var x = await loadFor(req, res); if (!x) return;
+      var s = x.p.data.sticker;
+      if (!x.p.data.story || !s || !s.type) return res.status(404).json({ error: "This story has no sticker." });
+      if (x.eng.did === x.d.did) return res.status(400).json({ error: "You cannot answer your own sticker." });
+      var b = req.body || {}, bad = false;
+      var out = await withLock(x.id, async function () {
+        var p = await getPost(x.eng, x.id); if (!p || !p.data || !p.data.sticker) return null;
+        if (p.data.sticker.type === "question") {
+          var t = stClean(b.text, 200); if (!t) { bad = true; return null; }
+          var A = (Array.isArray(p.data.stickerAnswers) ? p.data.stickerAnswers : []).filter(function (a) { return a.did !== x.d.did; });
+          A.push({ did: x.d.did, text: t, at: Date.now() }); p.data.stickerAnswers = A.slice(-500);
+        } else {
+          var c = parseInt(b.choice, 10), n = (p.data.sticker.opts || []).length;
+          if (!(c >= 0 && c < n)) { bad = true; return null; }
+          var V = p.data.stickerVotes && typeof p.data.stickerVotes === "object" ? p.data.stickerVotes : {};
+          if (V[x.d.did] === undefined) V[x.d.did] = c;
+          p.data.stickerVotes = V;
+        }
+        await savePost(x.eng, x.id, p);
+        return stickerOut(p.data, x.d.did, false);
+      });
+      if (bad) return res.status(400).json({ error: "Choose an answer." });
+      if (!out) return res.status(404).json({ error: "Story not found." });
+      res.json({ sticker: out });
+    } catch (e) { console.error("sticker vote:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not send your answer." }); }
   });
 
   /* MILAN-ARCHIVE: hide your own post from your profile and every feed without deleting it */
