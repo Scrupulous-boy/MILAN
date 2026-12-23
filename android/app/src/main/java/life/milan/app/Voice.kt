@@ -1,5 +1,16 @@
 package life.milan.app
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
@@ -97,7 +108,7 @@ fun VoiceRecordBar(onCancel: () -> Unit, onDone: (File, Int) -> Unit, onErr: (St
 }
 
 @Composable
-fun VoicePlayer(ref: String, secs: Int) {
+fun VoicePlayer(ref: String, secs: Int, senderDid: String = ref.substringBefore("/"), senderName: String = "") {
     val ctx = LocalContext.current
     val mp = remember(ref) { arrayOfNulls<MediaPlayer>(1) }
     var playing by remember(ref) { mutableStateOf(false) }
@@ -124,12 +135,32 @@ fun VoicePlayer(ref: String, secs: Int) {
             m.prepareAsync()
         } catch (e: Exception) { busy = false; Toast.makeText(ctx, "Could not play this voice message.", Toast.LENGTH_SHORT).show() }
     }
-    Row(Modifier.width(220.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { if (!busy) toggle() }) {
-            if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-            else MIcon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (playing) "Pause" else "Play", tint = Color.White)
+    val prog = if (secs > 0) (pos / 1000f / secs).coerceIn(0f, 1f) else 0f
+    val tr = rememberInfiniteTransition(label = "wave")
+    val pulse by tr.animateFloat(0f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse")
+    val bars = remember(ref) { val hh = ref.hashCode(); List(30) { i -> 0.25f + (((hh shr (i % 24)) xor (i * 7919)) and 0xFF) / 255f * 0.75f } }
+    Row(Modifier.width(250.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box {
+            Box(Modifier.size(42.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp)) { Avatar(senderDid, senderName, 38.dp) }
+            Box(Modifier.align(Alignment.BottomEnd).size(16.dp).clip(CircleShape).background(Color(0xFF22C55E)), contentAlignment = Alignment.Center) {
+                MIcon(Icons.Rounded.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
+            }
         }
-        LinearProgressIndicator(progress = { if (secs > 0) (pos / 1000f / secs).coerceIn(0f, 1f) else 0f }, modifier = Modifier.weight(1f).height(4.dp), color = Color.White, trackColor = Color(0x55FFFFFF))
-        Text("  " + voiceMmss(if (playing || pos > 0) pos / 1000 else secs), color = Color.White, fontSize = 13.sp)
+        Box(Modifier.padding(start = 8.dp).size(36.dp).clip(CircleShape).background(Color.White).clickable(enabled = !busy) { toggle() }, contentAlignment = Alignment.Center) {
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Purple, strokeWidth = 2.dp)
+            else MIcon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (playing) "Pause" else "Play", tint = Color(0xFF6D28D9))
+        }
+        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(28.dp)) {
+                val n = bars.size; val gap = size.width / n; val bw = gap * 0.55f
+                bars.forEachIndexed { i, v ->
+                    val on = (i + 0.5f) / n <= prog
+                    val k = if (playing) 0.8f + 0.2f * (if (i % 2 == 0) pulse else 1f - pulse) else 1f
+                    val bh = size.height * v * k
+                    drawRoundRect(color = if (on) Color.White else Color(0x66FFFFFF), topLeft = Offset(i * gap + (gap - bw) / 2f, (size.height - bh) / 2f), size = Size(bw, bh), cornerRadius = CornerRadius(bw / 2f))
+                }
+            }
+            Text(voiceMmss(if (playing || pos > 0) pos / 1000 else secs), color = Color(0xCCFFFFFF), fontSize = 11.sp)
+        }
     }
 }

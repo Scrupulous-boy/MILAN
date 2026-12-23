@@ -1,5 +1,22 @@
 package life.milan.app
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.sin
+import kotlin.math.cos
 import androidx.compose.material.icons.rounded.Search
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -207,18 +224,26 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
             finally { f.delete() }
         }
     }
-    Column(Modifier.fillMaxSize().milanBg()) {
-        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.fillMaxSize().milanBg()) {
+    ChatAura()
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().background(Color(0x400D1020)).padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-            Avatar(did, name, 36.dp)
-            Text(name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
+            Box(Modifier.size(42.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp)) { Avatar(did, name, 38.dp) }
+            Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                Text(name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MIcon(Icons.Rounded.Lock, contentDescription = null, tint = Color(0xFF86EFAC), modifier = Modifier.size(11.dp))
+                    Text(" Private chat", color = Color(0xFF86EFAC), fontSize = 11.sp)
+                }
+            }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 !loaded -> Loader()
                 msgs.isEmpty() -> Text(if (err.isNotEmpty()) err else "Say hi to $name.", color = Muted, modifier = Modifier.align(Alignment.Center).padding(24.dp))
                 else -> LazyColumn(state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxSize()) {
-                    items(msgs, key = { it.id }) { m -> Bubble(m, m.sender != did) }
+                    items(msgs, key = { it.id }) { m -> Bubble(m, m.sender != did, name, did) }
                 }
             }
         }
@@ -235,20 +260,68 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
             }
         }
     }
+    }
 }
 
 @Composable
-fun Bubble(m: ChatMsg, mine: Boolean) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+fun Bubble(m: ChatMsg, mine: Boolean, peerName: String = "", peerDid: String = "") {
+    /* MILAN-CHAT-PREMIUM: gradient and glass bubbles, new messages spring in, voice notes show who sent them */
+    val enter = remember(m.id) { Animatable(if (m.pending || chatFresh(m.sentAt)) 0f else 1f) }
+    LaunchedEffect(m.id) { if (enter.value < 1f) enter.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 340f)) }
+    val vo = if (m.deleted) null else voiceOf(m.text)
+    val shape = if (mine) RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 6.dp) else RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 20.dp)
+    Row(Modifier.fillMaxWidth().graphicsLayer {
+        alpha = enter.value.coerceIn(0f, 1f); val s = 0.85f + 0.15f * enter.value; scaleX = s; scaleY = s
+        translationX = (1f - enter.value) * (if (mine) 40.dp.toPx() else -40.dp.toPx()); transformOrigin = TransformOrigin(if (mine) 1f else 0f, 1f)
+    }, horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
+        if (!mine && peerDid.isNotEmpty() && vo == null) { Avatar(peerDid, peerName, 28.dp); Spacer(Modifier.width(8.dp)) }
         Column(
-            Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(18.dp))
-                .background(if (mine) Brush.linearGradient(listOf(Purple, Color(0xFF6D28D9))) else SolidColor(Card))
-                .padding(horizontal = 14.dp, vertical = 8.dp)
+            Modifier.widthIn(max = 290.dp)
+                .shadow(if (mine) 10.dp else 4.dp, shape, ambientColor = if (mine) Purple else Color.Black, spotColor = if (mine) Purple else Color.Black)
+                .clip(shape)
+                .background(if (mine) Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFF6D28D9), Color(0xFF4338CA))) else Brush.linearGradient(listOf(Color(0x26FFFFFF), Color(0x12FFFFFF))))
+                .border(1.dp, if (mine) Color(0x33FFFFFF) else Color(0x22FFFFFF), shape)
+                .padding(horizontal = if (vo != null) 10.dp else 14.dp, vertical = if (vo != null) 8.dp else 9.dp)
         ) {
             if (m.deleted) Text("This message was deleted", color = Muted, fontStyle = FontStyle.Italic, fontSize = 14.sp)
-            else { val vo = voiceOf(m.text); if (vo != null) VoicePlayer(vo.first, vo.second) else Text(m.text, color = Color.White, fontSize = 15.sp) }
-            val tick = if (!mine) "" else if (m.pending) "  sending" else if (m.readAt.isNotEmpty()) "  \u2713\u2713" else "  \u2713"
-            Text(hhmm(m.sentAt) + tick, color = Color(0xB3FFFFFF), fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
+            else if (vo != null) VoicePlayer(vo.first, vo.second, vo.first.substringBefore("/"), if (mine) "Me" else peerName)
+            else Text(m.text, color = Color.White, fontSize = 15.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
+            Row(Modifier.align(Alignment.End).padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(hhmm(m.sentAt), color = Color(0xB3FFFFFF), fontSize = 10.sp)
+                if (mine) {
+                    Spacer(Modifier.width(4.dp))
+                    if (m.pending) MIcon(Icons.Rounded.Schedule, contentDescription = "Sending", tint = Color(0xB3FFFFFF), modifier = Modifier.size(12.dp))
+                    else if (m.readAt.isNotEmpty()) MIcon(Icons.Rounded.DoneAll, contentDescription = "Read", tint = Color(0xFF67E8F9), modifier = Modifier.size(14.dp))
+                    else MIcon(Icons.Rounded.Done, contentDescription = "Sent", tint = Color(0xB3FFFFFF), modifier = Modifier.size(14.dp))
+                }
+            }
+        }
+    }
+}
+
+private fun chatFresh(iso: String): Boolean = try {
+    val f = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US); f.timeZone = TimeZone.getTimeZone("UTC")
+    System.currentTimeMillis() - (f.parse(iso)?.time ?: 0L) < 8000
+} catch (e: Exception) { false }
+
+/* slow glowing colours and drifting sparkles behind the chat */
+@Composable
+fun ChatAura() {
+    val tr = rememberInfiniteTransition(label = "aura")
+    val a by tr.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse), label = "a")
+    val b by tr.animateFloat(0f, 1f, infiniteRepeatable(tween(13000, easing = LinearEasing), RepeatMode.Reverse), label = "b")
+    val c by tr.animateFloat(0f, 6.2832f, infiniteRepeatable(tween(20000, easing = LinearEasing), RepeatMode.Restart), label = "c")
+    val t by tr.animateFloat(0f, 1f, infiniteRepeatable(tween(24000, easing = LinearEasing), RepeatMode.Restart), label = "t")
+    Canvas(Modifier.fillMaxSize()) {
+        val w = size.width; val h = size.height
+        fun orb(x: Float, y: Float, r: Float, col: Color) { drawCircle(Brush.radialGradient(listOf(col, Color.Transparent), center = Offset(x, y), radius = r), radius = r, center = Offset(x, y)) }
+        orb(w * (0.15f + 0.5f * a), h * (0.22f + 0.12f * sin(c)), w * 0.75f, Color(0x557C3AED))
+        orb(w * (0.85f - 0.5f * b), h * (0.62f + 0.1f * cos(c)), w * 0.8f, Color(0x4406B6D4))
+        orb(w * (0.5f + 0.3f * cos(c)), h * (0.95f - 0.2f * a), w * 0.65f, Color(0x33EC4899))
+        for (i in 0 until 22) {
+            val px = ((i * 37) % 100) / 100f; val py = ((i * 61) % 100) / 100f; val k = 1 + i % 2
+            val y = ((py - t * k) % 1f + 1f) % 1f
+            drawCircle(Color.White.copy(alpha = 0.06f + (i % 3) * 0.05f), radius = 1.5f + (i % 3), center = Offset(px * w, y * h))
         }
     }
 }
