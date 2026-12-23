@@ -382,6 +382,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                             val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Watch this MILAN Reel: https://milanlife.in/r/${p.id}")
                             ctx.startActivity(Intent.createChooser(i, "Share"))
                         }) { MIcon(Icons.Outlined.Share, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(28.dp)) }
+                        if (!p.id.startsWith("cv_") && !p.mine && p.accessMode == "public") RepostButton(p)
                         if (!p.id.startsWith("cv_")) { Spacer(Modifier.height(10.dp)); ReelSaveButton(p.id) }
                         Spacer(Modifier.height(10.dp))
                         ReelMoreButton { moreFor = p }

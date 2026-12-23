@@ -103,11 +103,11 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
     LaunchedEffect(ptab, did, reload, savedCol, ColNav.refresh.intValue) {
         if (ptab >= 2) {
             extraBusy = true; extra = emptyList()
-            try { extra = if (ptab == 2) Api.savedPosts(savedCol) else Api.tagged(did) } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { }
+            try { extra = if (ptab == 2) Api.savedPosts(savedCol) else if (ptab == 4) Api.reposts(did) else Api.tagged(did) } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { }
             extraBusy = false
         }
     }
-    val list = when (ptab) { 1 -> posts.filter { it.isVideo || it.ytId.isNotEmpty() }; 2, 3 -> extra; else -> posts }
+    val list = when (ptab) { 1 -> posts.filter { it.isVideo || it.ytId.isNotEmpty() }; 2, 3, 4 -> extra; else -> posts }
     LazyVerticalGrid(
         columns = GridCells.Fixed(3), modifier = Modifier.fillMaxSize().milanBg(),
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -160,8 +160,8 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                 } else Spacer(Modifier.height(12.dp))
                 HighlightsRow(did, isMe, onAuthFail)
                 Row(Modifier.fillMaxWidth()) {
-                    val tabs = if (isMe) listOf(0 to Icons.Outlined.GridOn, 1 to MilanIcons.Reels, 2 to Icons.Outlined.BookmarkBorder, 3 to Icons.Outlined.AssignmentInd)
-                        else listOf(0 to Icons.Outlined.GridOn, 1 to MilanIcons.Reels, 3 to Icons.Outlined.AssignmentInd)
+                    val tabs = if (isMe) listOf(0 to Icons.Outlined.GridOn, 1 to MilanIcons.Reels, 2 to Icons.Outlined.BookmarkBorder, 3 to Icons.Outlined.AssignmentInd, 4 to Icons.Rounded.Repeat)
+                        else listOf(0 to Icons.Outlined.GridOn, 1 to MilanIcons.Reels, 3 to Icons.Outlined.AssignmentInd, 4 to Icons.Rounded.Repeat)
                     tabs.forEach { (r, ic) ->
                         Box(
                             Modifier.weight(1f).height(46.dp).clickable { ptab = r }.background(if (ptab == r) Color(0x14FFFFFF) else Color.Transparent),
@@ -176,7 +176,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
             }
         }
         if (list.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(if (ptab >= 2 && extraBusy) "Loading..." else when (ptab) { 1 -> "No reels yet."; 2 -> "Nothing saved here yet."; 3 -> if (isMe) "No photos or videos of you yet." else "No photos or videos of them yet."; else -> "No posts yet." }, color = Muted, modifier = Modifier.padding(32.dp))
+            Text(if (ptab >= 2 && extraBusy) "Loading..." else when (ptab) { 1 -> "No reels yet."; 2 -> "Nothing saved here yet."; 4 -> "No reposts yet."; 3 -> if (isMe) "No photos or videos of you yet." else "No photos or videos of them yet."; else -> "No posts yet." }, color = Muted, modifier = Modifier.padding(32.dp))
         }
         items(list, key = { it.id }) { p ->
                 ProfileTile(p) { if (p.isVideo || p.ytId.isNotEmpty()) reelAt = p.id else shown = p }
@@ -241,10 +241,12 @@ fun PostViewer(p: Post, canDelete: Boolean, onClose: () -> Unit, onDeleted: () -
                 SongAutoPlayer(p.id, p.songId)
             }
             Row(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = if (canDelete) 52.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!p.mine && p.accessMode == "public") RepostButton(p, small = true)
                 ReelSaveButton(p.id)
                 IconButton(onClick = { colFor = true }) { MIcon(Icons.Outlined.CreateNewFolder, contentDescription = "Save to collection", tint = Color.White) }
             }
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) { MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
+            if (!p.mine && p.name.isNotEmpty()) Text(p.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.TopStart).padding(start = 56.dp, top = 20.dp).clickable { TagNav.user.value = p.did to p.name })
             if (canDelete) IconButton(onClick = { confirm = true }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                 MIcon(Icons.Outlined.Delete, contentDescription = "Delete", tint = Color.White)
             }

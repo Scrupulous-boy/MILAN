@@ -154,6 +154,7 @@ fun ProfileReelPager(list: List<Post>, start: Int, canDelete: Boolean, onClose: 
                             ctx.startActivity(Intent.createChooser(i, "Share"))
                         }) { MIcon(Icons.Outlined.Share, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(28.dp)) }
                         Spacer(Modifier.height(10.dp))
+                        if (!p.mine && p.accessMode == "public") RepostButton(p)
                         ReelSaveButton(p.id)
                         Spacer(Modifier.height(10.dp))
                         ReelMoreButton { moreFor = p }

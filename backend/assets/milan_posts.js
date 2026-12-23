@@ -91,6 +91,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       likes: Array.isArray(p.likes) ? p.likes.length : 0, liked: Array.isArray(p.likes) && p.likes.indexOf(me.did) > -1,
       comments: Array.isArray(p.comments) ? p.comments.length : 0,
       story: !!p.story,
+      reposts: Array.isArray(p.reposts) ? p.reposts.length : 0, reposted: Array.isArray(p.reposts) && p.reposts.indexOf(me.did) > -1,
       mentions: Array.isArray(p.mentions) ? p.mentions.slice(0, 20) : [],
       highlight: p.hl && p.hl.id ? { id: String(p.hl.id), title: String(p.hl.title || "") } : null,
       /* MILAN-CAROUSEL: extra slides of this post */
@@ -393,6 +394,60 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     var seen = {};
     return list.filter(function (m) { if (!m || typeof m.did !== "string" || !/^did:milan:[A-Za-z0-9]{6,80}$/.test(m.did) || seen[m.did]) return false; seen[m.did] = 1; return !!engineByDid(m.did); }).slice(0, 20).map(function (m) { return { did: m.did }; });
   }
+  /* MILAN-REPOST: a public post shared onto your own profile; your list is a hidden record in your DWN, the count lives on the original */
+  function repostId(space) { return space.slice(6) + "_0000000000001_4e9057"; }
+  async function readReposts(eng, space) {
+    try {
+      var r = await call(eng, "read", { recordId: repostId(space) });
+      var L = r.status === 200 && r.body && r.body.data && Array.isArray(r.body.data.ids) ? r.body.data.ids : [];
+      return L.filter(function (x) { return typeof x === "string" && !!parseId(x); });
+    } catch (e) { return []; }
+  }
+  app.post("/api/posts/:id/repost", async function (req, res) {
+    try {
+      var x = await loadFor(req, res); if (!x) return;
+      if (x.eng.did === x.d.did) return res.status(400).json({ error: "You cannot repost your own post." });
+      if (x.p.data.accessMode !== "public" || x.p.data.story || x.p.data.parent) return res.status(400).json({ error: "Only public posts can be reposted." });
+      var me = engineByDid(x.d.did);
+      if (!me || me.space !== x.d.space_id) return res.status(503).json({ error: "Your DWN is not available." });
+      var on = await withLock("repost-" + x.d.did, async function () {
+        var L = await readReposts(me, x.d.space_id), i = L.indexOf(x.id), now;
+        if (i > -1) { L.splice(i, 1); now = false; } else { L.push(x.id); now = true; }
+        var w = await putPost(me, { recordId: repostId(x.d.space_id), createdMs: 1, data: { status: "meta", kind: "reposts", story: false, ids: L.slice(-1000) } });
+        if (w.status !== 201 && w.status !== 200) throw new Error("engine write " + w.status);
+        return now;
+      });
+      var count = await withLock(x.id, async function () {
+        var p = await getPost(x.eng, x.id); if (!p) return 0;
+        var R = (Array.isArray(p.data.reposts) ? p.data.reposts : []).filter(function (v) { return v !== x.d.did; });
+        if (on) R.push(x.d.did);
+        p.data.reposts = R.slice(-20000);
+        await savePost(x.eng, x.id, p);
+        return R.length;
+      });
+      res.json({ reposted: on, count: count });
+    } catch (e) { console.error("repost:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not repost. Try again." }); }
+  });
+  app.get("/api/reposts", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    try {
+      var did = String(req.query.did || d.did), eng = engineByDid(did);
+      res.set("Cache-Control", "no-store");
+      if (!eng) return res.json({ items: [] });
+      var ids = (await readReposts(eng, eng.space)).slice(-60).reverse();
+      var recs = (await Promise.all(ids.map(async function (id) {
+        try {
+          var pid = parseId(id), oe = pid ? engineBySpace(pid.space) : null; if (!oe) return null;
+          var p = await getPost(oe, id);
+          if (!p || !p.data || p.data.status !== "ready" || p.data.accessMode !== "public" || p.data.story) return null;
+          return { recordId: id, owner: oe.did, createdMs: p.createdMs, data: p.data };
+        } catch (e) { return null; }
+      }))).filter(Boolean);
+      var names = await nameMap(recs.map(function (r) { return r.owner; }).filter(function (v, i, a) { return a.indexOf(v) === i; }));
+      res.json({ items: recs.map(function (r) { return toItem(r, names[r.owner], d); }) });
+    } catch (e) { console.error("reposts:", e.message); res.status(500).json({ error: "Could not load reposts." }); }
+  });
   app.get("/api/saved", async function (req, res) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });
