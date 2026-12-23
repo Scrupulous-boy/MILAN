@@ -84,9 +84,9 @@ val Muted = Color(0xFF94A3B8)
 val Card = Color(0xFF1A1D2E)
 
 class MainActivity : ComponentActivity() {
-    override fun onStart() { super.onStart(); AppFg.on = true; CallPush.visible = true; CallPush.fromIntent(this, intent); ShareNav.from(intent) }
+    override fun onStart() { super.onStart(); AppFg.on = true; CallPush.visible = true; CallEngine.onAppVisible(true); CallPush.fromIntent(this, intent); ShareNav.from(intent) }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); ShareNav.from(intent); CallPush.fromIntent(this, intent) }
-    override fun onStop() { AppFg.on = false; CallPush.visible = false; super.onStop() }
+    override fun onStop() { AppFg.on = false; CallPush.visible = false; CallEngine.onAppVisible(false); super.onStop() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); DpNav.load(this)

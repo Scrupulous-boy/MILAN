@@ -1,5 +1,6 @@
 package life.milan.app
 
+import android.os.PowerManager
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.IntOffset
@@ -163,7 +164,7 @@ object CallEngine {
                     val h = SurfaceTextureHelper.create("milan-cam", e.eglBaseContext)
                     val vs = f.createVideoSource(false)
                     cap.initialize(h, ctx, vs.capturerObserver)
-                    cap.startCapture(1280, 720, 30)
+                    cap.startCapture(1280, 720, 30); camRunning = true
                     capturer = cap; helper = h; videoSrc = vs
                     localVideo = f.createVideoTrack("milan-v", vs)
                 }
@@ -301,11 +302,34 @@ object CallEngine {
         }
     }
 
+    /* MILAN-CALL-SENSORS: screen goes off at the ear on voice calls; the camera restarts after lock/unlock and camera off/on */
+    private var prox: PowerManager.WakeLock? = null
+    private var camRunning = false
+    fun updateProximity() {
+        val c = app ?: return
+        val st = CallNav.state.value
+        val want = (st == "outgoing" || st == "connecting" || st == "active") && !CallNav.video.value && !CallNav.speaker.value
+        try {
+            if (want && prox == null) {
+                val pm = c.getSystemService(Context.POWER_SERVICE) as PowerManager
+                if (pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK))
+                    prox = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "milan:call-proximity").apply { setReferenceCounted(false); acquire(4 * 60 * 60 * 1000L) }
+            } else if (!want) releaseProx()
+        } catch (e: Exception) { }
+    }
+    private fun releaseProx() { try { prox?.let { if (it.isHeld) it.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY) } } catch (e: Exception) { }; prox = null }
+    private fun camStart() { val cap = capturer ?: return; if (camRunning) return; try { cap.startCapture(1280, 720, 30); camRunning = true } catch (e: Exception) { } }
+    private fun camStop() { val cap = capturer ?: return; try { cap.stopCapture() } catch (e: Exception) { }; camRunning = false }
+    fun onAppVisible(v: Boolean) {
+        if (capturer == null) return
+        if (!v) camStop() else if (!CallNav.camOff.value) { camStop(); camStart() }
+    }
+
     fun setMute(m: Boolean) { CallNav.muted.value = m; audioTrack?.setEnabled(!m) }
-    fun setCamOff(o: Boolean) { CallNav.camOff.value = o; localVideo?.setEnabled(!o) }
+    fun setCamOff(o: Boolean) { CallNav.camOff.value = o; if (o) { localVideo?.setEnabled(false); camStop() } else { camStop(); camStart(); localVideo?.setEnabled(true) } }
     fun switchCam() { try { capturer?.switchCamera(null) } catch (e: Exception) { } }
     @Suppress("DEPRECATION")
-    fun setSpeaker(on: Boolean) { CallNav.speaker.value = on; app?.let { (it.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isSpeakerphoneOn = on } }
+    fun setSpeaker(on: Boolean) { CallNav.speaker.value = on; updateProximity(); app?.let { (it.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isSpeakerphoneOn = on } }
 
     private fun startRing() {
         try { val c = app ?: return; ring = RingtoneManager.getRingtone(c, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)); ring?.play() } catch (e: Exception) { }
@@ -315,6 +339,7 @@ object CallEngine {
     @Suppress("DEPRECATION")
     fun cleanup() {
         CallNav.mini.value = false
+        releaseProx(); camRunning = false
         stopRing()
         app?.let { CallPush.cancel(it) }
         try { capturer?.stopCapture() } catch (e: Exception) { }
@@ -352,6 +377,7 @@ fun CallHost() {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { CallPush.register(ctx) }
     CallPermissions()
+    LaunchedEffect(CallNav.state.value, CallNav.video.value, CallNav.speaker.value) { CallEngine.updateProximity() }
     LaunchedEffect(Unit) {
         while (true) {
             if (CallNav.state.value == "idle") AppFg.awaitOn()
