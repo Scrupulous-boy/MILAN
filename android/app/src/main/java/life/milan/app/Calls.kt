@@ -378,6 +378,7 @@ fun CallHost() {
     LaunchedEffect(Unit) { CallPush.register(ctx) }
     CallPermissions()
     LaunchedEffect(CallNav.state.value, CallNav.video.value, CallNav.speaker.value) { CallEngine.updateProximity() }
+    LaunchedEffect(CallNav.state.value) { if (CallNav.state.value == "outgoing") CallRingback.start() else CallRingback.stop() }
     LaunchedEffect(Unit) {
         while (true) {
             if (CallNav.state.value == "idle") AppFg.awaitOn()
