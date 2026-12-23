@@ -203,7 +203,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
             if (tab != 1 && !ChameleonNav.open.value) MilanTopBar(unread, onHeart = { clearOverlays(); notifOpen = true; unread = 0 }, onMenu = { scope.launch { drawer.open() } })
             if (tab == 0 && !notifOpen && !settingsOpen && !ChameleonNav.open.value) StoriesRow(me, onAuthFail)
             Box(Modifier.weight(1f).fillMaxWidth().pullToRefresh(isRefreshing = globalBusy, state = globalPull, enabled = globalPullOn, onRefresh = { globalHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); globalBusy = true })) {
-                ReelsScreen(active = !GamesNav.open.value && tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value && !AiNav.open.value && !NotifPrefs.open.value && !TravelNav.open.value && !MusicNav.open.value && !ChameleonNav.open.value && !VerifyNav.open.value && !StoryNav.open.value, showHeader = false, onAuthFail = onAuthFail)
+                key(remember { intArrayOf(0) }.also { if (tab <= 1) it[0] = tab }[0]) { ReelsScreen(active = !GamesNav.open.value && tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value && !AiNav.open.value && !NotifPrefs.open.value && !TravelNav.open.value && !MusicNav.open.value && !ChameleonNav.open.value && !VerifyNav.open.value && !StoryNav.open.value, showHeader = false, onAuthFail = onAuthFail) }
                 AnimatedContent(targetState = tab, modifier = Modifier.fillMaxSize(), transitionSpec = { milanScreenSpec(initialState, targetState) }, label = "tabs") { t ->
                     androidx.compose.runtime.key(RefreshNav.tick.intValue) { when (t) {
                         2 -> MessagesScreen(onAuthFail)
@@ -321,6 +321,8 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
     LaunchedEffect(pager.currentPage, reels) { if (reels.isNotEmpty()) ReelCache.preload(ctx, reels, pager.currentPage) }
     LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
     LaunchedEffect(pager.currentPage, reels.size) { if (reels.isNotEmpty()) { val id = reels[pager.currentPage.coerceIn(0, reels.size - 1)].id; delay(2000); Api.view(id) } }
+    /* MILAN-REEL-MIX: the Reels tab plays its own random order, so it never repeats what Home is showing */
+    LaunchedEffect(reels.isNotEmpty(), pullBusy) { if (!showHeader && !pullBusy && reels.size > 1) reels = reels.shuffled() }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (reels.isEmpty()) {
             Text(if (err.isNotEmpty()) err else "Loading reels...", color = Muted, modifier = Modifier.align(Alignment.Center))
@@ -359,14 +361,11 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                             if (page == pager.currentPage && activeNow && p.songId.isNotEmpty() && !p.isVideo && p.ytId.isEmpty()) SongAutoPlayer(p.id, p.songId)
                         }
                     }
-                    Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 84.dp, bottom = 18.dp)) {
+                    Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = if (showHeader) 14.dp else 84.dp, bottom = if (showHeader) 66.dp else 18.dp)) {
                         if (p.text.isNotEmpty()) RichText(p.text, p.mentions, Color.White, 15.sp, 2, Modifier.padding(top = 8.dp))
                         if (p.ytId.isNotEmpty()) YtBadge()
                     }
-                    Column(
-                        Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
+                    val acts: @Composable () -> Unit = {
                         IconButton(onClick = doLike) {
                             Box(Modifier.milanLikeBurst(liked), contentAlignment = Alignment.Center) { MIcon(
                                 if (liked) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = "Like",
@@ -382,7 +381,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                             val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Watch this MILAN Reel: https://milanlife.in/r/${p.id}")
                             ctx.startActivity(Intent.createChooser(i, "Share"))
                         }) { MIcon(Icons.Outlined.Share, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(28.dp)) }
-                        if (!p.id.startsWith("cv_") && !p.mine && p.accessMode == "public") RepostButton(p)
+                        if (!p.id.startsWith("cv_") && !p.mine && p.accessMode == "public") RepostButton(p, small = showHeader)
                         if (!p.id.startsWith("cv_")) { Spacer(Modifier.height(10.dp)); ReelSaveButton(p.id) }
                         Spacer(Modifier.height(10.dp))
                         ReelMoreButton { moreFor = p }
@@ -393,6 +392,8 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                             MIcon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, contentDescription = "Sound", tint = Color.White)
                         }
                     }
+                    if (showHeader) Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))).padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) { acts() }
+                    else Column(Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) { acts() }
                 }
             }
             }
