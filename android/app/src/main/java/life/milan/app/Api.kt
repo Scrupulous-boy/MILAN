@@ -26,7 +26,7 @@ data class Slide(val id: String, val mime: String, val url: String)
 data class Post(
     val id: String, val did: String, val name: String, val text: String, val accessMode: String,
     val mime: String, val mediaUrl: String, val likes: Int, val liked: Boolean, val comments: Int, val story: Boolean,
-    val songId: String = "", val songTitle: String = "", val songArtist: String = "", val mine: Boolean = false, val ytId: String = "", val ytTitle: String = "", val tags: List<String> = emptyList(), val carousel: List<Slide> = emptyList()
+    val songId: String = "", val songTitle: String = "", val songArtist: String = "", val mine: Boolean = false, val ytId: String = "", val ytTitle: String = "", val tags: List<String> = emptyList(), val carousel: List<Slide> = emptyList(), val hlId: String = ""
 ) {
     val isVideo get() = mime.startsWith("video/")
     val isImage get() = mime.startsWith("image/")
@@ -36,6 +36,8 @@ data class Person(val did: String, val name: String, val status: String)
 data class Me(val name: String, val did: String, val email: String)
 data class FollowStats(val followers: Int, val following: Int, val iFollow: Boolean, val self: Boolean)
 data class StoryUser(val did: String, val name: String, val items: List<Post>)
+/* MILAN-HIGHLIGHTS: a named group of stories kept on the profile */
+data class Highlight(val id: String, val title: String, val at: Long, val items: List<Post>)
 data class Notif(val id: String, val type: String, val text: String, val fromDid: String, val fromName: String, val read: Boolean, val createdAt: String)
 data class Comment(val id: String, val did: String, val name: String, val text: String, val createdAt: String = "", val likes: Int = 0, val liked: Boolean = false, val mine: Boolean = false, val canDelete: Boolean = false, val re: String = "")
 
@@ -94,7 +96,7 @@ object Api {
             m?.optString("mime") ?: "", m?.optString("url") ?: "", p.optInt("likes"), p.optBoolean("liked"),
             p.optInt("comments"), p.optBoolean("story"),
             p.optJSONObject("song")?.optString("id") ?: "", p.optJSONObject("song")?.optString("title") ?: "", p.optJSONObject("song")?.optString("channel") ?: "", p.optBoolean("mine"), p.optJSONObject("youtube")?.optString("id") ?: "", p.optJSONObject("youtube")?.optString("title") ?: ""
-        ).copy(tags = tl, carousel = p.optJSONArray("carousel")?.let { ca -> (0 until ca.length()).mapNotNull { k -> ca.optJSONObject(k)?.let { s -> Slide(s.optString("id"), s.optString("mime"), s.optString("url")) } }.filter { it.id.isNotEmpty() && it.url.isNotEmpty() } } ?: emptyList())
+        ).copy(tags = tl, hlId = p.optJSONObject("highlight")?.optString("id") ?: "", carousel = p.optJSONArray("carousel")?.let { ca -> (0 until ca.length()).mapNotNull { k -> ca.optJSONObject(k)?.let { s -> Slide(s.optString("id"), s.optString("mime"), s.optString("url")) } }.filter { it.id.isNotEmpty() && it.url.isNotEmpty() } } ?: emptyList())
     }
 
     fun mediaUrl(p: Post): String {
@@ -131,6 +133,18 @@ object Api {
             StoryUser(u.optString("did"), u.optString("name"), items)
         }
     }
+
+    /* MILAN-HIGHLIGHTS */
+    suspend fun highlights(did: String): List<Highlight> {
+        val a = JSONObject(call("/api/highlights?did=" + enc(did))).optJSONArray("highlights") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { h ->
+            val arr = h.optJSONArray("items") ?: JSONArray()
+            Highlight(h.optString("id"), h.optString("title"), h.optLong("at"), (0 until arr.length()).mapNotNull { j -> arr.optJSONObject(j)?.let { parsePost(it) } })
+        } }.filter { it.items.isNotEmpty() }
+    }
+    suspend fun addToHighlight(postId: String, id: String, title: String, at: Long) { call("/api/highlights/add", "POST", JSONObject().put("postId", postId).put("id", id).put("title", title).put("at", at)) }
+    suspend fun removeFromHighlight(postId: String) { call("/api/highlights/remove", "POST", JSONObject().put("postId", postId)) }
+    suspend fun editHighlight(id: String, title: String, delete: Boolean) { call("/api/highlights/edit", "POST", JSONObject().put("id", id).put("title", title).put("delete", delete)) }
 
     suspend fun unreadCount(): Int = JSONObject(call("/api/notifications/unread-count")).optInt("unread")
 

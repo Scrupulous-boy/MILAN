@@ -157,6 +157,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                         pro.forEachIndexed { i, (label, ic) -> ProMiniTool(label, ic, i, Modifier.weight(1f)) { if (!ToolNav.launch(label)) info = "$label opens right here in the next update." } }
                     }
                 } else Spacer(Modifier.height(12.dp))
+                HighlightsRow(did, isMe, onAuthFail)
                 Row(Modifier.fillMaxWidth()) {
                     val tabs = if (isMe) listOf(0 to Icons.Outlined.GridOn, 1 to MilanIcons.Reels, 2 to Icons.Outlined.BookmarkBorder, 3 to Icons.Outlined.AssignmentInd)
                         else listOf(0 to Icons.Outlined.GridOn, 1 to MilanIcons.Reels, 3 to Icons.Outlined.AssignmentInd)

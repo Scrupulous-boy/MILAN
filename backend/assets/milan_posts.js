@@ -91,6 +91,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       likes: Array.isArray(p.likes) ? p.likes.length : 0, liked: Array.isArray(p.likes) && p.likes.indexOf(me.did) > -1,
       comments: Array.isArray(p.comments) ? p.comments.length : 0,
       story: !!p.story,
+      highlight: p.hl && p.hl.id ? { id: String(p.hl.id), title: String(p.hl.title || "") } : null,
       /* MILAN-CAROUSEL: extra slides of this post */
       carousel: (Array.isArray(p.extra) ? p.extra : []).slice(0, 9).map(function (x) { return { id: x.id, kind: x.kind, mime: x.mime, url: "/api/posts/" + encodeURIComponent(x.id) + "/media" }; }),
       tags: Array.isArray(p.tags) ? p.tags.slice(0, 20) : []
@@ -309,6 +310,85 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     } catch (e) { console.error("saved toggle:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not save. Try again." }); }
   });
 
+  /* MILAN-HIGHLIGHTS: stories kept on the profile; each story carries hl = { id, title, at } and the 24-hour sweep skips it */
+  async function hlScan(eng) {
+    var out = [], before = 0;
+    for (var page = 0; page < 20; page++) {
+      var r = await call(eng, "query", { protocol: PROTO, beforeMs: before, limit: 100 });
+      var items = (r.body && r.body.items) || [];
+      items.forEach(function (it) { var p = it.data || {}; if (p.story && p.hl && p.hl.id && p.status === "ready") out.push(it); });
+      if (items.length < 100 || !items[items.length - 1].createdMs) break;
+      before = items[items.length - 1].createdMs;
+    }
+    return out;
+  }
+  function hlClean(s) { return String(s || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 30); }
+  async function hlOwner(req, res) {
+    var d = userFrom(req);
+    if (!d) { res.status(401).json({ error: "Please sign in again." }); return null; }
+    var eng = engineByDid(d.did);
+    if (!eng || eng.space !== d.space_id) { res.status(503).json({ error: "Your DWN is not available." }); return null; }
+    return { d: d, eng: eng };
+  }
+  app.get("/api/highlights", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    try {
+      var did = String(req.query.did || d.did), eng = engineByDid(did);
+      res.set("Cache-Control", "no-store");
+      if (!eng) return res.json({ highlights: [] });
+      var own = did === d.did, list = (await hlScan(eng)).filter(function (it) { return own || it.data.accessMode === "public"; });
+      list.forEach(function (it) { it.owner = did; });
+      var names = await nameMap([did]), groups = {};
+      list.sort(function (a, b) { return a.createdMs - b.createdMs; }).forEach(function (it) {
+        var h = it.data.hl, g = groups[h.id] || (groups[h.id] = { id: h.id, title: h.title || "Highlight", at: Number(h.at) || it.createdMs, items: [] });
+        g.items.push(toItem(it, names[did], d));
+      });
+      res.json({ highlights: Object.keys(groups).map(function (k) { return groups[k]; }).sort(function (a, b) { return b.at - a.at; }) });
+    } catch (e) { console.error("highlights:", e.message); res.status(500).json({ error: "Could not load highlights." }); }
+  });
+  app.post("/api/highlights/add", async function (req, res) {
+    var c = await hlOwner(req, res); if (!c) return;
+    try {
+      var b = req.body || {}, id = String(b.postId || ""), pid = parseId(id);
+      if (!pid || pid.space !== c.d.space_id) return res.status(404).json({ error: "Story not found." });
+      var p = await getPost(c.eng, id);
+      if (!p || !p.data || !p.data.story || p.data.status !== "ready") return res.status(404).json({ error: "Story not found." });
+      var hid = String(b.id || "").replace(/[^a-z0-9]/g, "").slice(0, 20), title = hlClean(b.title);
+      if (!hid) { if (!title) return res.status(400).json({ error: "Give the highlight a name." }); hid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+      p.data.hl = { id: hid, title: title || "Highlight", at: Number(b.at) || Date.now() };
+      var w = await putPost(c.eng, { recordId: id, createdMs: p.createdMs, data: p.data });
+      if (w.status !== 201) return res.status(502).json({ error: "Could not save the highlight." });
+      res.json({ ok: true, id: hid });
+    } catch (e) { console.error("highlights add:", e.message); res.status(500).json({ error: "Could not save the highlight." }); }
+  });
+  app.post("/api/highlights/remove", async function (req, res) {
+    var c = await hlOwner(req, res); if (!c) return;
+    try {
+      var id = String((req.body || {}).postId || ""), pid = parseId(id);
+      if (!pid || pid.space !== c.d.space_id) return res.status(404).json({ error: "Story not found." });
+      var p = await getPost(c.eng, id);
+      if (!p || !p.data) return res.status(404).json({ error: "Story not found." });
+      delete p.data.hl;
+      await putPost(c.eng, { recordId: id, createdMs: p.createdMs, data: p.data });
+      res.json({ ok: true });
+    } catch (e) { console.error("highlights remove:", e.message); res.status(500).json({ error: "Could not remove it." }); }
+  });
+  app.post("/api/highlights/edit", async function (req, res) {
+    var c = await hlOwner(req, res); if (!c) return;
+    try {
+      var b = req.body || {}, hid = String(b.id || ""), title = hlClean(b.title), drop = b.delete === true;
+      if (!hid || (!drop && !title)) return res.status(400).json({ error: "Bad request" });
+      var n = 0;
+      for (var it of await hlScan(c.eng)) {
+        if (it.data.hl.id !== hid) continue;
+        if (drop) delete it.data.hl; else it.data.hl.title = title;
+        await putPost(c.eng, { recordId: it.recordId, createdMs: it.createdMs, data: it.data }); n++;
+      }
+      res.json({ ok: true, changed: n });
+    } catch (e) { console.error("highlights edit:", e.message); res.status(500).json({ error: "Could not update the highlight." }); }
+  });
+
   /* stories: media posts marked story, shown for 24 hours (2026-12-11) */
   app.get("/api/stories", async function (req, res) {
     var d = userFrom(req);
@@ -472,7 +552,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
         if (!items.length) break;
         for (var j = 0; j < items.length; j++) {
           var it = items[j], pd = it.data || {};
-          if (pd.story === true && Number(it.createdMs || pd.createdMs || 0) > 0 && Number(it.createdMs || pd.createdMs) < cutoff) {
+          if (pd.story === true && !pd.hl && Number(it.createdMs || pd.createdMs || 0) > 0 && Number(it.createdMs || pd.createdMs) < cutoff) {
             try { if (pd.media && pd.media.blob) await blobDelete(eng, pd.media.blob); await dropPost(eng, it.recordId); removed++; } catch (e) {}
           }
         }

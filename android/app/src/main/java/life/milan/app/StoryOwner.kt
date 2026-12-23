@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Link
@@ -84,9 +85,10 @@ fun StoryOwnerBar(item: Post, modifier: Modifier, onDeleted: () -> Unit) {
     var showViewers by remember { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
+    var showHl by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     LaunchedEffect(item.id) { viewers = try { Api.viewers(item.id) } catch (e: Exception) { emptyList() } }
-    LaunchedEffect(showViewers, showMore, askDelete) { StoryHold.on.value = showViewers || showMore || askDelete }
+    LaunchedEffect(showViewers, showMore, askDelete, showHl) { StoryHold.on.value = showViewers || showMore || askDelete || showHl }
     val link = "https://milanlife.in/r/" + item.id
     fun share(pkg: String?) {
         val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "See my story on MILAN: $link")
@@ -131,12 +133,14 @@ fun StoryOwnerBar(item: Post, modifier: Modifier, onDeleted: () -> Unit) {
         Box(Modifier.navigationBarsPadding().padding(bottom = 12.dp))
     }
     if (showMore) ModalBottomSheet(onDismissRequest = { showMore = false }, containerColor = Color(0xFF16181F), dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0x66FFFFFF)) }) {
+        SheetLine(Icons.Outlined.AddCircleOutline, "Add to Highlight") { showMore = false; showHl = true }
         SheetLine(Icons.Outlined.DeleteOutline, "Delete", red = true) { showMore = false; askDelete = true }
         SheetLine(Icons.Outlined.Download, if (item.isVideo) "Save video" else "Save photo") { showMore = false; save() }
         SheetLine(Icons.Outlined.Share, "Share") { showMore = false; share(null) }
         SheetLine(Icons.Outlined.Link, "Copy link") { showMore = false; clip.setText(AnnotatedString(link)); Toast.makeText(ctx, "Link copied", Toast.LENGTH_SHORT).show() }
         Box(Modifier.navigationBarsPadding().padding(bottom = 12.dp))
     }
+    if (showHl) AddToHighlightSheet(item) { showHl = false }
     if (askDelete) AlertDialog(
         onDismissRequest = { if (!deleting) askDelete = false },
         title = { Text("Delete this story?") },
