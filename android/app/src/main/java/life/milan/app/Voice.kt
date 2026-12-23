@@ -1,5 +1,9 @@
 package life.milan.app
 
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -141,7 +145,7 @@ fun VoicePlayer(ref: String, secs: Int, senderDid: String = ref.substringBefore(
     val bars = remember(ref) { val hh = ref.hashCode(); List(30) { i -> 0.25f + (((hh shr (i % 24)) xor (i * 7919)) and 0xFF) / 255f * 0.75f } }
     Row(Modifier.width(250.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
-            Box(Modifier.size(42.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp)) { Avatar(senderDid, senderName, 38.dp) }
+            Box(Modifier.size(42.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp)) { RealDp(senderDid, senderName, 38.dp) }
             Box(Modifier.align(Alignment.BottomEnd).size(16.dp).clip(CircleShape).background(Color(0xFF22C55E)), contentAlignment = Alignment.Center) {
                 MIcon(Icons.Rounded.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
             }
@@ -162,5 +166,14 @@ fun VoicePlayer(ref: String, secs: Int, senderDid: String = ref.substringBefore(
             }
             Text(voiceMmss(if (playing || pos > 0) pos / 1000 else secs), color = Color(0xCCFFFFFF), fontSize = 11.sp)
         }
+    }
+}
+
+/* the person's real profile photo; their first letter shows only if they have no photo */
+@Composable
+fun RealDp(did: String, name: String, size: Dp) {
+    Box(Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF0891B2)))), contentAlignment = Alignment.Center) {
+        Text(name.trim().take(1).uppercase().ifEmpty { "M" }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
+        if (did.startsWith("did:")) AsyncImage(model = Api.avatarUrl(did), contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
     }
 }

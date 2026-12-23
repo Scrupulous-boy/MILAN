@@ -229,7 +229,7 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(Color(0x400D1020)).padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-            Box(Modifier.size(42.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp)) { Avatar(did, name, 38.dp) }
+            Box(Modifier.size(42.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp)) { RealDp(did, name, 38.dp) }
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
                 Text(name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -274,7 +274,7 @@ fun Bubble(m: ChatMsg, mine: Boolean, peerName: String = "", peerDid: String = "
         alpha = enter.value.coerceIn(0f, 1f); val s = 0.85f + 0.15f * enter.value; scaleX = s; scaleY = s
         translationX = (1f - enter.value) * (if (mine) 40.dp.toPx() else -40.dp.toPx()); transformOrigin = TransformOrigin(if (mine) 1f else 0f, 1f)
     }, horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
-        if (!mine && peerDid.isNotEmpty() && vo == null) { Avatar(peerDid, peerName, 28.dp); Spacer(Modifier.width(8.dp)) }
+        if (!mine && peerDid.isNotEmpty() && vo == null) { RealDp(peerDid, peerName, 28.dp); Spacer(Modifier.width(8.dp)) }
         Column(
             Modifier.widthIn(max = 290.dp)
                 .shadow(if (mine) 10.dp else 4.dp, shape, ambientColor = if (mine) Purple else Color.Black, spotColor = if (mine) Purple else Color.Black)
