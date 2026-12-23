@@ -135,7 +135,7 @@ fun ProfileReelPager(list: List<Post>, start: Int, canDelete: Boolean, onClose: 
                         }
                     }
                     Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 84.dp, bottom = 18.dp)) {
-                        if (p.text.isNotEmpty()) Text(p.text, color = Color.White, maxLines = 2, modifier = Modifier.padding(top = 8.dp))
+                        if (p.text.isNotEmpty()) RichText(p.text, p.mentions, Color.White, 15.sp, 2, Modifier.padding(top = 8.dp))
                         if (p.ytId.isNotEmpty()) YtBadge()
                     }
                     Column(Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {

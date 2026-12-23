@@ -120,7 +120,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
     var progress by remember { mutableFloatStateOf(0f) }
     var msg by remember { mutableStateOf("") }
     var extras by remember { mutableStateOf<List<SlidePick>>(emptyList()) }
-    DisposableEffect(Unit) { TagPick.pending.value = emptyList(); onDispose { TagPick.pending.value = emptyList() } }
+    DisposableEffect(Unit) { TagPick.pending.value = emptyList(); MentionPick.pending.value = emptyList(); onDispose { TagPick.pending.value = emptyList(); MentionPick.pending.value = emptyList() } }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked: List<Uri> ->
         /* MILAN-CAROUSEL: up to 10 photos or videos; the first is the cover, the rest become slides */
         val u = picked.firstOrNull() ?: return@rememberLauncherForActivityResult
@@ -275,6 +275,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                             Text("${text.length}/5000", color = Muted, fontSize = 11.sp)
                         }
                         Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) { AiCaptionBar(text) { text = it } }
+                        MentionSuggest(text) { t -> text = t }
                     }
                     Box(Modifier.composeRise(2).fillMaxWidth()) { ComposerSongRow() }
                     Box(Modifier.composeRise(3).fillMaxWidth()) { TagPeopleRow(busy) }

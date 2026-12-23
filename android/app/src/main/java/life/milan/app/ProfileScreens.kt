@@ -234,10 +234,8 @@ fun PostViewer(p: Post, canDelete: Boolean, onClose: () -> Unit, onDeleted: () -
                 p.isImage -> AsyncImage(model = Api.mediaUrl(p), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                 else -> Text(p.text, color = Color.White, fontSize = 20.sp, modifier = Modifier.align(Alignment.Center).padding(24.dp))
             }
-            if (p.text.isNotEmpty() && (p.isImage || p.isVideo)) Text(
-                p.text, color = Color.White, fontSize = 14.sp,
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0x99000000)).padding(16.dp)
-            )
+            if (p.text.isNotEmpty() && (p.isImage || p.isVideo)) RichText(p.text, p.mentions, Color.White, 14.sp, Int.MAX_VALUE,
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0x99000000)).padding(16.dp))
             if (p.songId.isNotEmpty() && !p.isVideo && p.ytId.isEmpty()) Column(Modifier.align(Alignment.TopStart).padding(start = 60.dp, end = 60.dp, top = 12.dp)) {
                 SongTopStrip(p.songTitle, p.songArtist, Modifier)
                 SongAutoPlayer(p.id, p.songId)

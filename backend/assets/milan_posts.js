@@ -91,6 +91,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       likes: Array.isArray(p.likes) ? p.likes.length : 0, liked: Array.isArray(p.likes) && p.likes.indexOf(me.did) > -1,
       comments: Array.isArray(p.comments) ? p.comments.length : 0,
       story: !!p.story,
+      mentions: Array.isArray(p.mentions) ? p.mentions.slice(0, 20) : [],
       highlight: p.hl && p.hl.id ? { id: String(p.hl.id), title: String(p.hl.title || "") } : null,
       /* MILAN-CAROUSEL: extra slides of this post */
       carousel: (Array.isArray(p.extra) ? p.extra : []).slice(0, 9).map(function (x) { return { id: x.id, kind: x.kind, mime: x.mime, url: "/api/posts/" + encodeURIComponent(x.id) + "/media" }; }),
@@ -168,11 +169,13 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
         if (qerr) return res.status(qerr.code).json(qerr.body);
         name = String(m.name || "file").replace(/[\\/\u0000-\u001f]/g, "_").slice(0, 200);
       }
+      var mentions = mentionsOf(b.mentions);
+      if (mentions.length) { var mnm = await nameMap(mentions.map(function (x) { return x.did; })); mentions = mentions.filter(function (x) { return !!mnm[x.did] && text.indexOf("@" + mnm[x.did]) > -1; }).map(function (x) { return { did: x.did, name: mnm[x.did] }; }); }
       var now = Date.now(), id = newId(d.space_id);
       /* MILAN-TAGS: people tagged in a post (real MILAN users only, max 20, not yourself) */
       var tags = Array.isArray(b.tags) ? b.tags.map(function (x) { return String(x || ""); }).filter(function (x, i, arr) { return /^did:milan:[A-Za-z0-9]{6,80}$/.test(x) && x !== d.did && arr.indexOf(x) === i && !!engineByDid(x); }).slice(0, 20) : [];
       var data = { text: text, accessMode: mode, createdMs: now, status: m ? "uploading" : "ready",
-        media: m ? { name: name, mime: t.mime, kind: t.kind, bytes: size, file: null } : null, youtube: yt, song: songClean(b.song), story: !!(b.story && m), tags: tags };
+        media: m ? { name: name, mime: t.mime, kind: t.kind, bytes: size, file: null } : null, youtube: yt, song: songClean(b.song), story: !!(b.story && m), tags: tags, mentions: mentions };
       /* MILAN-CAROUSEL: slides 2 to 10 are child posts linked to the first slide */
       var parentRec = null, parentId = String(b.parent || "");
       if (parentId) {
@@ -384,6 +387,12 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       res.json({ ok: true, count: out });
     } catch (e) { console.error("close friends set:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not update Close Friends." }); }
   });
+  /* MILAN-MENTIONS: people named with @ in a caption (real MILAN users only, max 20; names come from the users table) */
+  function mentionsOf(list) {
+    if (!Array.isArray(list)) return [];
+    var seen = {};
+    return list.filter(function (m) { if (!m || typeof m.did !== "string" || !/^did:milan:[A-Za-z0-9]{6,80}$/.test(m.did) || seen[m.did]) return false; seen[m.did] = 1; return !!engineByDid(m.did); }).slice(0, 20).map(function (m) { return { did: m.did }; });
+  }
   app.get("/api/saved", async function (req, res) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });
@@ -672,12 +681,14 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });
     try {
-      var scope = ["mine", "public", "tagged", "saved"].indexOf(req.query.scope) > -1 ? req.query.scope : "home";
+      var scope = ["mine", "public", "tagged", "saved", "tag"].indexOf(req.query.scope) > -1 ? req.query.scope : "home";
+      /* MILAN-HASHTAGS: scope=tag&tag=travel lists public posts whose caption has #travel */
+      var tagQ = String(req.query.tag || "").toLowerCase().replace(/[^\p{L}\p{N}_]/gu, "").slice(0, 50), tagRe = tagQ ? new RegExp("(^|[^\\p{L}\\p{N}_])#" + tagQ + "(?![\\p{L}\\p{N}_])", "iu") : null;
       var limit = Math.min(scope === "home" || scope === "public" ? 30 : 60, Math.max(1, parseInt(req.query.limit, 10) || 10));
       var before = parseInt(req.query.before, 10) || 0;
       var sources;
       if (scope === "mine") sources = [d.did];
-      else if (scope === "public" || scope === "tagged" || scope === "saved") sources = registry().map(function (e) { return e.did; }).filter(function (x) { return x !== "did:milan:204304d6531908fb7511f68df9072881"; });
+      else if (scope === "public" || scope === "tagged" || scope === "saved" || scope === "tag") sources = registry().map(function (e) { return e.did; }).filter(function (x) { return x !== "did:milan:204304d6531908fb7511f68df9072881"; });
       else sources = [d.did].concat(await friendDids(d.did));
       var tagTarget = String(req.query.did || d.did), savedSet = {};
       if (scope === "saved") { var se = engineByDid(d.did); if (se && se.space === d.space_id) { var sf = await readSavedFull(se, d.space_id), sc = String(req.query.col || ""), scol = sc ? sf.cols.find(function (c) { return c.id === sc; }) : null; (scol ? scol.ids : sf.ids).forEach(function (x) { savedSet[x] = 1; }); } }
@@ -687,12 +698,13 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
         var eng = engineByDid(did);
         if (!eng) return [];
         try {
-          var r = await call(eng, "query", { protocol: PROTO, beforeMs: before, limit: (scope === "tagged" || scope === "saved") ? 300 : limit + 1 });
+          var r = await call(eng, "query", { protocol: PROTO, beforeMs: before, limit: (scope === "tagged" || scope === "saved" || scope === "tag") ? 300 : limit + 1 });
           return ((r.body && r.body.items) || []).filter(function (it) {
             var p = it.data || {};
             if (p.status !== "ready") return false;
             if (p.story) return false;
             if (p.parent) return false;
+            if (scope === "tag") return p.accessMode === "public" && !!tagRe && tagRe.test(String(p.text || ""));
             if (scope === "tagged") return p.accessMode === "public" && Array.isArray(p.tags) && p.tags.indexOf(tagTarget) > -1;
             if (scope === "saved") return !!savedSet[it.recordId] && (did === d.did || p.accessMode === "public");
             if (did === d.did) return scope !== "public" || p.accessMode === "public";

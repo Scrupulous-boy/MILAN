@@ -74,7 +74,7 @@ private fun CommentRow(postId: String, c: Comment, reply: Boolean, onReply: () -
                 val a = ago(c.createdAt)
                 if (a.isNotEmpty()) Text("  $a", color = Muted, fontSize = 13.sp)
             }
-            Text(c.text, color = Color(0xFFE8EAF0), fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp))
+            RichText(c.text, emptyList(), Color(0xFFE8EAF0), 15.sp, Int.MAX_VALUE, Modifier.padding(top = 2.dp))
             if (tr.isNotEmpty()) Text(tr, color = Color(0xFFC4B5FD), fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
             Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 Text("Reply", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { onReply() })

@@ -109,6 +109,7 @@ fun Root() {
         if (!loggedIn) LoginScreen { t -> Api.save(ctx, t); loggedIn = true }
         else MainScreen(onAuthFail = logout, onLogout = logout)
         UpdatePopup()
+        if (loggedIn) TagNavHost()
     }
 }
 
@@ -359,7 +360,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                         }
                     }
                     Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 84.dp, bottom = 18.dp)) {
-                        if (p.text.isNotEmpty()) Text(p.text, color = Color.White, maxLines = 2, modifier = Modifier.padding(top = 8.dp))
+                        if (p.text.isNotEmpty()) RichText(p.text, p.mentions, Color.White, 15.sp, 2, Modifier.padding(top = 8.dp))
                         if (p.ytId.isNotEmpty()) YtBadge()
                     }
                     Column(
