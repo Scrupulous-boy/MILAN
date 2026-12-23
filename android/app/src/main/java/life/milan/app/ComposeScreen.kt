@@ -145,19 +145,22 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
             val u = uri
             var id = ""
             var ok = false
+            val made = mutableListOf<String>()
             try {
                 val r = Api.createPost(text.trim(), if (isPublic) "public" else "private", if (u != null) mime else null, size, fname, story && u != null)
                 id = r.first
                 val up = r.second
-                val total = 1 + (if (story) 0 else extras.size)
+                val total = 1 + extras.size
                 if (u != null && up != null) Api.uploadMedia(ctx, up, u, mime, size) { progress = it / total }
-                if (u != null && !story) extras.forEachIndexed { k, s ->
-                    val r2 = Api.createPost("", if (isPublic) "public" else "private", s.mime, s.size, s.name, false, parent = id)
+                /* MILAN-MULTI-POST: every extra item becomes its own post (grid, home and reels) with the same caption, song, tags, privacy and story choice */
+                if (u != null) extras.forEachIndexed { k, s ->
+                    val r2 = Api.createPost(text.trim(), if (isPublic) "public" else "private", s.mime, s.size, s.name, story)
+                    made.add(r2.first)
                     r2.second?.let { up2 -> Api.uploadMedia(ctx, up2, s.uri, s.mime, s.size) { f -> progress = (k + 1 + f) / total } }
                 }
                 ok = true
             } catch (e: Exception) {
-                if (id.isNotEmpty() && u != null) { try { Api.deletePost(id) } catch (x: Exception) { } }
+                if (id.isNotEmpty() && u != null) { try { Api.deletePost(id) } catch (x: Exception) { } }; made.forEach { m -> if (m.isNotEmpty()) try { Api.deletePost(m) } catch (x: Exception) { } }
                 msg = niceErr(e, "Could not publish. Try again."); busy = false
             }
             if (ok) { busy = false; posted = true; delay(900); onPosted() }
@@ -238,7 +241,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                             ) {
                                 MIcon(if (mime.startsWith("video/")) Icons.Rounded.Videocam else Icons.Rounded.Image, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text((if (mime.startsWith("video/")) "Video" else "Photo") + (if (extras.isNotEmpty()) " + ${extras.size} more" else ""), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text((if (mime.startsWith("video/")) "Video" else "Photo") + (if (extras.isNotEmpty()) " + ${extras.size} more (${extras.size + 1} posts)" else ""), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(
