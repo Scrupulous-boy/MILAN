@@ -254,6 +254,17 @@ object Api {
         return chatMsg(o.optJSONObject("message") ?: JSONObject())
     }
 
+    /* MILAN-VOICE */
+    suspend fun uploadVoice(f: java.io.File, to: String, secs: Int): String = withContext(Dispatchers.IO) {
+        val rq = Request.Builder().url(BASE + "/api/voice?to=" + enc(to) + "&secs=" + secs).post(f.readBytes().toRequestBody("audio/mp4".toMediaType())).header("Authorization", "Bearer $token").build()
+        http.newCall(rq).execute().use { r ->
+            val s = r.body?.string() ?: ""
+            if (r.code == 401) throw AuthException()
+            if (!r.isSuccessful) throw Exception(errorText(s) ?: "Voice message could not be sent.")
+            JSONObject(s).optString("ref").ifEmpty { throw Exception("Voice message could not be sent.") }
+        }
+    }
+
     suspend fun markChatRead(did: String, ids: List<String>) {
         call("/api/chat/with/" + enc(did) + "/read", "POST", JSONObject().put("messageIds", JSONArray(ids)))
     }

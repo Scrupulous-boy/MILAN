@@ -191,6 +191,22 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
             catch (e: Exception) { msgs = msgs.filter { it.id != cid }; input = t; err = niceErr(e, "Message could not be sent.") }
         }
     }
+    var rec by remember(did) { mutableStateOf(false) }
+    fun sendVoice(f: java.io.File, secs: Int) {
+        val cid = "v" + System.currentTimeMillis().toString(36) + (1000..9999).random()
+        merge(listOf(ChatMsg(cid, "Voice message (" + voiceMmss(secs) + ")", "me", nowIso(), "", false, pending = true)))
+        scope.launch {
+            try {
+                val ref = Api.uploadVoice(f, did, secs)
+                val m = Api.sendChat(did, voiceText(ref, secs), cid)
+                msgs = msgs.filter { it.id != cid }
+                merge(listOf(if (m.id.isEmpty()) m.copy(id = cid) else m))
+                err = ""
+            } catch (e: AuthException) { onAuthFail() }
+            catch (e: Exception) { msgs = msgs.filter { it.id != cid }; err = niceErr(e, "Voice message could not be sent.") }
+            finally { f.delete() }
+        }
+    }
     Column(Modifier.fillMaxSize().milanBg()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
@@ -207,13 +223,15 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
             }
         }
         if (err.isNotEmpty() && msgs.isNotEmpty()) Text(err, color = Color(0xFFF87171), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
-        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (rec) VoiceRecordBar(onCancel = { rec = false }, onDone = { f, s -> rec = false; sendVoice(f, s) }, onErr = { rec = false; err = it })
+        else Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = input, onValueChange = { input = it.take(4000) }, placeholder = { Text("Message...") },
                 maxLines = 4, shape = RoundedCornerShape(24.dp), modifier = Modifier.weight(1f)
             )
-            IconButton(onClick = { send() }, enabled = input.isNotBlank()) {
-                MIcon(Icons.Rounded.Send, contentDescription = "Send", tint = if (input.isNotBlank()) Purple else Muted)
+            if (input.isBlank()) MicButton(onStart = { rec = true }, onDenied = { err = "Allow microphone access to send voice messages." })
+            else IconButton(onClick = { send() }) {
+                MIcon(Icons.Rounded.Send, contentDescription = "Send", tint = Purple)
             }
         }
     }
@@ -228,7 +246,7 @@ fun Bubble(m: ChatMsg, mine: Boolean) {
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             if (m.deleted) Text("This message was deleted", color = Muted, fontStyle = FontStyle.Italic, fontSize = 14.sp)
-            else Text(m.text, color = Color.White, fontSize = 15.sp)
+            else { val vo = voiceOf(m.text); if (vo != null) VoicePlayer(vo.first, vo.second) else Text(m.text, color = Color.White, fontSize = 15.sp) }
             val tick = if (!mine) "" else if (m.pending) "  sending" else if (m.readAt.isNotEmpty()) "  \u2713\u2713" else "  \u2713"
             Text(hhmm(m.sentAt) + tick, color = Color(0xB3FFFFFF), fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
         }

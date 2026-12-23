@@ -144,6 +144,72 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   function blobDelete(eng, blobId) { return blobReq(eng, "delete", null, { blobId: blobId }); }
   function tmpFile(id, ext) { return path.join(require("os").tmpdir(), "milan-up-" + id + "." + ext); }
 
+  /* MILAN-VOICE: chat voice notes; the audio is a blob in the sender's own DWN, and only the sender and the one recipient can play it */
+  function voiceTag(did) { return crypto.createHash("sha256").update("milan-voice|" + did).digest("hex").slice(0, 16); }
+  var VOICE_MAX = 4 * 1024 * 1024;
+  app.post("/api/voice", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var to = String(req.query.to || ""), t = typeOf(req.headers["content-type"]);
+    if (!/^did:milan:[0-9a-f]{32}$/.test(to) || to === d.did) return res.status(400).json({ error: "Invalid recipient." });
+    if (t.kind !== "audio") return res.status(415).json({ error: "Only audio can be sent as a voice message." });
+    var cl = parseInt(req.headers["content-length"], 10) || 0;
+    if (cl <= 0 || cl > VOICE_MAX) return res.status(413).json({ error: "Voice message is too long." });
+    var eng = engineByDid(d.did);
+    if (!eng || eng.space !== d.space_id) return res.status(503).json({ error: "Your DWN is not available." });
+    try { if ((await friendDids(d.did)).indexOf(to) < 0) return res.status(403).json({ error: "You can send voice messages only to friends." }); }
+    catch (e) { return res.status(500).json({ error: "Could not check this chat." }); }
+    var parts = [], n = 0, over = false;
+    req.on("data", function (c) { n += c.length; if (n > VOICE_MAX) { over = true; parts = []; } else if (!over) parts.push(c); });
+    req.on("error", function () { if (!res.headersSent) res.status(400).json({ error: "Upload interrupted." }); });
+    req.on("end", async function () {
+      if (over || n === 0) return res.status(413).json({ error: "Voice message is too long." });
+      var key = crypto.randomBytes(12).toString("hex") + "-" + voiceTag(to), file = tmpFile("voice-" + key, t.ext);
+      try {
+        fs.writeFileSync(file, Buffer.concat(parts));
+        if (!(await blobPutFile(eng, "voice-" + key, file, t.mime))) throw new Error("blob store write failed");
+        res.status(201).json({ ref: d.did + "/" + key });
+      } catch (e) { console.error("voice upload:", e.message); blobDelete(eng, "voice-" + key); if (!res.headersSent) res.status(500).json({ error: "Could not save the voice message." }); }
+      finally { try { fs.unlinkSync(file); } catch (e) {} }
+    });
+  });
+  app.get("/api/voice/:did/:key", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).end();
+    var did = String(req.params.did || ""), key = String(req.params.key || "");
+    if (!/^did:milan:[0-9a-f]{32}$/.test(did) || !/^[0-9a-f]{24}-[0-9a-f]{16}$/.test(key)) return res.status(400).end();
+    if (d.did !== did && voiceTag(d.did) !== key.slice(25)) return res.status(403).end();
+    try {
+      var eng = engineByDid(did); if (!eng) return res.status(404).end();
+      var blob = "voice-" + key, meta = await blobMeta(eng, blob);
+      if (!meta) return res.status(404).end();
+      var mt = typeOf(meta.mime), size = Number(meta.size), start = 0, end = size - 1, status = 200;
+      var rg = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ""));
+      if (rg && size > 0) {
+        if (rg[1] === "") { start = Math.max(0, size - Number(rg[2] || 0)); }
+        else { start = Number(rg[1]); if (rg[2] !== "") end = Math.min(end, Number(rg[2])); }
+        if (start > end || start >= size) { res.set("Content-Range", "bytes */" + size); return res.status(416).end(); }
+        status = 206;
+      }
+      res.status(status);
+      res.set("X-Content-Type-Options", "nosniff");
+      res.set("Cache-Control", "private, max-age=3600");
+      res.set("Accept-Ranges", "bytes");
+      res.set("Content-Type", mt.kind === "audio" ? mt.mime : "audio/mp4");
+      if (status === 206) res.set("Content-Range", "bytes " + start + "-" + end + "/" + size);
+      res.set("Content-Length", String(end - start + 1));
+      if (req.method === "HEAD") return res.end();
+      for (var ci = Math.floor(start / BLOB_CHUNK); ci <= Math.floor(end / BLOB_CHUNK); ci++) {
+        if (res.writableEnded || req.destroyed) break;
+        var cr = await blobReq(eng, "get", { "X-Blob-Id": blob, "X-Blob-Index": String(ci) }, Buffer.alloc(0));
+        if (!cr || cr.status !== 200) break;
+        var cs = ci * BLOB_CHUNK, from = Math.max(0, start - cs), to = Math.min(cr.body.length, end - cs + 1);
+        if (!res.write(cr.body.subarray(from, to))) await new Promise(function (ok) { res.once("drain", ok); res.once("close", ok); });
+      }
+      res.end();
+    } catch (e) { console.error("voice media:", e.message); if (!res.headersSent) res.status(500).end(); }
+  });
+
   /* 1) create a post in the owner's own DWN engine */
   app.post("/api/posts", async function (req, res) {
     var d = userFrom(req);
