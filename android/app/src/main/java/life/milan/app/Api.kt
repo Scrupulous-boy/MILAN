@@ -38,6 +38,8 @@ data class FollowStats(val followers: Int, val following: Int, val iFollow: Bool
 data class StoryUser(val did: String, val name: String, val items: List<Post>)
 /* MILAN-HIGHLIGHTS: a named group of stories kept on the profile */
 data class Highlight(val id: String, val title: String, val at: Long, val items: List<Post>)
+/* MILAN-COLLECTIONS: a named folder of saved posts */
+data class SavedCol(val id: String, val name: String, val count: Int, val ids: List<String>)
 data class Notif(val id: String, val type: String, val text: String, val fromDid: String, val fromName: String, val read: Boolean, val createdAt: String)
 data class Comment(val id: String, val did: String, val name: String, val text: String, val createdAt: String = "", val likes: Int = 0, val liked: Boolean = false, val mine: Boolean = false, val canDelete: Boolean = false, val re: String = "")
 
@@ -321,6 +323,17 @@ object Api {
     suspend fun travelPost(lat: Double, lng: Double, acc: Float): String = call("/api/travel/location", "POST", JSONObject().put("lat", lat).put("lng", lng).put("accuracy", acc.toDouble()))
     suspend fun travelDelete(): String = call("/api/travel/location", "DELETE")
     suspend fun savePost(id: String): Boolean = JSONObject(call("/api/posts/" + enc(id) + "/save", "POST")).optBoolean("saved")
+    /* MILAN-COLLECTIONS */
+    suspend fun savedPosts(col: String): List<Post> {
+        val a = JSONObject(call("/api/posts?scope=saved&limit=60" + (if (col.isNotEmpty()) "&col=" + enc(col) else ""))).optJSONArray("items") ?: JSONArray()
+        return (0 until a.length()).map { parsePost(a.getJSONObject(it)) }
+    }
+    suspend fun collections(): List<SavedCol> {
+        val a = JSONObject(call("/api/saved/collections")).optJSONArray("collections") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { c -> val ids = c.optJSONArray("ids") ?: JSONArray(); SavedCol(c.optString("id"), c.optString("name"), c.optInt("count"), (0 until ids.length()).map { ids.optString(it) }) } }
+    }
+    suspend fun newCollection(name: String): String = JSONObject(call("/api/saved/collections", "POST", JSONObject().put("name", name))).optString("id")
+    suspend fun editCollection(id: String, body: JSONObject) { call("/api/saved/collections/" + enc(id), "POST", body) }
     suspend fun reportPost(id: String, reason: String): String = call("/api/posts/" + enc(id) + "/report", "POST", JSONObject().put("reason", reason))
 
     suspend fun aiChat(msg: String, history: List<Pair<String, String>>): String {

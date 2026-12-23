@@ -81,6 +81,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
     var displayName by remember(did) { mutableStateOf(name) }
     var ptab by remember(did) { mutableIntStateOf(0) }
     var extra by remember(did) { mutableStateOf<List<Post>>(emptyList()) }
+    var savedCol by remember(did) { mutableStateOf("") }
     var extraBusy by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf<Post?>(null) }
     var reelAt by remember { mutableStateOf<String?>(null) }
@@ -99,10 +100,10 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
             views = try { Api.viewCounts(list.map { it.id }) } catch (e: Exception) { emptyMap() }
         } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { }
     }
-    LaunchedEffect(ptab, did, reload) {
+    LaunchedEffect(ptab, did, reload, savedCol, ColNav.refresh.intValue) {
         if (ptab >= 2) {
             extraBusy = true; extra = emptyList()
-            try { extra = if (ptab == 2) Api.posts("saved", 60) else Api.tagged(did) } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { }
+            try { extra = if (ptab == 2) Api.savedPosts(savedCol) else Api.tagged(did) } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { }
             extraBusy = false
         }
     }
@@ -171,10 +172,11 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                         }
                     }
                 }
+                if (ptab == 2 && isMe) SavedCollectionsBar(savedCol) { savedCol = it }
             }
         }
         if (list.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(if (ptab >= 2 && extraBusy) "Loading..." else when (ptab) { 1 -> "No reels yet."; 2 -> "No saved reels yet."; 3 -> if (isMe) "No photos or videos of you yet." else "No photos or videos of them yet."; else -> "No posts yet." }, color = Muted, modifier = Modifier.padding(32.dp))
+            Text(if (ptab >= 2 && extraBusy) "Loading..." else when (ptab) { 1 -> "No reels yet."; 2 -> "Nothing saved here yet."; 3 -> if (isMe) "No photos or videos of you yet." else "No photos or videos of them yet."; else -> "No posts yet." }, color = Muted, modifier = Modifier.padding(32.dp))
         }
         items(list, key = { it.id }) { p ->
                 ProfileTile(p) { if (p.isVideo || p.ytId.isNotEmpty()) reelAt = p.id else shown = p }
@@ -217,6 +219,7 @@ fun PostViewer(p: Post, canDelete: Boolean, onClose: () -> Unit, onDeleted: () -
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
+    var colFor by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             if (p.carousel.isNotEmpty()) SlidePager(p, Modifier.fillMaxSize()) else when {
@@ -239,12 +242,17 @@ fun PostViewer(p: Post, canDelete: Boolean, onClose: () -> Unit, onDeleted: () -
                 SongTopStrip(p.songTitle, p.songArtist, Modifier)
                 SongAutoPlayer(p.id, p.songId)
             }
+            Row(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = if (canDelete) 52.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ReelSaveButton(p.id)
+                IconButton(onClick = { colFor = true }) { MIcon(Icons.Outlined.CreateNewFolder, contentDescription = "Save to collection", tint = Color.White) }
+            }
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) { MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
             if (canDelete) IconButton(onClick = { confirm = true }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                 MIcon(Icons.Outlined.Delete, contentDescription = "Delete", tint = Color.White)
             }
         }
     }
+    if (colFor) CollectionSheet(p.id) { colFor = false }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Delete this post?") },

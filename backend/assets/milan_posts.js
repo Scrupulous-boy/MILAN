@@ -282,6 +282,75 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     var L = r.status === 200 && r.body && r.body.data && Array.isArray(r.body.data.ids) ? r.body.data.ids : [];
     return L.filter(function (x) { return typeof x === "string" && !!parseId(x); });
   }
+  /* MILAN-COLLECTIONS: named folders inside the saved record (data.cols = [{ id, name, ids }]) */
+  async function readSavedFull(eng, space) {
+    var r = await call(eng, "read", { recordId: savedId(space) });
+    var dt = r.status === 200 && r.body && r.body.data ? r.body.data : {};
+    var ids = (Array.isArray(dt.ids) ? dt.ids : []).filter(function (x) { return typeof x === "string" && !!parseId(x); });
+    var cols = (Array.isArray(dt.cols) ? dt.cols : []).filter(function (c) { return c && typeof c.id === "string" && typeof c.name === "string"; }).slice(0, 50)
+      .map(function (c) { return { id: c.id.slice(0, 20), name: c.name.slice(0, 40), ids: (Array.isArray(c.ids) ? c.ids : []).filter(function (x) { return ids.indexOf(x) > -1; }) }; });
+    return { ids: ids, cols: cols };
+  }
+  function writeSaved(eng, space, full) { return call(eng, "write", { recordId: savedId(space), protocol: SAVE_PROTO, protocolPath: "saved", createdMs: 1, data: { ids: full.ids, cols: full.cols } }); }
+  function colName(s) { return String(s || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 40); }
+  function colOwner(req, res) {
+    var d = userFrom(req);
+    if (!d) { res.status(401).json({ error: "Please sign in again." }); return null; }
+    var eng = engineByDid(d.did);
+    if (!eng || eng.space !== d.space_id) { res.status(503).json({ error: "Your DWN is not available." }); return null; }
+    return { d: d, eng: eng };
+  }
+  app.get("/api/saved/collections", async function (req, res) {
+    var c = colOwner(req, res); if (!c) return;
+    try {
+      var full = await readSavedFull(c.eng, c.d.space_id);
+      res.set("Cache-Control", "no-store");
+      res.json({ total: full.ids.length, collections: full.cols.map(function (x) { return { id: x.id, name: x.name, count: x.ids.length, ids: x.ids.slice(-500) }; }) });
+    } catch (e) { console.error("collections:", e.message); res.status(500).json({ error: "Could not load collections." }); }
+  });
+  app.post("/api/saved/collections", async function (req, res) {
+    var c = colOwner(req, res); if (!c) return;
+    var name = colName((req.body || {}).name);
+    if (!name) return res.status(400).json({ error: "Give the collection a name." });
+    try {
+      var out = await withLock("saved-" + c.d.did, async function () {
+        var full = await readSavedFull(c.eng, c.d.space_id);
+        if (full.cols.length >= 50) return { code: 400, error: "You can have up to 50 collections." };
+        var cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        full.cols.push({ id: cid, name: name, ids: [] });
+        var w = await writeSaved(c.eng, c.d.space_id, full);
+        if (w.status !== 201 && w.status !== 200) throw new Error("engine write " + w.status);
+        return { code: 200, id: cid };
+      });
+      if (out.code !== 200) return res.status(out.code).json({ error: out.error });
+      res.json({ ok: true, id: out.id });
+    } catch (e) { console.error("collections new:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not create the collection." }); }
+  });
+  app.post("/api/saved/collections/:cid", async function (req, res) {
+    var c = colOwner(req, res); if (!c) return;
+    var cid = String(req.params.cid || "").slice(0, 20), b = req.body || {};
+    try {
+      var out = await withLock("saved-" + c.d.did, async function () {
+        var full = await readSavedFull(c.eng, c.d.space_id), col = full.cols.find(function (x) { return x.id === cid; });
+        if (!col) return { code: 404, error: "Collection not found." };
+        if (b.delete === true) full.cols = full.cols.filter(function (x) { return x.id !== cid; });
+        else {
+          var nm = colName(b.name); if (nm) col.name = nm;
+          var add = String(b.add || ""), rem = String(b.remove || "");
+          if (add && parseId(add)) {
+            if (full.ids.indexOf(add) < 0) { if (full.ids.length >= 2000) full.ids.shift(); full.ids.push(add); }
+            if (col.ids.indexOf(add) < 0) col.ids.push(add);
+          }
+          if (rem) col.ids = col.ids.filter(function (x) { return x !== rem; });
+        }
+        var w = await writeSaved(c.eng, c.d.space_id, full);
+        if (w.status !== 201 && w.status !== 200) throw new Error("engine write " + w.status);
+        return { code: 200 };
+      });
+      if (out.code !== 200) return res.status(out.code).json({ error: out.error });
+      res.json({ ok: true });
+    } catch (e) { console.error("collections edit:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not update the collection." }); }
+  });
   app.get("/api/saved", async function (req, res) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });
@@ -299,10 +368,10 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     if (!eng || eng.space !== d.space_id) return res.status(503).json({ error: "Your DWN is not available." });
     try {
       var out = await withLock("saved-" + d.did, async function () {
-        var L = await readSaved(eng, d.space_id), i = L.indexOf(id), saved;
+        var full = await readSavedFull(eng, d.space_id), L = full.ids, i = L.indexOf(id), saved;
         if (i > -1) { L.splice(i, 1); saved = false; }
         else { if (L.length >= 2000) L.shift(); L.push(id); saved = true; }
-        var w = await call(eng, "write", { recordId: savedId(d.space_id), protocol: SAVE_PROTO, protocolPath: "saved", createdMs: 1, data: { ids: L } });
+        var w = await call(eng, "write", { recordId: savedId(d.space_id), protocol: SAVE_PROTO, protocolPath: "saved", createdMs: 1, data: { ids: L, cols: full.cols.map(function (c) { return saved ? c : { id: c.id, name: c.name, ids: c.ids.filter(function (x) { return x !== id; }) }; }) } });
         if (w.status !== 201 && w.status !== 200) throw new Error("engine write " + w.status);
         return { saved: saved, count: L.length };
       });
@@ -577,7 +646,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       else if (scope === "public" || scope === "tagged" || scope === "saved") sources = registry().map(function (e) { return e.did; }).filter(function (x) { return x !== "did:milan:204304d6531908fb7511f68df9072881"; });
       else sources = [d.did].concat(await friendDids(d.did));
       var tagTarget = String(req.query.did || d.did), savedSet = {};
-      if (scope === "saved") { var se = engineByDid(d.did); if (se && se.space === d.space_id) (await readSaved(se, d.space_id)).forEach(function (x) { savedSet[x] = 1; }); }
+      if (scope === "saved") { var se = engineByDid(d.did); if (se && se.space === d.space_id) { var sf = await readSavedFull(se, d.space_id), sc = String(req.query.col || ""), scol = sc ? sf.cols.find(function (c) { return c.id === sc; }) : null; (scol ? scol.ids : sf.ids).forEach(function (x) { savedSet[x] = 1; }); } }
       var seen = {};
       sources = sources.filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; });
       var lists = await Promise.all(sources.map(async function (did) {
