@@ -1037,6 +1037,60 @@ app.get(/^\/dl\/(MILAN-\d+\.apk)$/, async function (req, res) {
     res.sendFile(file, { maxAge: 31536000000, immutable: true });
   } catch (e) { console.error("apk cdn:", e.message); res.status(404).set("Cache-Control", "no-store").type("text/plain").send("Not found"); }
 });
+/* MILAN-PROFILE-EXT: Instagram-style profile details - username, pronouns, bio, links, music, gender, AI label, professional account, birthday, grid order */
+pool.query("CREATE TABLE IF NOT EXISTS profile_ext (did VARCHAR(255) PRIMARY KEY, username VARCHAR(30) NULL, pronouns VARCHAR(40) NULL, bio VARCHAR(600) NULL, links TEXT NULL, song TEXT NULL, gender VARCHAR(40) NULL, ai_label TINYINT(1) NOT NULL DEFAULT 0, pro_type VARCHAR(12) NULL, pro_category VARCHAR(40) NULL, birthday DATE NULL, grid_order TEXT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY u_username (username))").catch(function (e) { console.error("profile_ext table:", e.message); });
+var PX_USER = /^(?!.*\.\.)(?!\.)(?!.*\.$)[a-z0-9._]{3,30}$/;
+var PX_RESERVED = ["milan", "milanlife", "admin", "support", "help", "official", "root", "system", "api", "www", "about", "settings"];
+function pxJson(s, d) { try { var v = JSON.parse(s || ""); return v == null ? d : v; } catch (e) { return d; } }
+function pxOut(r, full) {
+  r = r || {};
+  var o = { username: r.username || "", pronouns: r.pronouns || "", bio: r.bio || "", links: pxJson(r.links, []), song: pxJson(r.song, null),
+    ai: !!r.ai_label, proType: r.pro_type || "", proCategory: r.pro_category || "", gridOrder: pxJson(r.grid_order, []) };
+  if (full) { o.gender = r.gender || ""; o.birthday = r.birthday || ""; }
+  return o;
+}
+async function pxGet(did) { var [rows] = await pool.execute("SELECT username, pronouns, bio, links, song, gender, ai_label, pro_type, pro_category, DATE_FORMAT(birthday, '%Y-%m-%d') AS birthday, grid_order FROM profile_ext WHERE did = ? LIMIT 1", [did]); return rows[0] || null; }
+async function pxTaken(u, did) { var [rows] = await pool.execute("SELECT did FROM profile_ext WHERE username = ? AND did <> ? LIMIT 1", [u, did]); return rows.length > 0; }
+app.get("/api/profile/ext", async function (req, res) {
+  var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+  try { res.set("Cache-Control", "no-store"); res.json(pxOut(await pxGet(me.did), true)); } catch (e) { console.error("profile ext:", e.message); res.status(500).json({ error: "Could not load your profile." }); }
+});
+app.get("/api/profile/ext/:did", async function (req, res) {
+  var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+  var did = String(req.params.did || ""); if (!SP_DID.test(did)) return res.status(400).json({ error: "Invalid DID" });
+  try { res.set("Cache-Control", "no-store"); res.json(pxOut(await pxGet(did), did === me.did)); } catch (e) { console.error("profile ext:", e.message); res.status(500).json({ error: "Could not load the profile." }); }
+});
+app.get("/api/username/check", async function (req, res) {
+  var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+  var u = String(req.query.u || "").trim().toLowerCase();
+  if (!PX_USER.test(u)) return res.json({ ok: false, reason: "Use 3-30 letters, numbers, dots or underscores." });
+  if (PX_RESERVED.indexOf(u) >= 0) return res.json({ ok: false, reason: "This username is not available." });
+  try { res.json((await pxTaken(u, me.did)) ? { ok: false, reason: "This username is taken." } : { ok: true }); } catch (e) { res.status(500).json({ error: "Could not check the username." }); }
+});
+app.post("/api/profile/ext", async function (req, res) {
+  var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+  var b = req.body || {};
+  var s = function (v, n) { return String(v == null ? "" : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, n); };
+  var u = s(b.username, 30).toLowerCase();
+  if (u && !PX_USER.test(u)) return res.status(400).json({ error: "Username: use 3-30 letters, numbers, dots or underscores." });
+  if (u && PX_RESERVED.indexOf(u) >= 0) return res.status(400).json({ error: "This username is not available." });
+  var bio = s(b.bio, 600); if (Array.from(bio).length > 150) return res.status(400).json({ error: "Bio can be up to 150 characters." });
+  var links = (Array.isArray(b.links) ? b.links : []).slice(0, 5).map(function (l) { return { title: s(l && l.title, 40), url: s(l && l.url, 300) }; }).filter(function (l) { return /^https?:\/\/[^\s]+\.[^\s]+$/i.test(l.url); });
+  var song = null; if (b.song && typeof b.song === "object" && /^[\w-]{11}$/.test(String(b.song.id || ""))) song = { id: String(b.song.id), title: s(b.song.title, 120), channel: s(b.song.channel, 80) };
+  var pt = s(b.proType, 12); if (["", "creator", "business"].indexOf(pt) < 0) pt = "";
+  var bd = s(b.birthday, 10), bt = Date.parse(bd + "T00:00:00Z");
+  if (bd && (!/^\d{4}-\d{2}-\d{2}$/.test(bd) || isNaN(bt) || bt > Date.now() || +bd.slice(0, 4) < 1900)) return res.status(400).json({ error: "Birthday is not valid." });
+  var go = (Array.isArray(b.gridOrder) ? b.gridOrder : []).map(function (x) { return String(x); }).filter(function (x) { return /^[\w.:\-]{1,140}$/.test(x); }).slice(0, 300);
+  try {
+    if (u && (await pxTaken(u, me.did))) return res.status(409).json({ error: "This username is taken." });
+    await pool.execute("INSERT INTO profile_ext (did, username, pronouns, bio, links, song, gender, ai_label, pro_type, pro_category, birthday, grid_order) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE username=VALUES(username), pronouns=VALUES(pronouns), bio=VALUES(bio), links=VALUES(links), song=VALUES(song), gender=VALUES(gender), ai_label=VALUES(ai_label), pro_type=VALUES(pro_type), pro_category=VALUES(pro_category), birthday=VALUES(birthday), grid_order=VALUES(grid_order)",
+      [me.did, u || null, s(b.pronouns, 40) || null, bio || null, JSON.stringify(links), song ? JSON.stringify(song) : null, s(b.gender, 40) || null, b.ai === true ? 1 : 0, pt || null, pt ? (s(b.proCategory, 40) || null) : null, bd || null, JSON.stringify(go)]);
+    res.json(Object.assign({ ok: true }, pxOut(await pxGet(me.did), true)));
+  } catch (e) {
+    if (e && e.code === "ER_DUP_ENTRY") return res.status(409).json({ error: "This username is taken." });
+    console.error("profile ext save:", e.message); res.status(500).json({ error: "Could not save your profile." });
+  }
+});
 app.get("/api/profile", async (req, res) => {
   var d = authFromReq(req, res); if (!d) return;
   res.set("Cache-Control", "no-store");

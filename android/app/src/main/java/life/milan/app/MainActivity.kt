@@ -222,7 +222,6 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 if (AiNav.open.value) MilanAiScreen(onAuthFail) { AiNav.open.value = false }
                 if (TravelNav.open.value) TravelAgentScreen(onAuthFail) { TravelNav.open.value = false }
                 if (MusicNav.open.value) MilanMusicScreen { MusicNav.open.value = false }
-                if (ChameleonNav.open.value) ChameleonScreen { ChameleonNav.open.value = false }
                 if (GamesNav.open.value) MilanGamesScreen { GamesNav.open.value = false }
                 if (VerifyNav.open.value) VerifyScreen(onAuthFail) { VerifyNav.open.value = false }
                 StorageAlert()
@@ -231,6 +230,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 AiToolSheet()
                 MilanOverlay(notifOpen) { androidx.compose.runtime.key(RefreshNav.tick.intValue) { NotificationsScreen(onAuthFail) { notifOpen = false } } }
                 openUser?.let { (d, n) -> androidx.compose.runtime.key(RefreshNav.tick.intValue) { ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } } }
+                if (ChameleonNav.open.value) ChameleonScreen { ChameleonNav.open.value = false }
                 PullToRefreshDefaults.Indicator(state = globalPull, isRefreshing = globalBusy, modifier = Modifier.align(Alignment.TopCenter), containerColor = Color(0xFF1A1530), color = Color(0xFF22D3EE))
             }
             if (!ChameleonNav.open.value) MilanBottomBar(tab, me) { tab = it; clearOverlays() }

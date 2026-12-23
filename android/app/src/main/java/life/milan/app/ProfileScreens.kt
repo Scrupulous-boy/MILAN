@@ -107,7 +107,9 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
             extraBusy = false
         }
     }
-    val list = when (ptab) { 1 -> posts.filter { it.isVideo || it.ytId.isNotEmpty() }; 2, 3, 4, 5 -> extra; else -> posts }
+    var ext by remember(did) { mutableStateOf<ProfileExt?>(null) }
+    LaunchedEffect(did, reload, editing) { if (!editing) ext = try { ProfileExt.load(if (isMe) null else did) } catch (e: Exception) { ext } }
+    val list = when (ptab) { 1 -> posts.filter { it.isVideo || it.ytId.isNotEmpty() }; 2, 3, 4, 5 -> extra; else -> gridOrdered(posts, ext?.gridOrder ?: emptyList()) }
     LazyVerticalGrid(
         columns = GridCells.Fixed(3), modifier = Modifier.fillMaxSize().milanBg(),
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -116,7 +118,8 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
             Column(Modifier.fillMaxWidth()) {
                 if (onBack != null) Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-                    Text(displayName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(ext?.username?.takeIf { it.isNotEmpty() } ?: displayName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+                    if (!isMe) ProfileMoreButton(did, displayName)
                 }
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(90.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))).padding(3.dp)) {
@@ -130,6 +133,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                         }
                     }
                 }
+                ProfileBioBlock(ext)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (isMe) {
                         ProfileButton("New post", Modifier.weight(1f), primary = true) { composing = true }
@@ -143,7 +147,6 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                             scope.launch { try { if (f) Api.unfollow(did) else Api.follow(did); reload++ } catch (e: Exception) { info = e.message ?: "Could not update follow." } }
                         }
                         ProfileButton("Message", Modifier.weight(1f)) { ChatNav.open(did, displayName) }
-                        ProfileMoreButton(did, displayName)
                         ProfileButton("Share profile", Modifier.weight(1f)) {
                             ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Check out $displayName on MILAN: https://milanlife.in"), "Share"))
                         }
@@ -194,27 +197,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
     LaunchedEffect(ShareNav.compose.value) { if (ShareNav.compose.value) { composing = true; ShareNav.compose.value = false } }
     if (composing) Composer(onClose = { composing = false }, onPosted = { composing = false; FeedNav.refresh.intValue++; reload++ })
     info?.let { msg -> AlertDialog(onDismissRequest = { info = null }, confirmButton = { TextButton(onClick = { info = null }) { Text("OK") } }, text = { Text(msg) }) }
-    if (editing) {
-        var v by remember { mutableStateOf(displayName) }
-        var err by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { editing = false },
-            title = { Text("Edit profile") },
-            text = {
-                Column {
-                    OutlinedTextField(value = v, onValueChange = { v = it }, label = { Text("Name") }, singleLine = true)
-                    if (err.isNotEmpty()) Text(err, color = Color(0xFFF87171), modifier = Modifier.padding(top = 8.dp))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val n = v.trim()
-                    if (n.isNotEmpty()) scope.launch { try { Api.updateName(n); displayName = n; editing = false } catch (e: Exception) { err = e.message ?: "Could not save." } }
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } }
-        )
-    }
+    if (editing) EditProfileScreen(did, displayName, onClose = { editing = false }, onSaved = { n -> displayName = n; editing = false; reload++ })
 }
 
 @Composable

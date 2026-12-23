@@ -290,6 +290,10 @@ object Api {
     suspend fun collabPosts(did: String): List<Post> = collabList(call("/api/collab/posts?did=" + enc(did)))
     /* MILAN-VANISH */
     suspend fun chatVanish(did: String, on: Boolean): ChatExtras = chatX(JSONObject(call("/api/chat/with/" + enc(did) + "/vanish", "POST", JSONObject().put("on", on))).optJSONObject("extras"))
+    /* MILAN-PROFILE-EXT */
+    suspend fun profileExt(did: String?): String = call(if (did == null) "/api/profile/ext" else "/api/profile/ext/" + enc(did))
+    suspend fun saveProfileExt(o: JSONObject): String = call("/api/profile/ext", "POST", o)
+    suspend fun usernameCheck(u: String): String = call("/api/username/check?u=" + enc(u))
     /* MILAN-CALL-PUSH */
     suspend fun fcmToken(t: String) { call("/api/fcm/token", "POST", JSONObject().put("token", t)) }
     /* MILAN-CALLS */
