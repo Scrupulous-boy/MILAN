@@ -559,6 +559,80 @@ app.post(["/chat/with/:did/vanish", "/api/chat/with/:did/vanish"], async functio
     res.json({ extras: x });
   } catch (e) { console.error("chat vanish:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not change vanish mode." }); }
 });
+/* MILAN-CALLS: voice and video call signalling by long-poll, plus short-lived TURN credentials for WebRTC */
+var callQ = new Map(), callWait = new Map(), calls = new Map();
+var CALL_KINDS = ["accept", "reject", "end", "busy", "offer", "answer", "ice"];
+function callPush(did, ev) {
+  var q = callQ.get(did) || []; q.push(Object.assign({ at: Date.now() }, ev)); callQ.set(did, q.slice(-60));
+  var w = callWait.get(did); if (w) { callWait.delete(did); w.forEach(function (fn) { try { fn(); } catch (e) {} }); }
+}
+function callTake(did) { var now = Date.now(), q = (callQ.get(did) || []).filter(function (e) { return now - e.at < 60000; }); callQ.delete(did); return q; }
+function callBusy(did) { var b = false; calls.forEach(function (c) { if (c.from === did || c.to === did) b = true; }); return b; }
+setInterval(function () {
+  var now = Date.now();
+  calls.forEach(function (c, id) {
+    if (c.state === "ringing" && now - c.at > 45000) { callPush(c.from, { kind: "missed", callId: id }); callPush(c.to, { kind: "end", callId: id }); calls.delete(id); }
+    else if (now - c.at > 4 * 3600 * 1000) calls.delete(id);
+  });
+}, 10000).unref();
+function turnCreds(did) {
+  var sec = "", host = process.env.TURN_HOST || "52.62.44.225";
+  try { sec = fs.readFileSync("/etc/milan-turn.secret", "utf8").trim(); } catch (e) { }
+  var ice = [{ urls: ["stun:" + host + ":3478", "stun:stun.l.google.com:19302"] }];
+  if (sec) {
+    var user = Math.floor(Date.now() / 1000 + 6 * 3600) + ":" + String(did).slice(-12);
+    ice.push({ urls: ["turn:" + host + ":3478?transport=udp", "turn:" + host + ":3478?transport=tcp"], username: user, credential: crypto.createHmac("sha1", sec).update(user).digest("base64") });
+  }
+  return ice;
+}
+app.get("/api/calls/ice", async function (req, res) {
+  var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+  res.set("Cache-Control", "no-store"); res.json({ iceServers: turnCreds(me.did) });
+});
+app.post("/api/calls/start", async function (req, res) {
+  try {
+    var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var to = String((req.body || {}).to || ""), video = (req.body || {}).video === true;
+    if (!SP_DID.test(to) || to === me.did || !(await chIsFriend(me.did, to))) return res.status(403).json({ error: "You can call only your friends." });
+    if (callBusy(me.did)) return res.status(409).json({ error: "You are already in a call." });
+    if (callBusy(to)) return res.json({ busy: true });
+    var id = require("crypto").randomBytes(9).toString("hex"), p = (await chPersons([me.did]))[0] || {};
+    calls.set(id, { from: me.did, to: to, video: video, state: "ringing", at: Date.now() });
+    callPush(to, { kind: "ring", callId: id, from: me.did, name: p.name || "MILAN user", video: video });
+    res.json({ callId: id, iceServers: turnCreds(me.did) });
+  } catch (e) { console.error("call start:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not start the call." }); }
+});
+app.post("/api/calls/:id/signal", async function (req, res) {
+  try {
+    var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var id = String(req.params.id || ""), c = calls.get(id);
+    if (!c || (c.from !== me.did && c.to !== me.did)) return res.status(404).json({ error: "This call has ended." });
+    var b = req.body || {}, kind = String(b.kind || "");
+    if (CALL_KINDS.indexOf(kind) < 0) return res.status(400).json({ error: "Unknown call event." });
+    var data = b.data && typeof b.data === "object" ? b.data : null;
+    if (data && JSON.stringify(data).length > 20000) return res.status(413).json({ error: "Call data too large." });
+    if ((kind === "accept" || kind === "reject" || kind === "busy") && c.to !== me.did) return res.status(403).json({ error: "Only the person being called can answer." });
+    var other = c.from === me.did ? c.to : c.from;
+    if (kind === "accept") { c.state = "active"; c.at = Date.now(); }
+    if (kind === "reject" || kind === "end" || kind === "busy") calls.delete(id);
+    callPush(other, { kind: kind, callId: id, data: data });
+    res.json(kind === "accept" ? { ok: true, iceServers: turnCreds(me.did) } : { ok: true });
+  } catch (e) { console.error("call signal:", e.message); if (!res.headersSent) res.status(500).json({ error: "Call signal failed." }); }
+});
+app.get("/api/calls/poll", async function (req, res) {
+  var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+  res.set("Cache-Control", "no-store");
+  var q = callTake(me.did); if (q.length) return res.json({ events: q });
+  var done = false, t = null;
+  var fn = function () { if (done) return; done = true; clearTimeout(t); res.json({ events: callTake(me.did) }); };
+  t = setTimeout(fn, 25000);
+  var L = callWait.get(me.did) || []; L.push(fn); callWait.set(me.did, L);
+  req.on("close", function () {
+    if (!done) { done = true; clearTimeout(t); }
+    var L2 = (callWait.get(me.did) || []).filter(function (f) { return f !== fn; });
+    if (L2.length) callWait.set(me.did, L2); else callWait.delete(me.did);
+  });
+});
 app.post(["/chat/with/:did/typing", "/api/chat/with/:did/typing"], async function (req, res) {
   try {
     var me = await spMe(req);
