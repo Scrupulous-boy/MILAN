@@ -67,7 +67,7 @@ object CallPush {
         }, flags)
         val decline = PendingIntent.getBroadcast(ctx, 3, Intent(ctx, CallActionReceiver::class.java).putExtra("milan_call", id), flags)
         val n = NotificationCompat.Builder(ctx, CH)
-            .setSmallIcon(ctx.applicationInfo.icon)
+            .setSmallIcon(R.drawable.ic_milan_call)
             .setContentTitle(name)
             .setContentText(if (video) "Incoming video call on MILAN" else "Incoming voice call on MILAN")
             .setPriority(NotificationCompat.PRIORITY_MAX)

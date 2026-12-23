@@ -338,6 +338,7 @@ fun ChatCallButtons(did: String, name: String) {
 fun CallHost() {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { CallPush.register(ctx) }
+    CallPermissions()
     LaunchedEffect(Unit) {
         while (true) {
             if (CallNav.state.value == "idle") AppFg.awaitOn()
