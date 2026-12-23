@@ -110,7 +110,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
     var mime by remember { mutableStateOf("") }
     var size by remember { mutableLongStateOf(0L) }
     var fname by remember { mutableStateOf("media") }
-    var text by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf(ShareNav.takeText()) }
     var isPublic by remember { mutableStateOf(true) }
     var story by remember { mutableStateOf(false) }
     var closeOnly by remember { mutableStateOf(false) }

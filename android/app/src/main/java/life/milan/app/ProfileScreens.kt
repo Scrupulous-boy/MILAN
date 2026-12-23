@@ -191,6 +191,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
         val rl = (if (ptab >= 2) extra else posts).filter { (it.isVideo || it.ytId.isNotEmpty()) && !it.story }
         if (rl.isNotEmpty()) ProfileReelPager(rl, rl.indexOfFirst { it.id == rid }.coerceAtLeast(0), isMe, onClose = { reelAt = null }, onDeleted = { id -> posts = posts.filter { it.id != id }; reload++ })
     }
+    LaunchedEffect(ShareNav.compose.value) { if (ShareNav.compose.value) { composing = true; ShareNav.compose.value = false } }
     if (composing) Composer(onClose = { composing = false }, onPosted = { composing = false; FeedNav.refresh.intValue++; reload++ })
     info?.let { msg -> AlertDialog(onDismissRequest = { info = null }, confirmButton = { TextButton(onClick = { info = null }) { Text("OK") } }, text = { Text(msg) }) }
     if (editing) {

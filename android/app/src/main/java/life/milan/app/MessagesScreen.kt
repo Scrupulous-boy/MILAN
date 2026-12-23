@@ -180,7 +180,7 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
         val m = LinkedHashMap<String, ChatMsg>()
         msgs.forEach { m[it.id] = it }
         add.forEach { m[it.id] = it }
-        msgs = m.values.sortedBy { it.sentAt }
+        msgs = m.values.sortedWith(compareBy<ChatMsg>({ chatEpoch(it.sentAt) }, { it.id }))
     }
     LaunchedEffect(did) {
         var tick = 0
@@ -312,11 +312,10 @@ fun Bubble(m: ChatMsg, mine: Boolean, peerName: String = "", peerDid: String = "
     LaunchedEffect(m.id) { if (enter.value < 1f) enter.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 340f)) }
     val vo = if (m.deleted) null else voiceOf(m.text)
     val shape = if (mine) RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 6.dp) else RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 20.dp)
-    Row(Modifier.fillMaxWidth().graphicsLayer {
-        alpha = enter.value.coerceIn(0f, 1f); val s = 0.85f + 0.15f * enter.value; scaleX = s; scaleY = s
-        translationX = (1f - enter.value) * (if (mine) 40.dp.toPx() else -40.dp.toPx()); transformOrigin = TransformOrigin(if (mine) 1f else 0f, 1f)
-    }, horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
-        if (!mine && peerDid.isNotEmpty() && vo == null) { RealDp(peerDid, peerName, 28.dp); Spacer(Modifier.width(8.dp)) }
+    Row(Modifier.fillMaxWidth().padding(start = if (mine) 48.dp else 0.dp, end = if (mine) 0.dp else 48.dp)
+        .graphicsLayer { alpha = enter.value.coerceIn(0f, 1f); translationY = (1f - enter.value) * 14.dp.toPx() },
+        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
+        if (!mine) Box(Modifier.width(36.dp)) { if (peerDid.isNotEmpty()) RealDp(peerDid, peerName, 28.dp) }
         Column(
             Modifier.widthIn(max = 290.dp)
                 .shadow(if (mine) 10.dp else 4.dp, shape, ambientColor = if (mine) Purple else Color.Black, spotColor = if (mine) Purple else Color.Black)

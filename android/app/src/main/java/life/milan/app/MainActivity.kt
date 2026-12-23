@@ -84,7 +84,8 @@ val Muted = Color(0xFF94A3B8)
 val Card = Color(0xFF1A1D2E)
 
 class MainActivity : ComponentActivity() {
-    override fun onStart() { super.onStart(); AppFg.on = true }
+    override fun onStart() { super.onStart(); AppFg.on = true; ShareNav.from(intent) }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); ShareNav.from(intent) }
     override fun onStop() { AppFg.on = false; super.onStop() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -110,7 +111,7 @@ fun Root() {
         if (!loggedIn) LoginScreen { t -> Api.save(ctx, t); loggedIn = true }
         else MainScreen(onAuthFail = logout, onLogout = logout)
         UpdatePopup()
-        if (loggedIn) TagNavHost(); if (loggedIn) CallHost()
+        if (loggedIn) TagNavHost(); if (loggedIn) CallHost(); if (loggedIn) ShareHost()
     }
 }
 
