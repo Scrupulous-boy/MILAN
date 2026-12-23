@@ -113,6 +113,8 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var isPublic by remember { mutableStateOf(true) }
     var story by remember { mutableStateOf(false) }
+    var closeOnly by remember { mutableStateOf(false) }
+    var editClose by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var posted by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
@@ -147,14 +149,14 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
             var ok = false
             val made = mutableListOf<String>()
             try {
-                val r = Api.createPost(text.trim(), if (isPublic) "public" else "private", if (u != null) mime else null, size, fname, story && u != null)
+                val r = Api.createPost(text.trim(), (if (story && closeOnly) "close" else if (isPublic) "public" else "private"), if (u != null) mime else null, size, fname, story && u != null)
                 id = r.first
                 val up = r.second
                 val total = 1 + extras.size
                 if (u != null && up != null) Api.uploadMedia(ctx, up, u, mime, size) { progress = it / total }
                 /* MILAN-MULTI-POST: every extra item becomes its own post (grid, home and reels) with the same caption, song, tags, privacy and story choice */
                 if (u != null) extras.forEachIndexed { k, s ->
-                    val r2 = Api.createPost(text.trim(), if (isPublic) "public" else "private", s.mime, s.size, s.name, story)
+                    val r2 = Api.createPost(text.trim(), (if (story && closeOnly) "close" else if (isPublic) "public" else "private"), s.mime, s.size, s.name, story)
                     made.add(r2.first)
                     r2.second?.let { up2 -> Api.uploadMedia(ctx, up2, s.uri, s.mime, s.size) { f -> progress = (k + 1 + f) / total } }
                 }
@@ -307,6 +309,18 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                             Switch(checked = story, onCheckedChange = { story = it }, colors = SwitchDefaults.colors(checkedTrackColor = Purple))
                         }
                     }
+                    AnimatedVisibility(visible = story && uri != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0x1422C55E)).border(1.dp, Color(0x4422C55E), RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF22C55E)), contentAlignment = Alignment.Center) { MIcon(Icons.Rounded.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) }
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                Text("Close Friends only", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Only your Close Friends list sees this story", color = Muted, fontSize = 11.sp)
+                            }
+                            TextButton(onClick = { editClose = true }) { Text("Edit list", color = Color(0xFF22C55E), fontSize = 12.sp) }
+                            Switch(checked = closeOnly, onCheckedChange = { closeOnly = it }, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF22C55E)))
+                        }
+                    }
+                    if (editClose) CloseFriendsSheet { editClose = false }
                     AnimatedVisibility(visible = busy && uri != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                         Column(Modifier.fillMaxWidth()) {
                             Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x1FFFFFFF))) {

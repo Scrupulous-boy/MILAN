@@ -7,7 +7,7 @@ var crypto = require("crypto");
 module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   var JWT_SECRET = (function () { var s = process.env.JWT_SECRET || ""; if (s.length < 16) { console.error("FATAL: JWT_SECRET missing or too short - refusing to start"); process.exit(1); } return s; })();
   var MAX_BYTES = 500 * 1024 * 1024;
-  var MODES = { private: 1, friends: 1, public: 1 };
+  var MODES = { private: 1, friends: 1, public: 1, close: 1 };
   var TYPES = {
     "image/jpeg": ["image", "jpg"], "image/png": ["image", "png"], "image/webp": ["image", "webp"], "image/gif": ["image", "gif"], "image/avif": ["image", "avif"],
     "video/mp4": ["video", "mp4"], "video/webm": ["video", "webm"], "video/quicktime": ["video", "mov"], "video/3gpp": ["video", "3gp"],
@@ -154,6 +154,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       var b = req.body || {};
       var text = String(b.text || "").slice(0, 5000).trim();
       var mode = MODES[b.accessMode] ? b.accessMode : "private";
+      if (mode === "close" && !(b.story && b.media)) mode = "friends";
       var m = b.media && typeof b.media === "object" ? b.media : null;
       var yt = ytClean(b.youtube);
       if (yt) m = null;
@@ -351,6 +352,38 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       res.json({ ok: true });
     } catch (e) { console.error("collections edit:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not update the collection." }); }
   });
+  /* MILAN-CLOSE-FRIENDS: a private list kept as a hidden record in the owner's DWN; stories with accessMode "close" reach only these friends */
+  function closeId(space) { return space.slice(6) + "_0000000000001_c105ef"; }
+  async function readClose(eng, space) {
+    try {
+      var r = await call(eng, "read", { recordId: closeId(space) });
+      var L = r.status === 200 && r.body && r.body.data && Array.isArray(r.body.data.dids) ? r.body.data.dids : [];
+      return L.filter(function (x) { return typeof x === "string" && /^did:milan:[A-Za-z0-9]{6,80}$/.test(x); });
+    } catch (e) { return []; }
+  }
+  app.get("/api/close-friends", async function (req, res) {
+    var c = colOwner(req, res); if (!c) return;
+    try {
+      var L = await readClose(c.eng, c.d.space_id), fr = await friendDids(c.d.did), names = await nameMap(fr);
+      res.set("Cache-Control", "no-store");
+      res.json({ dids: L, friends: fr.map(function (x) { return { did: x, name: names[x] || "MILAN user", close: L.indexOf(x) > -1 }; }).sort(function (a, b) { return (b.close - a.close) || String(a.name).localeCompare(String(b.name)); }) });
+    } catch (e) { console.error("close friends:", e.message); res.status(500).json({ error: "Could not load Close Friends." }); }
+  });
+  app.post("/api/close-friends", async function (req, res) {
+    var c = colOwner(req, res); if (!c) return;
+    var b = req.body || {}, who = String(b.did || ""), on = b.on === true;
+    try {
+      if (on && (await friendDids(c.d.did)).indexOf(who) < 0) return res.status(400).json({ error: "Only friends can be on your Close Friends list." });
+      var out = await withLock("close-" + c.d.did, async function () {
+        var L = (await readClose(c.eng, c.d.space_id)).filter(function (x) { return x !== who; });
+        if (on) L.push(who);
+        var w = await putPost(c.eng, { recordId: closeId(c.d.space_id), createdMs: 1, data: { status: "meta", kind: "close-friends", story: false, dids: L.slice(-500) } });
+        if (w.status !== 201 && w.status !== 200) throw new Error("engine write " + w.status);
+        return L.length;
+      });
+      res.json({ ok: true, count: out });
+    } catch (e) { console.error("close friends set:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not update Close Friends." }); }
+  });
   app.get("/api/saved", async function (req, res) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });
@@ -470,10 +503,11 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
         if (!eng) return [];
         try {
           var r = await call(eng, "query", { protocol: PROTO, beforeMs: 0, limit: 60 });
+          var cl = did === d.did ? [] : await readClose(eng, eng.space);
           return ((r.body && r.body.items) || []).filter(function (it) {
             var p = it.data || {};
             if (!p.story || p.status !== "ready" || Number(it.createdMs || p.createdMs) < since) return false;
-            return did === d.did || p.accessMode === "public" || p.accessMode === "friends";
+            return did === d.did || p.accessMode === "public" || p.accessMode === "friends" || (p.accessMode === "close" && cl.indexOf(d.did) > -1);
           }).map(function (it) { it.owner = did; return it; });
         } catch (e) { return []; }
       }));
@@ -692,6 +726,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       if (p.data.parent) { var pp = await getPost(eng, p.data.parent); if (!pp || !pp.data) return res.status(404).end(); mode = pp.data.accessMode; }
       var ok = mode === "public" || (d && d.did === eng.did);
       if (!ok && d && mode === "friends") ok = (await friendDids(d.did)).indexOf(eng.did) > -1;
+      if (!ok && d && mode === "close") ok = (await readClose(eng, eng.space)).indexOf(d.did) > -1;
       if (!ok) return res.status(d ? 403 : 401).end();
       var meta = await blobMeta(eng, md.blob);
       if (!meta) return res.status(404).end();

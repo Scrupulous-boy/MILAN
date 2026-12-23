@@ -334,6 +334,12 @@ object Api {
     }
     suspend fun newCollection(name: String): String = JSONObject(call("/api/saved/collections", "POST", JSONObject().put("name", name))).optString("id")
     suspend fun editCollection(id: String, body: JSONObject) { call("/api/saved/collections/" + enc(id), "POST", body) }
+    /* MILAN-CLOSE-FRIENDS */
+    suspend fun closeFriends(): List<Triple<String, String, Boolean>> {
+        val a = JSONObject(call("/api/close-friends")).optJSONArray("friends") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { Triple(it.optString("did"), it.optString("name"), it.optBoolean("close")) } }
+    }
+    suspend fun setClose(did: String, on: Boolean) { call("/api/close-friends", "POST", JSONObject().put("did", did).put("on", on)) }
     suspend fun reportPost(id: String, reason: String): String = call("/api/posts/" + enc(id) + "/report", "POST", JSONObject().put("reason", reason))
 
     suspend fun aiChat(msg: String, history: List<Pair<String, String>>): String {

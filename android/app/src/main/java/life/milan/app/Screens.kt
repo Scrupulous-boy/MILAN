@@ -84,10 +84,10 @@ fun ago(s: String): String {
 }
 
 @Composable
-fun StoryCircle(did: String?, label: String, ring: Boolean, plus: Boolean, onClick: () -> Unit) {
+fun StoryCircle(did: String?, label: String, ring: Boolean, plus: Boolean, close: Boolean = false, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp).clickable { onClick() }) {
         Box(Modifier.size(68.dp)) {
-            Box(Modifier.fillMaxSize().clip(CircleShape).background(if (ring) StoryRing else SolidColor(Color(0x33FFFFFF))).padding(3.dp)) {
+            Box(Modifier.fillMaxSize().clip(CircleShape).background(if (ring && close) SolidColor(Color(0xFF22C55E)) else if (ring) StoryRing else SolidColor(Color(0x33FFFFFF))).padding(3.dp)) {
                 Box(Modifier.fillMaxSize().clip(CircleShape).milanBg().padding(2.dp)) { Avatar(did, label, 58.dp) }
             }
             if (plus) Box(
@@ -115,7 +115,7 @@ fun StoriesRow(me: Me?, onAuthFail: () -> Unit) {
             MyStoryCircle(me?.did ?: cachedMe.first.ifEmpty { null }, (me?.name ?: cachedMe.second).trim().split(" ").first(), mine != null) { if (mine != null) open = mine }
         }
         items(users.filter { it.did != me?.did }, key = { it.did }) { u ->
-            StoryCircle(u.did, u.name.trim().split(" ").first(), ring = true, plus = false) { open = u }
+            StoryCircle(u.did, u.name.trim().split(" ").first(), ring = true, plus = false, close = u.items.any { it.accessMode == "close" }) { open = u }
         }
     }
     open?.let { u -> StoryViewer(u) { open = null } }
@@ -160,6 +160,7 @@ fun StoryViewer(u: StoryUser, onClose: () -> Unit) {
             Row(Modifier.padding(top = 22.dp, start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(u.did, u.name, 32.dp)
                 Text(u.name, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+                if (item.accessMode == "close") Text("Close Friends", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF22C55E)).padding(horizontal = 8.dp, vertical = 2.dp))
             }
             StoryDelete(item, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 48.dp)) { onClose() }
             if (item.mine) StoryOwnerBar(item, Modifier.align(Alignment.BottomCenter)) { onClose() }
