@@ -481,6 +481,7 @@ fun ProfileBioBlock(ext: ProfileExt?) {
                 color = Color(0xFF7DD3FC), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
         }
         if (e.songId.isNotEmpty()) {
+            if (started) key(e.songId) { ProfileSongAudio(e.songId, play) { pst = it } }
             Row(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x1FFFFFFF)).clickable { play = !play; if (play) { started = true; SongPlayer.now.value = null } }.padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 MIcon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -488,7 +489,6 @@ fun ProfileBioBlock(ext: ProfileExt?) {
                     modifier = Modifier.padding(start = 6.dp).widthIn(max = 260.dp))
                 MIcon(if (play) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (play) "Pause" else "Play", tint = Color.White, modifier = Modifier.padding(start = 6.dp).size(18.dp))
             }
-            if (started) key(e.songId) { ProfileSongAudio(e.songId, play) { pst = it } }
         }
     }
     if (showLinks) AlertDialog(onDismissRequest = { showLinks = false }, confirmButton = { TextButton(onClick = { showLinks = false }) { Text("Close") } }, title = { Text("Links") },
@@ -525,8 +525,8 @@ private fun ProfileSongAudio(id: String, playing: Boolean, onState: (String) -> 
         life.lifecycle.addObserver(obs)
         onDispose { life.lifecycle.removeObserver(obs) }
     }
-    /* PS-VISIBLE: drawn like the working feed player, in a small 84dp tile */
-    Box(Modifier.padding(top = 8.dp).size(84.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF0E1230))) {
+    /* PS-HIDDEN: the same 84dp player that plays, drawn at 2% opacity behind the song chip and taking no space, so no box is visible */
+    Box(Modifier.size(0.dp)) {
         AndroidView(
             factory = { c ->
                 (object : android.webkit.WebView(c) { override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean = false }).apply {
@@ -543,7 +543,7 @@ private fun ProfileSongAudio(id: String, playing: Boolean, onState: (String) -> 
                 }.also { web = it }
             },
             onRelease = { w -> w.stopLoading(); w.loadUrl("about:blank"); w.destroy() },
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.wrapContentSize(align = Alignment.TopStart, unbounded = true).requiredSize(84.dp).alpha(0.02f)
         )
     }
 }
