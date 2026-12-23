@@ -32,6 +32,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import android.view.TextureView
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.media3.common.VideoSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.media3.common.MediaItem
@@ -49,6 +62,15 @@ import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalLifecycleOwner
 
 /* MILAN-HOME-FEED: Home is a scrolling feed like Instagram: header, photo or video, then like / comment / repost / share / save, then the caption and time */
+
+/* the video fills its box like a cropped photo and never draws outside it */
+fun feedCrop(tv: TextureView, vs: VideoSize) {
+    val vw = vs.width * (if (vs.pixelWidthHeightRatio > 0f) vs.pixelWidthHeightRatio else 1f); val vh = vs.height.toFloat()
+    val w = tv.width.toFloat(); val h = tv.height.toFloat()
+    if (vw <= 0f || vh <= 0f || w <= 0f || h <= 0f) return
+    val s = maxOf(w / vw, h / vh)
+    tv.setTransform(android.graphics.Matrix().apply { setScale(vw * s / w, vh * s / h, w / 2f, h / 2f) })
+}
 
 fun feedCount(n: Int): String = when {
     n >= 1_000_000 -> String.format(Locale.US, "%.1fM", n / 1_000_000.0).replace(".0M", "M")
@@ -86,6 +108,11 @@ fun HomeFeed(active: Boolean, onAuthFail: () -> Unit) {
     val listState = rememberLazyListState()
     val player = remember { ExoPlayer.Builder(ctx).setMediaSourceFactory(ReelCache.sourceFactory(ctx)).setLoadControl(ReelCache.loadControl()).build().apply { repeatMode = Player.REPEAT_MODE_ONE; volume = 0f } }
     DisposableEffect(Unit) { onDispose { player.release() } }
+    var vsize by remember { mutableStateOf(VideoSize.UNKNOWN) }
+    DisposableEffect(player) {
+        val l = object : Player.Listener { override fun onVideoSizeChanged(videoSize: VideoSize) { vsize = videoSize } }
+        player.addListener(l); onDispose { player.removeListener(l) }
+    }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
         val obs = LifecycleEventObserver { _, e ->
@@ -129,7 +156,7 @@ fun HomeFeed(active: Boolean, onAuthFail: () -> Unit) {
         if (feed.isEmpty()) Text(if (!loaded) "Loading posts..." else if (err.isNotEmpty()) err else "No posts yet. Follow people to see their posts here.", color = Muted, modifier = Modifier.align(Alignment.Center).padding(24.dp))
         else LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             items(feed, key = { it.id }) { p ->
-                FeedPost(p, p.id == playId, player, muted, p.did in following,
+                FeedPost(p, active && p.id == playId, player, vsize, muted, p.did in following,
                     onMute = { muted = !muted }, onFollow = { following = following + p.did }, onComments = { commentFor = p.id },
                     onMore = { moreFor = p }, onGone = { feed = feed.filter { x -> x.id != p.id } })
             }
@@ -140,7 +167,7 @@ fun HomeFeed(active: Boolean, onAuthFail: () -> Unit) {
 }
 
 @Composable
-private fun FeedPost(p: Post, playing: Boolean, player: ExoPlayer, muted: Boolean, iFollow: Boolean, onMute: () -> Unit, onFollow: () -> Unit, onComments: () -> Unit, onMore: () -> Unit, onGone: () -> Unit) {
+private fun FeedPost(p: Post, playing: Boolean, player: ExoPlayer, vsize: VideoSize, muted: Boolean, iFollow: Boolean, onMute: () -> Unit, onFollow: () -> Unit, onComments: () -> Unit, onMore: () -> Unit, onGone: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var liked by remember(p.id) { mutableStateOf(p.liked) }
@@ -148,7 +175,22 @@ private fun FeedPost(p: Post, playing: Boolean, player: ExoPlayer, muted: Boolea
     var rp by remember(p.id) { mutableStateOf(p.reposted) }
     var rn by remember(p.id) { mutableIntStateOf(p.reposts) }
     var followBusy by remember(p.id) { mutableStateOf(false) }
-    val doLike: () -> Unit = { scope.launch { try { val r = Api.like(p.id); liked = r.first; likes = r.second } catch (e: Exception) { } } }
+    val pop = remember(p.id) { Animatable(0f) }
+    var popLiked by remember(p.id) { mutableStateOf(true) }
+    val bump = remember(p.id) { Animatable(1f) }
+    val spin = remember(p.id) { Animatable(0f) }
+    val doLike: () -> Unit = {
+        val now = !liked; liked = now; likes = (likes + if (now) 1 else -1).coerceAtLeast(0)
+        scope.launch { bump.snapTo(0.6f); bump.animateTo(1f, spring(dampingRatio = 0.3f, stiffness = 500f)) }
+        scope.launch {
+            try { val r = Api.like(p.id); liked = r.first; likes = r.second }
+            catch (e: Exception) { liked = !now; likes = (likes + if (now) -1 else 1).coerceAtLeast(0) }
+        }
+    }
+    val doubleTap: () -> Unit = {
+        popLiked = !liked; doLike()
+        scope.launch { pop.snapTo(0f); pop.animateTo(1.15f, spring(dampingRatio = 0.45f, stiffness = 380f)); delay(380); pop.animateTo(0f, tween(220)) }
+    }
     val openUser: () -> Unit = { TagNav.user.value = p.did to p.name }
     val who = p.name.ifEmpty { "MILAN user" }
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
@@ -175,8 +217,8 @@ private fun FeedPost(p: Post, playing: Boolean, player: ExoPlayer, muted: Boolea
             if (p.mine) ReelDelete(p.id) { onGone() }
             IconButton(onClick = onMore) { MIcon(Icons.Rounded.MoreVert, contentDescription = "More", tint = Color.White) }
         }
-        Box(Modifier.fillMaxWidth().aspectRatio(if (p.isVideo) 0.6f else 0.8f).background(Color.Black).pointerInput(p.id) {
-            detectTapGestures(onTap = { if (p.isVideo) onMute() }, onDoubleTap = { if (!liked) doLike() })
+        Box(Modifier.fillMaxWidth().aspectRatio(if (p.isVideo) 0.6f else 0.8f).clipToBounds().background(Color.Black).pointerInput(p.id) {
+            detectTapGestures(onTap = { if (p.isVideo) onMute() }, onDoubleTap = { doubleTap() })
         }) {
             if (p.isImage) {
                 if (p.carousel.isNotEmpty()) SlidePager(p, Modifier.fillMaxSize())
@@ -184,30 +226,35 @@ private fun FeedPost(p: Post, playing: Boolean, player: ExoPlayer, muted: Boolea
             } else {
                 AsyncImage(model = "https://milanlife.in/api/thumb/${p.id}.jpg", contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 if (playing) AndroidView(
-                    factory = { c -> PlayerView(c).apply { useController = false; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; setShutterBackgroundColor(android.graphics.Color.TRANSPARENT); this.player = player } },
-                    update = { it.player = player }, onRelease = { it.player = null }, modifier = Modifier.fillMaxSize()
+                    factory = { c -> TextureView(c).also { tv -> player.setVideoTextureView(tv); tv.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> feedCrop(v as TextureView, player.videoSize) } } },
+                    update = { feedCrop(it, vsize) }, onRelease = { player.clearVideoTextureView(it) }, modifier = Modifier.fillMaxSize()
                 )
                 Box(Modifier.align(Alignment.BottomEnd).padding(10.dp).size(30.dp).clip(CircleShape).background(Color(0x99000000)).clickable { onMute() }, contentAlignment = Alignment.Center) {
                     MIcon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, contentDescription = "Sound", tint = Color.White, modifier = Modifier.size(16.dp))
                 }
             }
+            if (pop.value > 0.01f) MIcon(if (popLiked) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = "Like", tint = if (popLiked) Color(0xFFEF4444) else Color.White,
+                modifier = Modifier.align(Alignment.Center).size(110.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = pop.value.coerceIn(0f, 1f) })
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = doLike) {
-                MIcon(if (liked) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = "Like", tint = if (liked) Color(0xFFEF4444) else Color.White, modifier = Modifier.size(27.dp))
+                MIcon(if (liked) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = "Like", tint = if (liked) Color(0xFFEF4444) else Color.White, modifier = Modifier.size(27.dp).graphicsLayer { scaleX = bump.value; scaleY = bump.value })
             }
-            if (likes > 0) Text(feedCount(likes), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            if (likes > 0) AnimatedContent(targetState = likes, transitionSpec = {
+                if (targetState > initialState) (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
+                else (slideInVertically { -it } + fadeIn()) togetherWith (slideOutVertically { it } + fadeOut())
+            }, label = "likes") { n -> Text(feedCount(n), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
             IconButton(onClick = onComments) { MIcon(MilanIcons.Comment, contentDescription = "Comments", tint = Color.White, modifier = Modifier.size(25.dp)) }
             if (p.comments > 0) Text(feedCount(p.comments), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             if (!p.mine && p.accessMode == "public") {
                 IconButton(onClick = {
                     scope.launch {
                         try {
-                            val r = Api.repost(p.id); rp = r.first; rn = r.second
+                            val r = Api.repost(p.id); rp = r.first; rn = r.second; launch { spin.snapTo(0f); spin.animateTo(360f, tween(450)) }
                             Toast.makeText(ctx, if (r.first) "Reposted to your profile" else "Repost removed", Toast.LENGTH_SHORT).show()
                         } catch (e: Exception) { Toast.makeText(ctx, niceErr(e, "Could not repost."), Toast.LENGTH_SHORT).show() }
                     }
-                }) { MIcon(Icons.Rounded.Repeat, contentDescription = "Repost", tint = if (rp) Color(0xFF22C55E) else Color.White, modifier = Modifier.size(26.dp)) }
+                }) { MIcon(Icons.Rounded.Repeat, contentDescription = "Repost", tint = if (rp) Color(0xFF22C55E) else Color.White, modifier = Modifier.size(26.dp).graphicsLayer { rotationZ = spin.value }) }
                 if (rn > 0) Text(feedCount(rn), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
             IconButton(onClick = {
