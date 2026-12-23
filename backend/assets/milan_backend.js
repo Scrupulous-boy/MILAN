@@ -571,7 +571,7 @@ function callBusy(did) { var b = false; calls.forEach(function (c) { if (c.from 
 setInterval(function () {
   var now = Date.now();
   calls.forEach(function (c, id) {
-    if (c.state === "ringing" && now - c.at > 45000) { callPush(c.from, { kind: "missed", callId: id }); callPush(c.to, { kind: "end", callId: id }); fcmSend(c.to, { type: "call_end", callId: id }); calls.delete(id); }
+    if (c.state === "ringing" && now - c.at > 45000) { callPush(c.from, { kind: "missed", callId: id }); callPush(c.to, { kind: "end", callId: id }); fcmSend(c.to, { type: "call_end", callId: id }); callLog(c, "missed", 0); callMissed(c); calls.delete(id); }
     else if (now - c.at > 4 * 3600 * 1000) calls.delete(id);
   });
 }, 10000).unref();
@@ -629,6 +629,21 @@ app.post("/api/fcm/token", async function (req, res) {
   try { await pool.execute("INSERT INTO fcm_tokens (token, did) VALUES (?, ?) ON DUPLICATE KEY UPDATE did = VALUES(did), updated_at = CURRENT_TIMESTAMP", [t, me.did]); res.json({ ok: true }); }
   catch (e) { console.error("fcm token:", e.message); res.status(500).json({ error: "Could not save." }); }
 });
+/* MILAN-CALL-LOG: every call leaves an entry in the chat; a missed call also notifies the person who was called */
+async function callLog(c, outcome, secs) {
+  try {
+    var eng = await chEnsureEngine(c.from); if (!eng) return;
+    await chEnsureEngine(c.to);
+    var mid = "call-" + require("crypto").randomBytes(8).toString("hex");
+    var text = "[milan-call:" + outcome + ":" + (c.video ? "video" : "voice") + ":" + Math.max(0, Math.round(secs || 0)) + "]";
+    var r = await chCall(eng, "send", { recipientDid: c.to, messageId: mid, text: text });
+    if (r && r.status === 201 && r.body && r.body.message) { var ev = { type: "notify", notifType: "chat_message", message: chFromEng(r.body.message) }; chPush(c.to, ev); chPush(c.from, ev); }
+  } catch (e) { console.error("call log:", e.message); }
+}
+function callMissed(c) {
+  pool.execute("INSERT INTO notifications (to_did, from_did, type, post_id, text, uk) VALUES (?,?,?,?,?,?)", [c.to, c.from, "missed_call", null, c.video ? "video" : "voice", null]).catch(function (e) { console.error("missed call notification:", e.message); });
+  fcmSend(c.to, { type: "missed_call", name: c.name || "MILAN user", video: c.video ? "true" : "false" });
+}
 app.get("/api/calls/ice", async function (req, res) {
   var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
   res.set("Cache-Control", "no-store"); res.json({ iceServers: turnCreds(me.did) });
@@ -641,7 +656,7 @@ app.post("/api/calls/start", async function (req, res) {
     if (callBusy(me.did)) return res.status(409).json({ error: "You are already in a call." });
     if (callBusy(to)) return res.json({ busy: true });
     var id = require("crypto").randomBytes(9).toString("hex"), p = (await chPersons([me.did]))[0] || {};
-    calls.set(id, { from: me.did, to: to, video: video, state: "ringing", at: Date.now() });
+    calls.set(id, { from: me.did, to: to, video: video, state: "ringing", at: Date.now(), name: p.name || "MILAN user" });
     callPush(to, { kind: "ring", callId: id, from: me.did, name: p.name || "MILAN user", video: video });
     fcmSend(to, { type: "call", callId: id, caller: me.did, name: p.name || "MILAN user", video: video ? "true" : "false" });
     res.json({ callId: id, iceServers: turnCreds(me.did) });
@@ -660,6 +675,11 @@ app.post("/api/calls/:id/signal", async function (req, res) {
     var other = c.from === me.did ? c.to : c.from;
     if (kind === "accept") { c.state = "active"; c.at = Date.now(); }
     if (kind === "end" && c.from === me.did && c.state === "ringing") fcmSend(c.to, { type: "call_end", callId: id });
+    if (kind === "reject" || kind === "end" || kind === "busy") {
+      var outc = c.state === "active" ? "ended" : (kind === "reject" || (kind === "end" && me.did === c.to)) ? "declined" : "missed";
+      callLog(c, outc, c.state === "active" ? (Date.now() - c.at) / 1000 : 0);
+      if (outc === "missed") callMissed(c);
+    }
     if (kind === "reject" || kind === "end" || kind === "busy") calls.delete(id);
     callPush(other, { kind: kind, callId: id, data: data });
     res.json(kind === "accept" ? { ok: true, iceServers: turnCreds(me.did) } : { ok: true });

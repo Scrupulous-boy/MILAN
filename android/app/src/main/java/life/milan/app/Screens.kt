@@ -144,6 +144,7 @@ fun StoryViewer(u: StoryUser, onClose: () -> Unit) {
     val item = u.items.getOrNull(i)
     if (item == null) { LaunchedEffect(Unit) { onClose() }; return }
     val next: () -> Unit = { if (i < u.items.size - 1) i++ else onClose() }
+    LaunchedEffect(item.id) { Api.view(item.id) }
     LaunchedEffect(i, StoryHold.on.value) { if (!item.isVideo && !StoryHold.on.value) { delay(5000); next() } }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(i) {
@@ -191,6 +192,7 @@ fun notifText(n: Notif): String {
     val who = n.fromName.ifEmpty { "Someone" }
     val t = n.type.lowercase()
     return when {
+        t.contains("missed_call") -> "You missed a ${if (n.text == "video") "video" else "voice"} call from $who"
         t.contains("like") -> "$who liked your post"
         t.contains("comment") -> "$who commented: ${n.text}"
         t.contains("unfollow") -> "$who unfollowed you"

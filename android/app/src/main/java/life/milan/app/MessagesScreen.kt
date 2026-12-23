@@ -152,7 +152,7 @@ fun ConversationList(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
                             Avatar(cv.did, cv.name, 54.dp)
                             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                                 Text(cv.name.ifEmpty { "MILAN member" }, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Text((if (cv.lastSender != cv.did) "You: " else "") + cv.last, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text((callOf(cv.last)?.let { callLabel(it, cv.lastSender != cv.did) } ?: ((if (cv.lastSender != cv.did) "You: " else "") + cv.last)), color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Text(hhmm(cv.at), color = Muted, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
                         }
@@ -290,7 +290,7 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
             onReact = { e -> actFor = null; scope.launch { try { extras = Api.chatReact(did, a.id, e) } catch (ex: AuthException) { onAuthFail() } catch (ex: Exception) { err = niceErr(ex, "Could not react.") } } },
             onReply = { replyFor = a; editFor = null; actFor = null },
             onCopy = { clip.setText(androidx.compose.ui.text.AnnotatedString(applyExtras(a, extras).text)); actFor = null },
-            onEdit = if (mineA && voiceOf(a.text) == null && chatWithin(a.sentAt, 15)) ({ editFor = a; replyFor = null; input = applyExtras(a, extras).text; actFor = null }) else null,
+            onEdit = if (mineA && voiceOf(a.text) == null && callOf(a.text) == null && chatWithin(a.sentAt, 15)) ({ editFor = a; replyFor = null; input = applyExtras(a, extras).text; actFor = null }) else null,
             onUnsend = if (mineA) ({
                 actFor = null
                 scope.launch {
@@ -327,6 +327,7 @@ fun Bubble(m: ChatMsg, mine: Boolean, peerName: String = "", peerDid: String = "
         ) {
             if (replyText.isNotEmpty() && !m.deleted) ChatQuote(replyText)
             if (m.deleted) Text("This message was deleted", color = Muted, fontStyle = FontStyle.Italic, fontSize = 14.sp)
+            else if (callOf(m.text) != null) CallLogRow(callOf(m.text)!!, mine)
             else if (vo != null) VoicePlayer(vo.first, vo.second, vo.first.substringBefore("/"), if (mine) ChatMe.name.value else peerName)
             else ChatLinkText(m.text, mine)
             Row(Modifier.align(Alignment.End).padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {

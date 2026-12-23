@@ -85,6 +85,24 @@ object CallPush {
         try { NotificationManagerCompat.from(ctx).notify(NID, n) } catch (e: SecurityException) { }
     }
 
+    fun showMissed(ctx: Context, name: String, video: Boolean) {
+        cancel(ctx)
+        if (visible) return
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            if (nm != null && nm.getNotificationChannel("milan_missed_v1") == null) nm.createNotificationChannel(NotificationChannel("milan_missed_v1", "Missed calls", NotificationManager.IMPORTANCE_HIGH))
+        }
+        val open = PendingIntent.getActivity(ctx, 5, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(ctx, "milan_missed_v1")
+            .setSmallIcon(R.drawable.ic_milan_call)
+            .setContentTitle(if (video) "Missed video call" else "Missed voice call")
+            .setContentText("You missed a call from $name")
+            .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true).setContentIntent(open).build()
+        try { NotificationManagerCompat.from(ctx).notify(7400 + (name.hashCode() and 0xff), n) } catch (e: SecurityException) { }
+    }
+
     fun cancel(ctx: Context) { try { NotificationManagerCompat.from(ctx).cancel(NID) } catch (e: Exception) { } }
 
     fun fromIntent(act: Activity, i: Intent?) {
@@ -108,6 +126,7 @@ class MilanFcmService : FirebaseMessagingService() {
         when (d["type"]) {
             "call" -> { val id = d["callId"] ?: return; CallPush.showIncoming(applicationContext, id, d["caller"] ?: "", d["name"] ?: "MILAN", d["video"] == "true") }
             "call_end" -> CallPush.cancel(applicationContext)
+            "missed_call" -> CallPush.showMissed(applicationContext, d["name"] ?: "MILAN", d["video"] == "true")
         }
     }
 }
