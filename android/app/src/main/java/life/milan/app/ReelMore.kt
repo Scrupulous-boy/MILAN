@@ -187,6 +187,7 @@ fun ReelMoreSheet(p: Post, speed: Float, canSpeed: Boolean, onSpeed: (Float) -> 
         dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0x55FFFFFF)) }
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 28.dp)) {
+            if (p.mine && !p.story && !reporting) ArchiveRow(p) { onHide(); close() }
             if (!reporting) {
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF2A1B5E), Color(0xFF0F3A52))))

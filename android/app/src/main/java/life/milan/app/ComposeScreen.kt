@@ -121,12 +121,12 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
     var msg by remember { mutableStateOf("") }
     var extras by remember { mutableStateOf<List<SlidePick>>(emptyList()) }
     DisposableEffect(Unit) { TagPick.pending.value = emptyList(); MentionPick.pending.value = emptyList(); onDispose { TagPick.pending.value = emptyList(); MentionPick.pending.value = emptyList() } }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked: List<Uri> ->
+    val onPicked: (List<Uri>) -> Unit = pk@{ picked: List<Uri> ->
         /* MILAN-CAROUSEL: up to 10 photos or videos; the first is the cover, the rest become slides */
-        val u = picked.firstOrNull() ?: return@rememberLauncherForActivityResult
+        val u = picked.firstOrNull() ?: return@pk
         extras = picked.drop(1).take(9).mapNotNull { x -> slideInfo(ctx, x) }
         val m = ctx.contentResolver.getType(u) ?: ""
-        if (!m.startsWith("image/") && !m.startsWith("video/")) { msg = "Choose a photo or a video."; return@rememberLauncherForActivityResult }
+        if (!m.startsWith("image/") && !m.startsWith("video/")) { msg = "Choose a photo or a video."; return@pk }
         var n = "media"; var sz = 0L
         try {
             ctx.contentResolver.query(u, null, null, null, null)?.use { c ->
@@ -141,6 +141,13 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
         else if (sz > 500L * 1024 * 1024) { msg = "File is too large (max 500 MB)." }
         else { uri = u; mime = m; size = sz; fname = n; msg = "" }
     }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { onPicked(it) }
+    /* MILAN-DRAFTS */
+    val dctx = LocalContext.current
+    var askDraft by remember { mutableStateOf(false) }
+    var drafts by remember { mutableStateOf(Drafts.list(dctx)) }
+    var showDrafts by remember { mutableStateOf(drafts.isNotEmpty()) }
+    var draftId by remember { mutableStateOf("") }
     fun publish() {
         scope.launch {
             busy = true; msg = ""; progress = 0f
@@ -183,12 +190,23 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
     val pubPressed by pubSrc.collectIsPressedAsState()
     val pubScale by animateFloatAsState(if (pubPressed) 0.9f else 1f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "pub")
 
-    Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    if (askDraft) SaveDraftDialog(
+        onSave = { Drafts.save(dctx, draftId, text, listOfNotNull(uri) + extras.map { it.uri }, story); askDraft = false; onClose() },
+        onDiscard = { askDraft = false; onClose() }, onKeep = { askDraft = false })
+    if (showDrafts && uri == null && text.isBlank()) DraftsDialog(drafts,
+        onPick = { dr ->
+            showDrafts = false; Drafts.remove(dctx, dr.id); drafts = Drafts.list(dctx); draftId = dr.id
+            try { if (dr.uris.isNotEmpty()) onPicked(dr.uris.map { Uri.parse(it) }) } catch (e: Exception) { android.widget.Toast.makeText(dctx, "This draft's photos are no longer on your phone.", android.widget.Toast.LENGTH_SHORT).show() }
+            text = dr.text; story = dr.story
+        },
+        onDelete = { dr -> Drafts.remove(dctx, dr.id); drafts = Drafts.list(dctx); if (drafts.isEmpty()) showDrafts = false },
+        onNew = { showDrafts = false })
+    Dialog(onDismissRequest = { if (!busy) { if (uri != null || text.isNotBlank()) askDraft = true else onClose() } }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().milanBg()) {
             Column(Modifier.fillMaxSize().imePadding().graphicsLayer { alpha = sheet.value.coerceIn(0f, 1f); translationY = (1f - sheet.value) * 500f }) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape).background(Color(0x1AFFFFFF)).border(1.dp, Color(0x22FFFFFF), CircleShape).clickable(enabled = !busy) { onClose() },
+                        Modifier.size(40.dp).clip(CircleShape).background(Color(0x1AFFFFFF)).border(1.dp, Color(0x22FFFFFF), CircleShape).clickable(enabled = !busy) { if (uri != null || text.isNotBlank()) askDraft = true else onClose() },
                         contentAlignment = Alignment.Center
                     ) { MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {

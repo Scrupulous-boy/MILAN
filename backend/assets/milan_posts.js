@@ -90,7 +90,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       youtube: ytClean(p.youtube), song: songClean(p.song),
       likes: Array.isArray(p.likes) ? p.likes.length : 0, liked: Array.isArray(p.likes) && p.likes.indexOf(me.did) > -1,
       comments: Array.isArray(p.comments) ? p.comments.length : 0,
-      story: !!p.story,
+      story: !!p.story, archived: !!p.archived,
       reposts: Array.isArray(p.reposts) ? p.reposts.length : 0, reposted: Array.isArray(p.reposts) && p.reposts.indexOf(me.did) > -1,
       mentions: Array.isArray(p.mentions) ? p.mentions.slice(0, 20) : [],
       highlight: p.hl && p.hl.id ? { id: String(p.hl.id), title: String(p.hl.title || "") } : null,
@@ -514,7 +514,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
         try {
           var pid = parseId(id), oe = pid ? engineBySpace(pid.space) : null; if (!oe) return null;
           var p = await getPost(oe, id);
-          if (!p || !p.data || p.data.status !== "ready" || p.data.accessMode !== "public" || p.data.story) return null;
+          if (!p || !p.data || p.data.status !== "ready" || p.data.accessMode !== "public" || p.data.story || p.data.archived) return null;
           return { recordId: id, owner: oe.did, createdMs: p.createdMs, data: p.data };
         } catch (e) { return null; }
       }))).filter(Boolean);
@@ -810,13 +810,13 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     var d = userFrom(req);
     if (!d) return res.status(401).json({ error: "Please sign in again." });
     try {
-      var scope = ["mine", "public", "tagged", "saved", "tag"].indexOf(req.query.scope) > -1 ? req.query.scope : "home";
+      var scope = ["mine", "public", "tagged", "saved", "tag", "archive"].indexOf(req.query.scope) > -1 ? req.query.scope : "home";
       /* MILAN-HASHTAGS: scope=tag&tag=travel lists public posts whose caption has #travel */
       var tagQ = String(req.query.tag || "").toLowerCase().replace(/[^\p{L}\p{N}_]/gu, "").slice(0, 50), tagRe = tagQ ? new RegExp("(^|[^\\p{L}\\p{N}_])#" + tagQ + "(?![\\p{L}\\p{N}_])", "iu") : null;
       var limit = Math.min(scope === "home" || scope === "public" ? 30 : 60, Math.max(1, parseInt(req.query.limit, 10) || 10));
       var before = parseInt(req.query.before, 10) || 0;
       var sources;
-      if (scope === "mine") sources = [d.did];
+      if (scope === "mine" || scope === "archive") sources = [d.did];
       else if (scope === "public" || scope === "tagged" || scope === "saved" || scope === "tag") sources = registry().map(function (e) { return e.did; }).filter(function (x) { return x !== "did:milan:204304d6531908fb7511f68df9072881"; });
       else sources = [d.did].concat(await friendDids(d.did));
       var tagTarget = String(req.query.did || d.did), savedSet = {};
@@ -827,12 +827,14 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
         var eng = engineByDid(did);
         if (!eng) return [];
         try {
-          var r = await call(eng, "query", { protocol: PROTO, beforeMs: before, limit: (scope === "tagged" || scope === "saved" || scope === "tag") ? 300 : limit + 1 });
+          var r = await call(eng, "query", { protocol: PROTO, beforeMs: before, limit: (scope === "tagged" || scope === "saved" || scope === "tag" || scope === "archive") ? 300 : limit + 1 });
           return ((r.body && r.body.items) || []).filter(function (it) {
             var p = it.data || {};
             if (p.status !== "ready") return false;
             if (p.story) return false;
             if (p.parent) return false;
+            if (scope === "archive") return !!p.archived;
+            if (p.archived) return false;
             if (scope === "tag") return p.accessMode === "public" && !!tagRe && tagRe.test(String(p.text || ""));
             if (scope === "tagged") return p.accessMode === "public" && Array.isArray(p.tags) && p.tags.indexOf(tagTarget) > -1;
             if (scope === "saved") return !!savedSet[it.recordId] && (did === d.did || p.accessMode === "public");
@@ -852,6 +854,26 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     } catch (e) { console.error("posts feed:", e.message); res.status(500).json({ error: "Could not load posts." }); }
   });
 
+  /* MILAN-ARCHIVE: hide your own post from your profile and every feed without deleting it */
+  app.post("/api/posts/:id/archive", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var id = String(req.params.id || ""), pid = parseId(id);
+    if (!pid || pid.space !== d.space_id) return res.status(403).json({ error: "You can archive only your own posts." });
+    var eng = engineByDid(d.did);
+    if (!eng || eng.space !== d.space_id) return res.status(503).json({ error: "Your DWN is not available." });
+    try {
+      var want = !!(req.body || {}).archived;
+      var on = await withLock(id, async function () {
+        var p = await getPost(eng, id);
+        if (!p || !p.data || p.data.status !== "ready" || p.data.story || p.data.parent) return null;
+        p.data.archived = want; await savePost(eng, id, p); return want;
+      });
+      if (on === null) return res.status(404).json({ error: "Post not found." });
+      res.json({ archived: on });
+    } catch (e) { console.error("archive:", e.message); res.status(500).json({ error: "Could not archive." }); }
+  });
+
   /* 4) media download / video streaming (token in header or ?t=) */
   app.get("/api/posts/:id/media", async function (req, res) {
     var d = userFrom(req, true);
@@ -862,6 +884,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       if (!eng) return res.status(404).end();
       var p = await getPost(eng, id);
       var md = p && p.data && p.data.status === "ready" ? p.data.media : null;
+      if (md && p.data.archived && !(d && d.did === eng.did)) md = null;
       if (!md || !md.blob) return res.status(404).end();
       var mode = p.data.accessMode;
       if (p.data.parent) { var pp = await getPost(eng, p.data.parent); if (!pp || !pp.data) return res.status(404).end(); mode = pp.data.accessMode; }
