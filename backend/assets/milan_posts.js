@@ -636,6 +636,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     try {
       var since = Date.now() - (Number(process.env.STORY_TTL_MIN) || 1440) * 60 * 1000, seen = {}; /* STORY-TTL: minutes, default 24h */
       var sources = [d.did].concat(await friendDids(d.did)).filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; });
+      { var me1 = engineByDid(d.did); if (me1 && me1.space === d.space_id) { var mu1 = (await readPriv(me1, d.space_id)).muted; if (mu1.length) sources = sources.filter(function (x) { return x === d.did || mu1.indexOf(x) < 0; }); } }
       var lists = await Promise.all(sources.map(async function (did) {
         var eng = engineByDid(did);
         if (!eng) return [];
@@ -823,6 +824,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       if (scope === "saved") { var se = engineByDid(d.did); if (se && se.space === d.space_id) { var sf = await readSavedFull(se, d.space_id), sc = String(req.query.col || ""), scol = sc ? sf.cols.find(function (c) { return c.id === sc; }) : null; (scol ? scol.ids : sf.ids).forEach(function (x) { savedSet[x] = 1; }); } }
       var seen = {};
       sources = sources.filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; });
+      if (scope === "home" || scope === "public") { var me0 = engineByDid(d.did); if (me0 && me0.space === d.space_id) { var mu0 = (await readPriv(me0, d.space_id)).muted; if (mu0.length) sources = sources.filter(function (x) { return x === d.did || mu0.indexOf(x) < 0; }); } }
       var lists = await Promise.all(sources.map(async function (did) {
         var eng = engineByDid(did);
         if (!eng) return [];
@@ -852,6 +854,72 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       res.set("Cache-Control", "no-store");
       res.json(__cvMix({ items: all.map(function (x) { return toItem(x, names[x.owner], d); }), hasMore: more, nextBefore: all.length ? all[all.length - 1].createdMs : null }, scope, before));
     } catch (e) { console.error("posts feed:", e.message); res.status(500).json({ error: "Could not load posts." }); }
+  });
+
+  /* MILAN-PRIVACY-CONTROLS: mute, restrict and hidden words; your lists are a hidden record in your DWN */
+  function privId(space) { return space.slice(6) + "_0000000000001_b10c4d"; }
+  async function readPriv(eng, space) {
+    try {
+      var r = await call(eng, "read", { recordId: privId(space) });
+      var d = r.status === 200 && r.body && r.body.data ? r.body.data : {};
+      function L(v) { return Array.isArray(v) ? v.filter(function (x) { return typeof x === "string" && x; }) : []; }
+      return { muted: L(d.muted), restricted: L(d.restricted), words: L(d.words) };
+    } catch (e) { return { muted: [], restricted: [], words: [] }; }
+  }
+  function privHit(text, words) {
+    var t = String(text || "");
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (new RegExp("(^|[^\\p{L}\\p{N}])" + w + "(?![\\p{L}\\p{N}])", "iu").test(t)) return true;
+    }
+    return false;
+  }
+  function privSees(c, pv, viewer, owner) {
+    if (!c || c.did === viewer) return true;
+    if (pv.restricted.indexOf(c.did) > -1 && viewer !== owner) return false;
+    if (pv.words.length && privHit(c.text, pv.words)) return false;
+    return true;
+  }
+  async function privOut(pv) {
+    var ids = pv.muted.concat(pv.restricted).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    var names = ids.length ? await nameMap(ids) : {};
+    function P(l) { return l.map(function (x) { return { did: x, name: names[x] || "MILAN user" }; }); }
+    return { muted: P(pv.muted), restricted: P(pv.restricted), words: pv.words };
+  }
+  app.get("/api/privacy-controls", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var eng = engineByDid(d.did);
+    if (!eng || eng.space !== d.space_id) return res.status(503).json({ error: "Your DWN is not available." });
+    try { res.set("Cache-Control", "no-store"); res.json(await privOut(await readPriv(eng, d.space_id))); }
+    catch (e) { console.error("privacy controls:", e.message); res.status(500).json({ error: "Could not load." }); }
+  });
+  app.post("/api/privacy-controls", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var eng = engineByDid(d.did);
+    if (!eng || eng.space !== d.space_id) return res.status(503).json({ error: "Your DWN is not available." });
+    var b = req.body || {}, act = String(b.action || ""), who = String(b.did || ""), bad = false;
+    try {
+      var out = await withLock("priv-" + d.did, async function () {
+        var pv = await readPriv(eng, d.space_id);
+        if (Array.isArray(b.words)) {
+          pv.words = b.words.map(function (w) { return String(w || "").toLowerCase().replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 30); })
+            .filter(function (w, i, a) { return w && a.indexOf(w) === i; }).slice(0, 100);
+        } else {
+          var k = (act === "mute" || act === "unmute") ? "muted" : (act === "restrict" || act === "unrestrict") ? "restricted" : "";
+          if (!k || !/^did:milan:[0-9a-f]{32}$/.test(who) || who === d.did) { bad = true; return null; }
+          pv[k] = pv[k].filter(function (x) { return x !== who; });
+          if (act === "mute" || act === "restrict") pv[k].push(who);
+          pv[k] = pv[k].slice(-1000);
+        }
+        var w = await putPost(eng, { recordId: privId(d.space_id), createdMs: 1, data: { status: "meta", kind: "privacy", story: false, muted: pv.muted, restricted: pv.restricted, words: pv.words } });
+        if (w.status !== 201 && w.status !== 200) throw new Error("engine write " + w.status);
+        return pv;
+      });
+      if (bad) return res.status(400).json({ error: "Choose a person." });
+      res.json(await privOut(out));
+    } catch (e) { console.error("privacy controls save:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not save." }); }
   });
 
   /* MILAN-STICKERS: poll, question and quiz stickers on stories; one vote per person, the owner sees every answer */
@@ -1285,6 +1353,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     try {
       var x = await loadFor(req, res); if (!x) return;
       var C = Array.isArray(x.p.data.comments) ? x.p.data.comments : [];
+      try { var pv0 = await readPriv(x.eng, x.eng.space); C = C.filter(function (c) { return privSees(c, pv0, x.d.did, x.eng.did); }); } catch (e) { }
       var names = await nameMap(C.map(function (c) { return c.did; }).filter(function (v, i, a) { return a.indexOf(v) === i; }));
       res.set("Cache-Control", "no-store");
       res.json({ items: C.map(function (c) { return commentOut(c, names, x.d.did, x.eng.did); }) });

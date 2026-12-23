@@ -80,6 +80,8 @@ private fun SettingsHome(onLogout: () -> Unit, open: (String) -> Unit) {
         SettingRow(Icons.Outlined.Shield, "Privacy") { open("privacy") }
         SettingRow(Icons.Outlined.Notifications, "Notifications") { open("notif") }
         SettingRow(Icons.Outlined.Block, "Blocked accounts") { open("blocked") }
+        SettingRow(Icons.Outlined.VisibilityOff, "Mute, restrict and hidden words") { PrivNav.open.value = true }
+        if (PrivNav.open.value) PrivacyControlsDialog { PrivNav.open.value = false }
         SettingRow(Icons.Outlined.Download, "Your data") { open("data") }
         SettingRow(Icons.Outlined.DeleteForever, "Delete account") { open("delete") }
         SettingRow(Icons.Outlined.Info, "About MILAN") { open("about") }

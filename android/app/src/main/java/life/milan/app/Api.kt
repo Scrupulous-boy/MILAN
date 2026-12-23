@@ -274,6 +274,15 @@ object Api {
         }
     }
 
+    /* MILAN-PRIVACY-CONTROLS */
+    private fun privCtl(o: JSONObject): PrivCtl {
+        fun ppl(k: String) = (o.optJSONArray(k) ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("did") to it.optString("name") } }
+        val w = o.optJSONArray("words") ?: JSONArray()
+        return PrivCtl(ppl("muted"), ppl("restricted"), (0 until w.length()).map { w.optString(it) })
+    }
+    suspend fun privacyControls(): PrivCtl = privCtl(JSONObject(call("/api/privacy-controls")))
+    suspend fun privacyAction(action: String, did: String): PrivCtl = privCtl(JSONObject(call("/api/privacy-controls", "POST", JSONObject().put("action", action).put("did", did))))
+    suspend fun hiddenWords(words: List<String>): PrivCtl = privCtl(JSONObject(call("/api/privacy-controls", "POST", JSONObject().put("words", JSONArray(words)))))
     /* MILAN-STICKERS */
     suspend fun setSticker(id: String, s: JSONObject) { call("/api/posts/" + enc(id) + "/sticker-set", "POST", s) }
     suspend fun stickerVote(id: String, choice: Int, text: String = ""): String = JSONObject(call("/api/posts/" + enc(id) + "/sticker", "POST", JSONObject().put("choice", choice).put("text", text))).optJSONObject("sticker")?.toString() ?: ""
