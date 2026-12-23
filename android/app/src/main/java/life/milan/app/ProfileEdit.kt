@@ -1,5 +1,6 @@
 package life.milan.app
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
@@ -524,7 +525,8 @@ private fun ProfileSongAudio(id: String, playing: Boolean, onState: (String) -> 
         life.lifecycle.addObserver(obs)
         onDispose { life.lifecycle.removeObserver(obs) }
     }
-    Box(Modifier.size(1.dp).clipToBounds()) {
+    /* PS-VISIBLE: drawn like the working feed player, in a small 84dp tile */
+    Box(Modifier.padding(top = 8.dp).size(84.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF0E1230))) {
         AndroidView(
             factory = { c ->
                 (object : android.webkit.WebView(c) { override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean = false }).apply {
@@ -533,14 +535,15 @@ private fun ProfileSongAudio(id: String, playing: Boolean, onState: (String) -> 
                     setBackgroundColor(android.graphics.Color.TRANSPARENT); webChromeClient = android.webkit.WebChromeClient()
                     webViewClient = object : android.webkit.WebViewClient() {
                         override fun onPageFinished(v: android.webkit.WebView, u: String) {
-                            v.evaluateJavascript("window.__p=" + (!wantRef[0]) + ";clearInterval(window.__t);window.__t=setInterval(function(){" + PS_KEEP + "},400);", null)
+                            v.evaluateJavascript("window.__p=" + (!wantRef[0]) + ";clearInterval(window.__t);window.__t=setInterval(function(){" + PS_KEEP + "},400);" +
+                                "var s=document.createElement('style');s.textContent='html,body,#player,.html5-video-player,.html5-video-container{background:#0E1230!important}';document.head.appendChild(s);", null)
                         }
                     }
-                    loadUrl("https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&playsinline=1&controls=0&rel=0&modestbranding=1&loop=1&playlist=" + id + "&origin=https://milanlife.in")
+                    loadUrl("https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&playsinline=1&controls=0&rel=0&modestbranding=1&loop=1&playlist=" + id + "&origin=https://milanlife.in", mapOf("Referer" to "https://milanlife.in/"))
                 }.also { web = it }
             },
             onRelease = { w -> w.stopLoading(); w.loadUrl("about:blank"); w.destroy() },
-            modifier = Modifier.wrapContentSize(unbounded = true).requiredSize(220.dp)
+            modifier = Modifier.fillMaxSize()
         )
     }
 }
