@@ -462,6 +462,9 @@ fun ProfileBioBlock(ext: ProfileExt?) {
     var showLinks by remember { mutableStateOf(false) }
     var play by remember { mutableStateOf(false) }
     var started by remember { mutableStateOf(false) }
+    var pst by remember { mutableStateOf("") }
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(play) { slow = false; if (play) { delay(12000); slow = true } }
     if (e.pronouns.isEmpty() && e.proCategory.isEmpty() && !e.ai && e.bio.isEmpty() && e.links.isEmpty() && e.songId.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
         val meta = listOfNotNull(e.proCategory.ifEmpty { null }, e.pronouns.ifEmpty { null }).joinToString("  \u00b7  ")
@@ -480,11 +483,11 @@ fun ProfileBioBlock(ext: ProfileExt?) {
             Row(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x1FFFFFFF)).clickable { play = !play; if (play) { started = true; SongPlayer.now.value = null } }.padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 MIcon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                Text(e.songTitle + (if (e.songChannel.isNotEmpty()) " \u00b7 " + e.songChannel else ""), color = Color.White, fontSize = 13.sp, maxLines = 1,
+                Text((if (play && !pst.startsWith("playing")) (if (slow) "Couldn\u0027t start (" + pst.ifEmpty { "no player" } + ") \u00b7 " else "Loading\u2026 \u00b7 ") else "") + e.songTitle + (if (e.songChannel.isNotEmpty()) " \u00b7 " + e.songChannel else ""), color = Color.White, fontSize = 13.sp, maxLines = 1,
                     modifier = Modifier.padding(start = 6.dp).widthIn(max = 260.dp))
                 MIcon(if (play) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (play) "Pause" else "Play", tint = Color.White, modifier = Modifier.padding(start = 6.dp).size(18.dp))
             }
-            if (started) key(e.songId) { ProfileSongAudio(e.songId, play) }
+            if (started) key(e.songId) { ProfileSongAudio(e.songId, play) { pst = it } }
         }
     }
     if (showLinks) AlertDialog(onDismissRequest = { showLinks = false }, confirmButton = { TextButton(onClick = { showLinks = false }) { Text("Close") } }, title = { Text("Links") },
@@ -499,10 +502,12 @@ fun ProfileBioBlock(ext: ProfileExt?) {
 }
 
 /* MILAN-PROFILE-SONG: the profile banner song plays as audio only, in its own hidden player, with play and pause */
+private const val PS_STATE = "(function(){var v=document.querySelector('video');if(!v)return 'novideo';return (v.paused?'paused':'playing')+'-'+Math.floor(v.currentTime)+'-'+v.readyState;})()"
 private const val PS_KEEP = "(function(){var v=document.querySelector('video');if(!v)return;v.muted=false;if(window.__p){if(!v.paused)v.pause();}else if(v.paused){var r=v.play();if(r&&r.catch)r.catch(function(){});}})();"
 
 @Composable
-private fun ProfileSongAudio(id: String, playing: Boolean) {
+private fun ProfileSongAudio(id: String, playing: Boolean, onState: (String) -> Unit) {
+    val cb by rememberUpdatedState(onState)
     val life = androidx.compose.ui.platform.LocalLifecycleOwner.current
     var web by remember { mutableStateOf<android.webkit.WebView?>(null) }
     var fg by remember { mutableStateOf(true) }
@@ -510,6 +515,7 @@ private fun ProfileSongAudio(id: String, playing: Boolean) {
     val wantRef = remember { booleanArrayOf(true) }
     wantRef[0] = want
     LaunchedEffect(want, web) { web?.evaluateJavascript("window.__p=" + (!want) + ";" + PS_KEEP, null) }
+    LaunchedEffect(web) { while (true) { web?.evaluateJavascript(PS_STATE) { r -> cb((r ?: "").trim('"')) }; delay(1000) } }
     DisposableEffect(life) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
             if (ev == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) fg = false
@@ -534,7 +540,7 @@ private fun ProfileSongAudio(id: String, playing: Boolean) {
                 }.also { web = it }
             },
             onRelease = { w -> w.stopLoading(); w.loadUrl("about:blank"); w.destroy() },
-            modifier = Modifier.wrapContentSize(unbounded = true).requiredSize(220.dp).alpha(0f)
+            modifier = Modifier.wrapContentSize(unbounded = true).requiredSize(220.dp)
         )
     }
 }
