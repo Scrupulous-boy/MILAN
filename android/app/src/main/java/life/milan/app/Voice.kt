@@ -172,8 +172,9 @@ fun VoicePlayer(ref: String, secs: Int, senderDid: String = ref.substringBefore(
 /* the person's real profile photo; their first letter shows only if they have no photo */
 @Composable
 fun RealDp(did: String, name: String, size: Dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF0891B2)))), contentAlignment = Alignment.Center) {
-        Text(name.trim().take(1).uppercase().ifEmpty { "M" }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
-        if (did.startsWith("did:")) AsyncImage(model = Api.avatarUrl(did), contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
-    }
+    /* same photo loader as the rest of the app: the real profile photo, or the first letter of the real name */
+    Avatar(did.ifEmpty { null }, name, size)
 }
+
+/* your own real name, used for the letter on your own messages when you have no photo */
+object ChatMe { val name = androidx.compose.runtime.mutableStateOf("") }

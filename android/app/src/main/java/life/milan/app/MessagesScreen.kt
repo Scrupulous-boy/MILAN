@@ -208,6 +208,7 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
             catch (e: Exception) { msgs = msgs.filter { it.id != cid }; input = t; err = niceErr(e, "Message could not be sent.") }
         }
     }
+    LaunchedEffect(Unit) { if (ChatMe.name.value.isEmpty()) try { ChatMe.name.value = Api.me().name } catch (e: Exception) { } }
     var rec by remember(did) { mutableStateOf(false) }
     fun sendVoice(f: java.io.File, secs: Int) {
         val cid = "v" + System.currentTimeMillis().toString(36) + (1000..9999).random()
@@ -284,7 +285,7 @@ fun Bubble(m: ChatMsg, mine: Boolean, peerName: String = "", peerDid: String = "
                 .padding(horizontal = if (vo != null) 10.dp else 14.dp, vertical = if (vo != null) 8.dp else 9.dp)
         ) {
             if (m.deleted) Text("This message was deleted", color = Muted, fontStyle = FontStyle.Italic, fontSize = 14.sp)
-            else if (vo != null) VoicePlayer(vo.first, vo.second, vo.first.substringBefore("/"), if (mine) "Me" else peerName)
+            else if (vo != null) VoicePlayer(vo.first, vo.second, vo.first.substringBefore("/"), if (mine) ChatMe.name.value else peerName)
             else Text(m.text, color = Color.White, fontSize = 15.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
             Row(Modifier.align(Alignment.End).padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(hhmm(m.sentAt), color = Color(0xB3FFFFFF), fontSize = 10.sp)
