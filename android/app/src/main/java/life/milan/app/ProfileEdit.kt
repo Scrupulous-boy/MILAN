@@ -1,5 +1,8 @@
 package life.milan.app
 
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -458,6 +461,7 @@ fun ProfileBioBlock(ext: ProfileExt?) {
     val e = ext ?: return
     var showLinks by remember { mutableStateOf(false) }
     var play by remember { mutableStateOf(false) }
+    var started by remember { mutableStateOf(false) }
     if (e.pronouns.isEmpty() && e.proCategory.isEmpty() && !e.ai && e.bio.isEmpty() && e.links.isEmpty() && e.songId.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
         val meta = listOfNotNull(e.proCategory.ifEmpty { null }, e.pronouns.ifEmpty { null }).joinToString("  \u00b7  ")
@@ -473,14 +477,14 @@ fun ProfileBioBlock(ext: ProfileExt?) {
                 color = Color(0xFF7DD3FC), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
         }
         if (e.songId.isNotEmpty()) {
-            Row(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x1FFFFFFF)).clickable { play = !play }.padding(horizontal = 12.dp, vertical = 6.dp),
+            Row(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x1FFFFFFF)).clickable { play = !play; if (play) { started = true; SongPlayer.now.value = null } }.padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 MIcon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                 Text(e.songTitle + (if (e.songChannel.isNotEmpty()) " \u00b7 " + e.songChannel else ""), color = Color.White, fontSize = 13.sp, maxLines = 1,
                     modifier = Modifier.padding(start = 6.dp).widthIn(max = 260.dp))
                 MIcon(if (play) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (play) "Pause" else "Play", tint = Color.White, modifier = Modifier.padding(start = 6.dp).size(18.dp))
             }
-            if (play) YtPlayer(e.songId, Modifier.padding(top = 8.dp).fillMaxWidth().height(190.dp).clip(RoundedCornerShape(14.dp)))
+            if (started) key(e.songId) { ProfileSongAudio(e.songId, play) }
         }
     }
     if (showLinks) AlertDialog(onDismissRequest = { showLinks = false }, confirmButton = { TextButton(onClick = { showLinks = false }) { Text("Close") } }, title = { Text("Links") },
@@ -492,4 +496,45 @@ fun ProfileBioBlock(ext: ProfileExt?) {
                 }
             }
         })
+}
+
+/* MILAN-PROFILE-SONG: the profile banner song plays as audio only, in its own hidden player, with play and pause */
+private const val PS_KEEP = "(function(){var v=document.querySelector('video');if(!v)return;v.muted=false;if(window.__p){if(!v.paused)v.pause();}else if(v.paused){var r=v.play();if(r&&r.catch)r.catch(function(){});}})();"
+
+@Composable
+private fun ProfileSongAudio(id: String, playing: Boolean) {
+    val life = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    var web by remember { mutableStateOf<android.webkit.WebView?>(null) }
+    var fg by remember { mutableStateOf(true) }
+    val want = playing && fg
+    val wantRef = remember { booleanArrayOf(true) }
+    wantRef[0] = want
+    LaunchedEffect(want, web) { web?.evaluateJavascript("window.__p=" + (!want) + ";" + PS_KEEP, null) }
+    DisposableEffect(life) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) fg = false
+            else if (ev == androidx.lifecycle.Lifecycle.Event.ON_RESUME) fg = true
+        }
+        life.lifecycle.addObserver(obs)
+        onDispose { life.lifecycle.removeObserver(obs) }
+    }
+    Box(Modifier.size(1.dp).clipToBounds()) {
+        AndroidView(
+            factory = { c ->
+                (object : android.webkit.WebView(c) { override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean = false }).apply {
+                    settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.mediaPlaybackRequiresUserGesture = false
+                    settings.userAgentString = settings.userAgentString.replace("; wv", "")
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT); webChromeClient = android.webkit.WebChromeClient()
+                    webViewClient = object : android.webkit.WebViewClient() {
+                        override fun onPageFinished(v: android.webkit.WebView, u: String) {
+                            v.evaluateJavascript("window.__p=" + (!wantRef[0]) + ";clearInterval(window.__t);window.__t=setInterval(function(){" + PS_KEEP + "},400);", null)
+                        }
+                    }
+                    loadUrl("https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&playsinline=1&controls=0&rel=0&modestbranding=1&loop=1&playlist=" + id + "&origin=https://milanlife.in")
+                }.also { web = it }
+            },
+            onRelease = { w -> w.stopLoading(); w.loadUrl("about:blank"); w.destroy() },
+            modifier = Modifier.wrapContentSize(unbounded = true).requiredSize(220.dp).alpha(0f)
+        )
+    }
 }
