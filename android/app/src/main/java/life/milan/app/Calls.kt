@@ -268,6 +268,7 @@ object CallEngine {
     fun onEvent(ctx: Context, e: JSONObject) {
         val kind = e.optString("kind"); val id = e.optString("callId")
         if (kind == "ring") {
+            if (id.isNotEmpty() && id == CallNav.callId) return
             if (CallNav.state.value != "idle") { scope.launch(Dispatchers.IO) { try { Api.callSignal(id, "busy") } catch (x: Exception) { } }; return }
             init(ctx)
             CallNav.callId = id; CallNav.peerDid.value = e.optString("from"); CallNav.peerName.value = e.optString("name"); CallNav.video.value = e.optBoolean("video")
@@ -302,6 +303,7 @@ object CallEngine {
     @Suppress("DEPRECATION")
     fun cleanup() {
         stopRing()
+        app?.let { CallPush.cancel(it) }
         try { capturer?.stopCapture() } catch (e: Exception) { }
         try { capturer?.dispose() } catch (e: Exception) { }; capturer = null
         try { pc?.close() } catch (e: Exception) { }
@@ -335,6 +337,7 @@ fun ChatCallButtons(did: String, name: String) {
 @Composable
 fun CallHost() {
     val ctx = LocalContext.current
+    LaunchedEffect(Unit) { CallPush.register(ctx) }
     LaunchedEffect(Unit) {
         while (true) {
             if (CallNav.state.value == "idle") AppFg.awaitOn()

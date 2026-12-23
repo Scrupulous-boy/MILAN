@@ -571,7 +571,7 @@ function callBusy(did) { var b = false; calls.forEach(function (c) { if (c.from 
 setInterval(function () {
   var now = Date.now();
   calls.forEach(function (c, id) {
-    if (c.state === "ringing" && now - c.at > 45000) { callPush(c.from, { kind: "missed", callId: id }); callPush(c.to, { kind: "end", callId: id }); calls.delete(id); }
+    if (c.state === "ringing" && now - c.at > 45000) { callPush(c.from, { kind: "missed", callId: id }); callPush(c.to, { kind: "end", callId: id }); fcmSend(c.to, { type: "call_end", callId: id }); calls.delete(id); }
     else if (now - c.at > 4 * 3600 * 1000) calls.delete(id);
   });
 }, 10000).unref();
@@ -585,6 +585,49 @@ function turnCreds(did) {
   }
   return ice;
 }
+/* MILAN-CALL-PUSH: ring the phone through Firebase Cloud Messaging even when the app is closed */
+pool.query("CREATE TABLE IF NOT EXISTS fcm_tokens (token VARCHAR(255) PRIMARY KEY, did VARCHAR(120) NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, KEY k_did (did))").catch(function (e) { console.error("fcm_tokens table:", e.message); });
+var fcmSa = null, fcmTok = null, fcmTokExp = 0;
+function fcmAccount() { if (fcmSa) return fcmSa; try { fcmSa = JSON.parse(fs.readFileSync("/etc/milan-fcm.json", "utf8")); } catch (e) { fcmSa = null; } return fcmSa; }
+function fcmHttps(host, path, headers, body) {
+  return new Promise(function (resolve) {
+    var data = typeof body === "string" ? body : JSON.stringify(body);
+    var rq = require("https").request({ host: host, path: path, method: "POST", timeout: 8000, headers: Object.assign({ "Content-Length": Buffer.byteLength(data) }, headers) }, function (rs) {
+      var b = ""; rs.setEncoding("utf8"); rs.on("data", function (c) { b += c; });
+      rs.on("end", function () { var j = null; try { j = JSON.parse(b); } catch (e) { } resolve({ status: rs.statusCode, body: j }); });
+    });
+    rq.on("timeout", function () { rq.destroy(); }); rq.on("error", function () { resolve(null); }); rq.end(data);
+  });
+}
+async function fcmAccess() {
+  var sa = fcmAccount(); if (!sa) return null;
+  if (fcmTok && Date.now() < fcmTokExp - 60000) return fcmTok;
+  var now = Math.floor(Date.now() / 1000);
+  var assertion = jwt.sign({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 }, sa.private_key, { algorithm: "RS256" });
+  var r = await fcmHttps("oauth2.googleapis.com", "/token", { "Content-Type": "application/x-www-form-urlencoded" }, "grant_type=" + encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer") + "&assertion=" + encodeURIComponent(assertion));
+  if (!r || r.status !== 200 || !r.body || !r.body.access_token) { console.error("fcm auth failed", r && r.status); return null; }
+  fcmTok = r.body.access_token; fcmTokExp = Date.now() + (Number(r.body.expires_in) || 3600) * 1000; return fcmTok;
+}
+async function fcmSend(did, data) {
+  try {
+    var sa = fcmAccount(); if (!sa) return;
+    var [rows] = await pool.execute("SELECT token FROM fcm_tokens WHERE did = ? ORDER BY updated_at DESC LIMIT 5", [did]);
+    if (!rows.length) return;
+    var at = await fcmAccess(); if (!at) return;
+    var d = {}; Object.keys(data).forEach(function (k) { d[k] = String(data[k]); });
+    await Promise.all(rows.map(async function (row) {
+      var r = await fcmHttps("fcm.googleapis.com", "/v1/projects/" + sa.project_id + "/messages:send", { "Content-Type": "application/json", Authorization: "Bearer " + at }, { message: { token: row.token, data: d, android: { priority: "HIGH", ttl: "40s" } } });
+      if (r && (r.status === 404 || (r.status === 400 && /registration token|UNREGISTERED/i.test(JSON.stringify(r.body || {}))))) await pool.execute("DELETE FROM fcm_tokens WHERE token = ?", [row.token]);
+    }));
+  } catch (e) { console.error("fcm send:", e.message); }
+}
+app.post("/api/fcm/token", async function (req, res) {
+  var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+  var t = String((req.body || {}).token || "");
+  if (!/^[\w:\-.]{20,255}$/.test(t)) return res.status(400).json({ error: "Invalid token." });
+  try { await pool.execute("INSERT INTO fcm_tokens (token, did) VALUES (?, ?) ON DUPLICATE KEY UPDATE did = VALUES(did), updated_at = CURRENT_TIMESTAMP", [t, me.did]); res.json({ ok: true }); }
+  catch (e) { console.error("fcm token:", e.message); res.status(500).json({ error: "Could not save." }); }
+});
 app.get("/api/calls/ice", async function (req, res) {
   var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
   res.set("Cache-Control", "no-store"); res.json({ iceServers: turnCreds(me.did) });
@@ -599,6 +642,7 @@ app.post("/api/calls/start", async function (req, res) {
     var id = require("crypto").randomBytes(9).toString("hex"), p = (await chPersons([me.did]))[0] || {};
     calls.set(id, { from: me.did, to: to, video: video, state: "ringing", at: Date.now() });
     callPush(to, { kind: "ring", callId: id, from: me.did, name: p.name || "MILAN user", video: video });
+    fcmSend(to, { type: "call", callId: id, from: me.did, name: p.name || "MILAN user", video: video ? "true" : "false" });
     res.json({ callId: id, iceServers: turnCreds(me.did) });
   } catch (e) { console.error("call start:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not start the call." }); }
 });
@@ -614,6 +658,7 @@ app.post("/api/calls/:id/signal", async function (req, res) {
     if ((kind === "accept" || kind === "reject" || kind === "busy") && c.to !== me.did) return res.status(403).json({ error: "Only the person being called can answer." });
     var other = c.from === me.did ? c.to : c.from;
     if (kind === "accept") { c.state = "active"; c.at = Date.now(); }
+    if (kind === "end" && c.from === me.did && c.state === "ringing") fcmSend(c.to, { type: "call_end", callId: id });
     if (kind === "reject" || kind === "end" || kind === "busy") calls.delete(id);
     callPush(other, { kind: kind, callId: id, data: data });
     res.json(kind === "accept" ? { ok: true, iceServers: turnCreds(me.did) } : { ok: true });
