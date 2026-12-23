@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "641634112931",
+    "project_id": "milan-4c7a1",
+    "storage_bucket": "milan-4c7a1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:641634112931:android:f58921b48eca7eb0e97616",
+        "android_client_info": {
+          "package_name": "life.milan.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCbWe9f5JHPu1J0sjmvRnAQz52X03aFLB0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
