@@ -91,6 +91,8 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       likes: Array.isArray(p.likes) ? p.likes.length : 0, liked: Array.isArray(p.likes) && p.likes.indexOf(me.did) > -1,
       comments: Array.isArray(p.comments) ? p.comments.length : 0,
       story: !!p.story,
+      /* MILAN-CAROUSEL: extra slides of this post */
+      carousel: (Array.isArray(p.extra) ? p.extra : []).slice(0, 9).map(function (x) { return { id: x.id, kind: x.kind, mime: x.mime, url: "/api/posts/" + encodeURIComponent(x.id) + "/media" }; }),
       tags: Array.isArray(p.tags) ? p.tags.slice(0, 20) : []
     };
   }
@@ -169,8 +171,18 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       var tags = Array.isArray(b.tags) ? b.tags.map(function (x) { return String(x || ""); }).filter(function (x, i, arr) { return /^did:milan:[A-Za-z0-9]{6,80}$/.test(x) && x !== d.did && arr.indexOf(x) === i && !!engineByDid(x); }).slice(0, 20) : [];
       var data = { text: text, accessMode: mode, createdMs: now, status: m ? "uploading" : "ready",
         media: m ? { name: name, mime: t.mime, kind: t.kind, bytes: size, file: null } : null, youtube: yt, song: songClean(b.song), story: !!(b.story && m), tags: tags };
+      /* MILAN-CAROUSEL: slides 2 to 10 are child posts linked to the first slide */
+      var parentRec = null, parentId = String(b.parent || "");
+      if (parentId) {
+        var ppid = parseId(parentId);
+        if (!m || !ppid || ppid.space !== d.space_id || (t.kind !== "image" && t.kind !== "video")) return res.status(400).json({ error: "Only photos and videos can be added to a post." });
+        parentRec = await getPost(eng, parentId);
+        if (!parentRec || !parentRec.data || parentRec.data.parent || parentRec.data.story || (Array.isArray(parentRec.data.extra) && parentRec.data.extra.length >= 9)) return res.status(400).json({ error: "A post can have up to 10 photos or videos." });
+        data.text = ""; data.tags = []; data.song = null; data.story = false; data.accessMode = parentRec.data.accessMode; data.parent = parentId;
+      }
       var w = await putPost(eng, { recordId: id, createdMs: now, data: data });
       if (w.status !== 201) return res.status(502).json({ error: "Your DWN could not store the post." });
+      if (parentRec) { parentRec.data.extra = (Array.isArray(parentRec.data.extra) ? parentRec.data.extra : []).concat([{ id: id, mime: t.mime, kind: t.kind }]); await putPost(eng, { recordId: parentId, createdMs: parentRec.createdMs, data: parentRec.data }); }
       res.json({ id: id, status: data.status, upload: m ? "/api/posts/" + encodeURIComponent(id) + "/media" : null });
     } catch (e) { console.error("posts create:", e.message); res.status(500).json({ error: "Could not publish. Try again." }); }
   });
@@ -497,6 +509,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
             var p = it.data || {};
             if (p.status !== "ready") return false;
             if (p.story) return false;
+            if (p.parent) return false;
             if (scope === "tagged") return p.accessMode === "public" && Array.isArray(p.tags) && p.tags.indexOf(tagTarget) > -1;
             if (scope === "saved") return !!savedSet[it.recordId] && (did === d.did || p.accessMode === "public");
             if (did === d.did) return scope !== "public" || p.accessMode === "public";
@@ -527,6 +540,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       var md = p && p.data && p.data.status === "ready" ? p.data.media : null;
       if (!md || !md.blob) return res.status(404).end();
       var mode = p.data.accessMode;
+      if (p.data.parent) { var pp = await getPost(eng, p.data.parent); if (!pp || !pp.data) return res.status(404).end(); mode = pp.data.accessMode; }
       var ok = mode === "public" || (d && d.did === eng.did);
       if (!ok && d && mode === "friends") ok = (await friendDids(d.did)).indexOf(eng.did) > -1;
       if (!ok) return res.status(d ? 403 : 401).end();
@@ -632,6 +646,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       var md = p.data.media;
       if (md && md.blob) await blobDelete(eng, md.blob);
       if (md && md.file && MEDIA_RE.test(md.file)) { try { fs.unlinkSync(path.join(mediaDir(pid.space), md.file)); } catch (e) {} }
+      for (var cx of (Array.isArray(p.data.extra) ? p.data.extra : [])) { try { var cp2 = await getPost(eng, cx.id); if (cp2 && cp2.data && cp2.data.parent === id) { if (cp2.data.media && cp2.data.media.blob) await blobDelete(eng, cp2.data.media.blob); await dropPost(eng, cx.id); } } catch (e) {} }
       await dropPost(eng, id);
       res.json({ ok: true });
     } catch (e) { res.status(500).json({ error: "Could not delete." }); }
@@ -1074,7 +1089,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
         var items = (r.body && r.body.items) || [];
         items.forEach(function (it) {
           var p = it.data || {};
-          if (p.status !== "ready" || (!own && p.accessMode !== "public")) return;
+          if (p.status !== "ready" || (!own && p.accessMode !== "public")) return; if (p.parent) return;
           c.total++;
           if (p.youtube) c.youtube++;
           else if (p.media && p.media.kind === "image") c.photo++;
