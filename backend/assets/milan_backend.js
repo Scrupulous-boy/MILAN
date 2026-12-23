@@ -617,6 +617,7 @@ async function fcmSend(did, data) {
     var d = {}; Object.keys(data).forEach(function (k) { d[k] = String(data[k]); });
     await Promise.all(rows.map(async function (row) {
       var r = await fcmHttps("fcm.googleapis.com", "/v1/projects/" + sa.project_id + "/messages:send", { "Content-Type": "application/json", Authorization: "Bearer " + at }, { message: { token: row.token, data: d, android: { priority: "HIGH", ttl: "40s" } } });
+      if (r && r.status !== 200) console.error("fcm send refused", r.status, ((r.body || {}).error || {}).status || "", ((r.body || {}).error || {}).message || "");
       if (r && (r.status === 404 || (r.status === 400 && /registration token|UNREGISTERED/i.test(JSON.stringify(r.body || {}))))) await pool.execute("DELETE FROM fcm_tokens WHERE token = ?", [row.token]);
     }));
   } catch (e) { console.error("fcm send:", e.message); }
@@ -642,7 +643,7 @@ app.post("/api/calls/start", async function (req, res) {
     var id = require("crypto").randomBytes(9).toString("hex"), p = (await chPersons([me.did]))[0] || {};
     calls.set(id, { from: me.did, to: to, video: video, state: "ringing", at: Date.now() });
     callPush(to, { kind: "ring", callId: id, from: me.did, name: p.name || "MILAN user", video: video });
-    fcmSend(to, { type: "call", callId: id, from: me.did, name: p.name || "MILAN user", video: video ? "true" : "false" });
+    fcmSend(to, { type: "call", callId: id, caller: me.did, name: p.name || "MILAN user", video: video ? "true" : "false" });
     res.json({ callId: id, iceServers: turnCreds(me.did) });
   } catch (e) { console.error("call start:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not start the call." }); }
 });

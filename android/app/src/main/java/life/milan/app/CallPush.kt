@@ -106,7 +106,7 @@ class MilanFcmService : FirebaseMessagingService() {
     override fun onMessageReceived(m: RemoteMessage) {
         val d = m.data
         when (d["type"]) {
-            "call" -> { val id = d["callId"] ?: return; CallPush.showIncoming(applicationContext, id, d["from"] ?: "", d["name"] ?: "MILAN", d["video"] == "true") }
+            "call" -> { val id = d["callId"] ?: return; CallPush.showIncoming(applicationContext, id, d["caller"] ?: "", d["name"] ?: "MILAN", d["video"] == "true") }
             "call_end" -> CallPush.cancel(applicationContext)
         }
     }
