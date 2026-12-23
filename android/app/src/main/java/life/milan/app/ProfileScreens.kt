@@ -94,7 +94,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
             val st = Api.followStats(did)
             val pc = try { Api.postCount(did) } catch (e: AuthException) { throw e } catch (e: Exception) { 0 }
             val fr = try { Api.friendsCount(did) } catch (e: AuthException) { throw e } catch (e: Exception) { 0 }
-            val list = if (isMe) Api.posts("mine", 60).filter { !it.story } else Api.posts("public", 60).filter { it.did == did && !it.story }
+            val list = ((if (isMe) Api.posts("mine", 60).filter { !it.story } else Api.posts("public", 60).filter { it.did == did && !it.story }) + (try { Api.collabPosts(did) } catch (e: AuthException) { throw e } catch (e: Exception) { emptyList<Post>() })).distinctBy { it.id }.sortedByDescending { it.createdAt }
             posts = list
             stats = Stats(if (pc > 0) pc else list.size, st.followers, st.following, fr, st.iFollow)
             views = try { Api.viewCounts(list.map { it.id }) } catch (e: Exception) { emptyMap() }
@@ -173,6 +173,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                         }
                     }
                 }
+                if (isMe) CollabInvitesBar()
                 if (ptab == 2 && isMe) SavedCollectionsBar(savedCol) { savedCol = it }
             }
         }

@@ -199,7 +199,7 @@ private fun FeedPost(p: Post, playing: Boolean, player: ExoPlayer, vsize: VideoS
                 AsyncImage(model = Api.avatarUrl(p.did), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF151827)))
             }
             Column(Modifier.weight(1f).padding(start = 10.dp).clickable { openUser() }) {
-                Text(who, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (p.collabName.isNotEmpty()) "$who & ${p.collabName}" else who, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val sub = if (p.songId.isNotEmpty()) p.songTitle + (if (p.songArtist.isNotEmpty()) " · " + p.songArtist else "") else if (p.isVideo) "$who · Original audio" else ""
                 if (sub.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                     MIcon(Icons.Rounded.MusicNote, contentDescription = "Audio", tint = Color.White, modifier = Modifier.size(12.dp))

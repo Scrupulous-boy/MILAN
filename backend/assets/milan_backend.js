@@ -420,6 +420,17 @@ app.get(["/chat/with/:did", "/api/chat/with/:did"], async function (req, res) {
     var msgs = ((r.body && r.body.messages) || []).map(chFromEng);
     var extras = { reacts: {}, edits: {}, replies: {} };
     try { extras = await cxGet(me.did, other); } catch (e) { }
+    /* MILAN-VANISH: a vanish message disappears one minute after it is seen; the sender's DWN deletes it for both */
+    try {
+      var vz = extras.vanish || {}, nowv = Date.now();
+      msgs = msgs.filter(function (m) {
+        if (!vz[m.messageId]) return true;
+        if (m.deletedForEveryone) return false;
+        var rd = m.readAt ? Date.parse(m.readAt) : 0;
+        if (rd && nowv - rd > 60000) { if (m.senderDid === me.did) Promise.resolve(chCall(eng, "delete", { peerDid: other, messageId: m.messageId, mode: "everyone" })).catch(function () {}); return false; }
+        return true;
+      });
+    } catch (e) { }
     res.set("Cache-Control", "no-store");
     res.json({ messages: msgs, hiddenMessageIds: [], extras: extras });
   } catch (e) { console.error(e); res.status(500).json({ error: "Could not load messages." }); }
@@ -443,6 +454,7 @@ app.post(["/chat/with/:did/messages", "/api/chat/with/:did/messages"], async fun
     if (r.status !== 201 || !r.body.message) return res.status(502).json({ error: "Your DWN could not store the message." });
     if (!r.body.delivered) console.warn("chat: stored in sender DWN but not yet delivered to", to);
     var msg = chFromEng(r.body.message);
+    try { await cxLock(cxId(me.did, to), async function () { var cx = await cxGet(me.did, to); if (!cx.vanishOn) return; cx.vanish[mid] = 1; await cxPut(me.did, to, cxTrim(cx)); }); } catch (e) { console.error("chat vanish:", e.message); }
     var rto = String((req.body || {}).replyTo || "");
     if (rto && /^[\w.\-]{1,64}$/.test(rto) && rto !== mid) {
       try { await cxLock(cxId(me.did, to), async function () { var cx = await cxGet(me.did, to); cx.replies[mid] = rto; await cxPut(me.did, to, cxTrim(cx)); }); msg.replyTo = rto; }
@@ -482,9 +494,9 @@ async function cxGet(did, other) {
   var r = await pfRecord(did, "read", { recordId: cxId(did, other) });
   var d = r && r.status === 200 && r.body && r.body.data ? r.body.data : {};
   function o(v) { return v && typeof v === "object" && !Array.isArray(v) ? v : {}; }
-  return { reacts: o(d.reacts), edits: o(d.edits), replies: o(d.replies) };
+  return { reacts: o(d.reacts), edits: o(d.edits), replies: o(d.replies), vanish: o(d.vanish), vanishOn: !!d.vanishOn };
 }
-function cxTrim(cx) { ["reacts", "edits", "replies"].forEach(function (k) { var ks = Object.keys(cx[k]); if (ks.length > 800) ks.slice(0, ks.length - 800).forEach(function (z) { delete cx[k][z]; }); }); return cx; }
+function cxTrim(cx) { ["reacts", "edits", "replies", "vanish"].forEach(function (k) { var ks = Object.keys(cx[k]); if (ks.length > 800) ks.slice(0, ks.length - 800).forEach(function (z) { delete cx[k][z]; }); }); return cx; }
 async function cxPut(a, b, cx) {
   await chEnsureEngine(a); await chEnsureEngine(b);
   var body = { recordId: cxId(a, b), protocol: "milan-chat-meta", protocolPath: "meta", createdMs: 1, data: cx };
@@ -535,6 +547,17 @@ app.post(["/chat/with/:did/edit", "/api/chat/with/:did/edit"], async function (r
     chPush(c.other, { type: "notify", notifType: "chat_extra", senderDid: c.me.did });
     res.json({ extras: x });
   } catch (e) { console.error("chat edit:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not edit." }); }
+});
+app.post(["/chat/with/:did/vanish", "/api/chat/with/:did/vanish"], async function (req, res) {
+  try {
+    var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var other = String(req.params.did || "");
+    if (!SP_DID.test(other) || other === me.did || !(await chIsFriend(me.did, other))) return res.status(403).json({ error: "Friends only." });
+    var on = (req.body || {}).on === true;
+    var x = await cxLock(cxId(me.did, other), async function () { var cx = await cxGet(me.did, other); cx.vanishOn = on; if (!(await cxPut(me.did, other, cxTrim(cx)))) throw new Error("dwn write"); return cx; });
+    chPush(other, { type: "notify", notifType: "chat_extra", senderDid: me.did });
+    res.json({ extras: x });
+  } catch (e) { console.error("chat vanish:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not change vanish mode." }); }
 });
 app.post(["/chat/with/:did/typing", "/api/chat/with/:did/typing"], async function (req, res) {
   try {

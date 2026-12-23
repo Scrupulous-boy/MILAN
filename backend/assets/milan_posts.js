@@ -90,7 +90,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       youtube: ytClean(p.youtube), song: songClean(p.song),
       likes: Array.isArray(p.likes) ? p.likes.length : 0, liked: Array.isArray(p.likes) && p.likes.indexOf(me.did) > -1,
       comments: Array.isArray(p.comments) ? p.comments.length : 0,
-      story: !!p.story, archived: !!p.archived, sticker: stickerOut(p, me && me.did, !!(me && rec.owner === me.did)),
+      story: !!p.story, archived: !!p.archived, sticker: stickerOut(p, me && me.did, !!(me && rec.owner === me.did)), collab: p.collab && p.collab.ok ? { did: p.collab.did, name: p.collab.name || "" } : null,
       reposts: Array.isArray(p.reposts) ? p.reposts.length : 0, reposted: Array.isArray(p.reposts) && p.reposts.indexOf(me.did) > -1,
       mentions: Array.isArray(p.mentions) ? p.mentions.slice(0, 20) : [],
       highlight: p.hl && p.hl.id ? { id: String(p.hl.id), title: String(p.hl.title || "") } : null,
@@ -854,6 +854,145 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       res.set("Cache-Control", "no-store");
       res.json(__cvMix({ items: all.map(function (x) { return toItem(x, names[x.owner], d); }), hasMore: more, nextBefore: all.length ? all[all.length - 1].createdMs : null }, scope, before));
     } catch (e) { console.error("posts feed:", e.message); res.status(500).json({ error: "Could not load posts." }); }
+  });
+
+  /* MILAN-NOTES: a short note friends see above your photo in Messages for 24 hours; kept in your DWN */
+  function noteId(space) { return space.slice(6) + "_0000000000001_a07e5f"; }
+  async function readNote(eng, space) {
+    try {
+      var r = await call(eng, "read", { recordId: noteId(space) });
+      var d = r.status === 200 && r.body && r.body.data ? r.body.data : null;
+      return d && typeof d.text === "string" ? { text: d.text, at: Number(d.at) || 0 } : null;
+    } catch (e) { return null; }
+  }
+  async function notesFor(d) {
+    var since = Date.now() - 24 * 3600 * 1000;
+    var ids = [d.did].concat(await friendDids(d.did)).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    var got = await Promise.all(ids.map(async function (did) {
+      var eng = engineByDid(did); if (!eng) return null;
+      var n = await readNote(eng, eng.space);
+      return n && n.text && n.at > since ? { did: did, text: n.text, at: n.at } : null;
+    }));
+    var names = await nameMap(ids), mine = got[0];
+    return { me: { did: d.did, name: names[d.did] || "", text: mine ? mine.text : "", at: mine ? mine.at : 0 },
+      notes: got.slice(1).filter(Boolean).sort(function (a, b) { return b.at - a.at; }).map(function (n) { n.name = names[n.did] || "MILAN user"; return n; }) };
+  }
+  app.get("/api/notes", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    try { res.set("Cache-Control", "no-store"); res.json(await notesFor(d)); }
+    catch (e) { console.error("notes:", e.message); res.status(500).json({ error: "Could not load notes." }); }
+  });
+  app.post("/api/notes", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var eng = engineByDid(d.did);
+    if (!eng || eng.space !== d.space_id) return res.status(503).json({ error: "Your DWN is not available." });
+    var text = String((req.body || {}).text || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 60);
+    try {
+      var w = await putPost(eng, { recordId: noteId(d.space_id), createdMs: 1, data: { status: "meta", kind: "note", story: false, text: text, at: Date.now() } });
+      if (w.status !== 201 && w.status !== 200) throw new Error("engine write " + w.status);
+      res.json(await notesFor(d));
+    } catch (e) { console.error("notes save:", e.message); res.status(500).json({ error: "Could not save your note." }); }
+  });
+
+  /* MILAN-COLLAB: a friend joins your post as collaborator; it shows on both profiles once they accept */
+  function cbInboxId(space) { return space.slice(6) + "_0000000000001_c011ab"; }
+  function cbListId(space) { return space.slice(6) + "_0000000000001_c011ad"; }
+  async function cbRead(eng, rid) {
+    try {
+      var r = await call(eng, "read", { recordId: rid });
+      var L = r.status === 200 && r.body && r.body.data && Array.isArray(r.body.data.ids) ? r.body.data.ids : [];
+      return L.filter(function (x) { return typeof x === "string" && !!parseId(x); });
+    } catch (e) { return []; }
+  }
+  async function cbEdit(did, which, fn) {
+    var eng = engineByDid(did); if (!eng) throw new Error("no engine");
+    var rid = which === "inbox" ? cbInboxId(eng.space) : cbListId(eng.space);
+    return withLock("cb-" + which + "-" + did, async function () {
+      var L = fn(await cbRead(eng, rid));
+      var w = await putPost(eng, { recordId: rid, createdMs: 1, data: { status: "meta", kind: "collab-" + which, story: false, ids: L.slice(-500) } });
+      if (w.status !== 201 && w.status !== 200) throw new Error("engine write " + w.status);
+      return L;
+    });
+  }
+  async function cbItems(ids, d, ok) {
+    var recs = (await Promise.all(ids.map(async function (id) {
+      try {
+        var pid = parseId(id), oe = pid ? engineBySpace(pid.space) : null; if (!oe) return null;
+        var p = await getPost(oe, id);
+        if (!p || !p.data || p.data.status !== "ready" || p.data.archived || !p.data.collab || !ok(p.data, oe.did)) return null;
+        return { recordId: id, owner: oe.did, createdMs: p.createdMs, data: p.data };
+      } catch (e) { return null; }
+    }))).filter(Boolean);
+    var owners = recs.map(function (r) { return r.owner; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    var names = owners.length ? await nameMap(owners) : {};
+    return recs.map(function (r) { return toItem(r, names[r.owner], d); });
+  }
+  app.post("/api/posts/:id/collab", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var id = String(req.params.id || ""), pid = parseId(id);
+    if (!pid || pid.space !== d.space_id) return res.status(403).json({ error: "You can add a collaborator only to your own post." });
+    var eng = engineByDid(d.did);
+    if (!eng || eng.space !== d.space_id) return res.status(503).json({ error: "Your DWN is not available." });
+    var who = String((req.body || {}).did || "");
+    try {
+      if (who && (!/^did:milan:[0-9a-f]{32}$/.test(who) || who === d.did || (await friendDids(d.did)).indexOf(who) < 0)) return res.status(400).json({ error: "You can invite only your friends." });
+      var nm = who ? ((await nameMap([who]))[who] || "MILAN user") : "";
+      var prev = await withLock(id, async function () {
+        var p = await getPost(eng, id);
+        if (!p || !p.data || p.data.status !== "ready" || p.data.story || p.data.parent) return false;
+        var old = p.data.collab ? p.data.collab.did : "";
+        if (who) p.data.collab = { did: who, name: nm, ok: false }; else delete p.data.collab;
+        await savePost(eng, id, p); return { old: old };
+      });
+      if (prev === false) return res.status(404).json({ error: "Post not found." });
+      if (prev.old && prev.old !== who) {
+        try { await cbEdit(prev.old, "inbox", function (L) { return L.filter(function (x) { return x !== id; }); }); await cbEdit(prev.old, "list", function (L) { return L.filter(function (x) { return x !== id; }); }); } catch (e) { }
+      }
+      if (who) await cbEdit(who, "inbox", function (L) { return L.filter(function (x) { return x !== id; }).concat([id]); });
+      res.json({ ok: true });
+    } catch (e) { console.error("collab invite:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not send the invite." }); }
+  });
+  app.get("/api/collab/invites", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var eng = engineByDid(d.did); if (!eng) return res.json({ items: [] });
+    try {
+      var ids = (await cbRead(eng, cbInboxId(eng.space))).slice(-50).reverse();
+      res.set("Cache-Control", "no-store");
+      res.json({ items: await cbItems(ids, d, function (pd) { return pd.collab.did === d.did && !pd.collab.ok; }) });
+    } catch (e) { console.error("collab invites:", e.message); res.status(500).json({ error: "Could not load invites." }); }
+  });
+  app.post("/api/collab/respond", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var b = req.body || {}, id = String(b.postId || ""), accept = b.accept === true, pid = parseId(id), oe = pid ? engineBySpace(pid.space) : null;
+    if (!oe) return res.status(404).json({ error: "Post not found." });
+    try {
+      var ok = await withLock(id, async function () {
+        var p = await getPost(oe, id);
+        if (!p || !p.data || !p.data.collab || p.data.collab.did !== d.did) return false;
+        if (accept) p.data.collab.ok = true; else delete p.data.collab;
+        await savePost(oe, id, p); return true;
+      });
+      await cbEdit(d.did, "inbox", function (L) { return L.filter(function (x) { return x !== id; }); });
+      if (!ok) return res.status(404).json({ error: "This invite is no longer available." });
+      if (accept) await cbEdit(d.did, "list", function (L) { return L.filter(function (x) { return x !== id; }).concat([id]); });
+      res.json({ ok: true, accepted: accept });
+    } catch (e) { console.error("collab respond:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not answer the invite." }); }
+  });
+  app.get("/api/collab/posts", async function (req, res) {
+    var d = userFrom(req);
+    if (!d) return res.status(401).json({ error: "Please sign in again." });
+    var did = String(req.query.did || d.did), eng = engineByDid(did);
+    if (!eng) return res.json({ items: [] });
+    try {
+      var ids = (await cbRead(eng, cbListId(eng.space))).slice(-60).reverse();
+      res.set("Cache-Control", "no-store");
+      res.json({ items: await cbItems(ids, d, function (pd, owner) { return pd.collab.ok && pd.collab.did === did && (pd.accessMode === "public" || d.did === did || d.did === owner); }) });
+    } catch (e) { console.error("collab posts:", e.message); res.status(500).json({ error: "Could not load posts." }); }
   });
 
   /* MILAN-PRIVACY-CONTROLS: mute, restrict and hidden words; your lists are a hidden record in your DWN */

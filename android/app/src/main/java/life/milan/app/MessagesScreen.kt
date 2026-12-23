@@ -141,8 +141,9 @@ fun ConversationList(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
             when {
                 c == null && err.isEmpty() -> Loader()
                 c == null -> Text(err, color = Muted, modifier = Modifier.padding(24.dp))
-                c.isEmpty() -> Text("No messages yet. Tap the pencil to start a chat.", color = Muted, modifier = Modifier.padding(24.dp))
+                c.isEmpty() -> Column { NotesRow(); Text("No messages yet. Tap the pencil to start a chat.", color = Muted, modifier = Modifier.padding(24.dp)) }
                 else -> LazyColumn {
+                    item { NotesRow() }
                     items(c, key = { it.did }) { cv ->
                         Row(
                             Modifier.fillMaxWidth().clickable { onOpen(cv.did, cv.name) }.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -186,7 +187,7 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
         while (true) { AppFg.awaitOn();
             try {
                 val last = if (tick % 5 == 0) null else msgs.lastOrNull { !it.pending }?.sentAt
-                Api.chatMessagesX(did, last).let { (l, x) -> merge(l); extras = x }
+                Api.chatMessagesX(did, last).let { (l, x) -> if (last == null) msgs = msgs.filter { it.pending || l.any { n -> n.id == it.id } }; merge(l); extras = x }
                 loaded = true; err = ""
                 val unread = msgs.filter { it.sender == did && it.readAt.isEmpty() && !it.pending }.map { it.id }
                 if (unread.isNotEmpty()) {
@@ -236,6 +237,7 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
     }
     Box(Modifier.fillMaxSize().milanBg()) {
     ChatAura()
+    if (extras.vanishOn) Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x332E1065), Color(0xCC05030F)))))
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(Color(0x400D1020)).padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
@@ -243,10 +245,11 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
                 Text(name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    MIcon(Icons.Rounded.Lock, contentDescription = null, tint = Color(0xFF86EFAC), modifier = Modifier.size(11.dp))
-                    Text(" Private chat", color = Color(0xFF86EFAC), fontSize = 11.sp)
+                    MIcon(if (extras.vanishOn) Icons.Rounded.VisibilityOff else Icons.Rounded.Lock, contentDescription = null, tint = if (extras.vanishOn) Color(0xFFC4B5FD) else Color(0xFF86EFAC), modifier = Modifier.size(11.dp))
+                    Text(if (extras.vanishOn) " Vanish mode: seen messages disappear" else " Private chat", color = if (extras.vanishOn) Color(0xFFC4B5FD) else Color(0xFF86EFAC), fontSize = 11.sp)
                 }
             }
+            VanishToggle(extras.vanishOn) { on -> scope.launch { try { extras = Api.chatVanish(did, on) } catch (ex: AuthException) { onAuthFail() } catch (ex: Exception) { err = niceErr(ex, "Could not change vanish mode.") } } }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {

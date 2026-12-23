@@ -359,7 +359,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                             AsyncImage(model = Api.avatarUrl(p.did), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF151827)))
                         }
                         Column(Modifier.padding(start = 10.dp)) {
-                            Text(p.name.ifEmpty { "MILAN" }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(color = Color(0x99000000), blurRadius = 8f)))
+                            Text(p.name.ifEmpty { "MILAN" } + (if (p.collabName.isNotEmpty()) " & " + p.collabName else ""), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(color = Color(0x99000000), blurRadius = 8f)))
                             if (p.songId.isNotEmpty()) SongHeaderLine(p.id, p.songId, p.songTitle, p.songArtist, !p.isVideo && p.ytId.isEmpty())
                             if (page == pager.currentPage && activeNow && p.songId.isNotEmpty() && !p.isVideo && p.ytId.isEmpty()) SongAutoPlayer(p.id, p.songId)
                         }

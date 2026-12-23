@@ -188,6 +188,7 @@ fun ReelMoreSheet(p: Post, speed: Float, canSpeed: Boolean, onSpeed: (Float) -> 
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 28.dp)) {
             if (p.mine && !p.story && !reporting) ArchiveRow(p) { onHide(); close() }
+            if (p.mine && !p.story && !reporting && p.accessMode != "private") CollabRow(p) { close() }
             if (!reporting) {
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF2A1B5E), Color(0xFF0F3A52))))

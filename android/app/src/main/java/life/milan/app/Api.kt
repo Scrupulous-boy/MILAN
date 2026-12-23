@@ -26,7 +26,7 @@ data class Slide(val id: String, val mime: String, val url: String)
 data class Post(
     val id: String, val did: String, val name: String, val text: String, val accessMode: String,
     val mime: String, val mediaUrl: String, val likes: Int, val liked: Boolean, val comments: Int, val story: Boolean,
-    val songId: String = "", val songTitle: String = "", val songArtist: String = "", val mine: Boolean = false, val ytId: String = "", val ytTitle: String = "", val tags: List<String> = emptyList(), val carousel: List<Slide> = emptyList(), val hlId: String = "", val mentions: List<Pair<String, String>> = emptyList(), val reposts: Int = 0, val reposted: Boolean = false, val createdAt: String = "", val archived: Boolean = false, val sticker: String = ""
+    val songId: String = "", val songTitle: String = "", val songArtist: String = "", val mine: Boolean = false, val ytId: String = "", val ytTitle: String = "", val tags: List<String> = emptyList(), val carousel: List<Slide> = emptyList(), val hlId: String = "", val mentions: List<Pair<String, String>> = emptyList(), val reposts: Int = 0, val reposted: Boolean = false, val createdAt: String = "", val archived: Boolean = false, val sticker: String = "", val collabDid: String = "", val collabName: String = ""
 ) {
     val isVideo get() = mime.startsWith("video/")
     val isImage get() = mime.startsWith("image/")
@@ -98,7 +98,7 @@ object Api {
             m?.optString("mime") ?: "", m?.optString("url") ?: "", p.optInt("likes"), p.optBoolean("liked"),
             p.optInt("comments"), p.optBoolean("story"),
             p.optJSONObject("song")?.optString("id") ?: "", p.optJSONObject("song")?.optString("title") ?: "", p.optJSONObject("song")?.optString("channel") ?: "", p.optBoolean("mine"), p.optJSONObject("youtube")?.optString("id") ?: "", p.optJSONObject("youtube")?.optString("title") ?: ""
-        ).copy(tags = tl, createdAt = p.optString("createdAt"), archived = p.optBoolean("archived"), sticker = p.optJSONObject("sticker")?.toString() ?: "", reposts = p.optInt("reposts"), reposted = p.optBoolean("reposted"), mentions = p.optJSONArray("mentions")?.let { ma -> (0 until ma.length()).mapNotNull { k -> ma.optJSONObject(k)?.let { it.optString("did") to it.optString("name") } }.filter { it.first.isNotEmpty() && it.second.isNotEmpty() } } ?: emptyList(), hlId = p.optJSONObject("highlight")?.optString("id") ?: "", carousel = p.optJSONArray("carousel")?.let { ca -> (0 until ca.length()).mapNotNull { k -> ca.optJSONObject(k)?.let { s -> Slide(s.optString("id"), s.optString("mime"), s.optString("url")) } }.filter { it.id.isNotEmpty() && it.url.isNotEmpty() } } ?: emptyList())
+        ).copy(tags = tl, createdAt = p.optString("createdAt"), archived = p.optBoolean("archived"), sticker = p.optJSONObject("sticker")?.toString() ?: "", collabDid = p.optJSONObject("collab")?.optString("did") ?: "", collabName = p.optJSONObject("collab")?.optString("name") ?: "", reposts = p.optInt("reposts"), reposted = p.optBoolean("reposted"), mentions = p.optJSONArray("mentions")?.let { ma -> (0 until ma.length()).mapNotNull { k -> ma.optJSONObject(k)?.let { it.optString("did") to it.optString("name") } }.filter { it.first.isNotEmpty() && it.second.isNotEmpty() } } ?: emptyList(), hlId = p.optJSONObject("highlight")?.optString("id") ?: "", carousel = p.optJSONArray("carousel")?.let { ca -> (0 until ca.length()).mapNotNull { k -> ca.optJSONObject(k)?.let { s -> Slide(s.optString("id"), s.optString("mime"), s.optString("url")) } }.filter { it.id.isNotEmpty() && it.url.isNotEmpty() } } ?: emptyList())
     }
 
     fun mediaUrl(p: Post): String {
@@ -274,6 +274,22 @@ object Api {
         }
     }
 
+    /* MILAN-NOTES */
+    private fun notesOf(o: JSONObject): Pair<NoteItem, List<NoteItem>> {
+        fun ni(x: JSONObject) = NoteItem(x.optString("did"), x.optString("name"), x.optString("text"), x.optLong("at"))
+        val a = o.optJSONArray("notes") ?: JSONArray()
+        return ni(o.optJSONObject("me") ?: JSONObject()) to (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { ni(it) }
+    }
+    suspend fun notes(): Pair<NoteItem, List<NoteItem>> = notesOf(JSONObject(call("/api/notes")))
+    suspend fun setNote(text: String): Pair<NoteItem, List<NoteItem>> = notesOf(JSONObject(call("/api/notes", "POST", JSONObject().put("text", text))))
+    /* MILAN-COLLAB */
+    private fun collabList(s: String): List<Post> { val a = JSONObject(s).optJSONArray("items") ?: JSONArray(); return (0 until a.length()).map { parsePost(a.getJSONObject(it)) } }
+    suspend fun collabInvite(id: String, did: String) { call("/api/posts/" + enc(id) + "/collab", "POST", JSONObject().put("did", did)) }
+    suspend fun collabInvites(): List<Post> = collabList(call("/api/collab/invites"))
+    suspend fun collabRespond(id: String, accept: Boolean) { call("/api/collab/respond", "POST", JSONObject().put("postId", id).put("accept", accept)) }
+    suspend fun collabPosts(did: String): List<Post> = collabList(call("/api/collab/posts?did=" + enc(did)))
+    /* MILAN-VANISH */
+    suspend fun chatVanish(did: String, on: Boolean): ChatExtras = chatX(JSONObject(call("/api/chat/with/" + enc(did) + "/vanish", "POST", JSONObject().put("on", on))).optJSONObject("extras"))
     /* MILAN-PRIVACY-CONTROLS */
     private fun privCtl(o: JSONObject): PrivCtl {
         fun ppl(k: String) = (o.optJSONArray(k) ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("did") to it.optString("name") } }
@@ -295,7 +311,7 @@ object Api {
         return ChatExtras(
             r.keys().asSequence().toList().associateWith { k -> val m = r.optJSONObject(k) ?: JSONObject(); m.keys().asSequence().toList().associateWith { m.optString(it) } },
             e.keys().asSequence().toList().associateWith { k -> e.optJSONObject(k)?.optString("text") ?: "" }.filterValues { it.isNotEmpty() },
-            p.keys().asSequence().toList().associateWith { k -> p.optString(k) })
+            p.keys().asSequence().toList().associateWith { k -> p.optString(k) }, o.optBoolean("vanishOn"))
     }
     suspend fun chatMessagesX(did: String, after: String?): Pair<List<ChatMsg>, ChatExtras> {
         val q = if (after.isNullOrEmpty()) "" else "?after=" + enc(after)

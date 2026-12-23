@@ -32,7 +32,7 @@ import java.util.TimeZone
 
 /* MILAN-CHAT-EXTRAS: react, reply, edit and unsend on chat messages */
 
-data class ChatExtras(val reacts: Map<String, Map<String, String>> = emptyMap(), val edits: Map<String, String> = emptyMap(), val replies: Map<String, String> = emptyMap())
+data class ChatExtras(val reacts: Map<String, Map<String, String>> = emptyMap(), val edits: Map<String, String> = emptyMap(), val replies: Map<String, String> = emptyMap(), val vanishOn: Boolean = false)
 
 val CHAT_EMOJI = listOf("\u2764\uFE0F", "\uD83D\uDE02", "\uD83D\uDE2E", "\uD83D\uDE22", "\uD83D\uDD25", "\uD83D\uDC4D")
 
