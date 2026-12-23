@@ -6,3 +6,7 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+
+# MILAN-CALLS: WebRTC uses JNI
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**

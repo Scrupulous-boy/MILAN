@@ -9,8 +9,9 @@ android {
     defaultConfig {
         applicationId = "life.milan.app"
         minSdk = 24
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         targetSdk = 34
-        versionCode = 121
+        versionCode = 122
         versionName = "1.40.27"
     }
     signingConfigs {
@@ -53,6 +54,7 @@ dependencies {
     implementation("androidx.media3:media3-datasource:1.4.1")
     implementation("androidx.media3:media3-database:1.4.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("io.getstream:stream-webrtc-android:1.1.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }

@@ -1,0 +1,425 @@
+package life.milan.app
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.Ringtone
+import android.media.RingtoneManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.CallEnd
+import androidx.compose.material.icons.rounded.Cameraswitch
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VideocamOff
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import org.webrtc.AudioSource
+import org.webrtc.AudioTrack
+import org.webrtc.Camera2Enumerator
+import org.webrtc.CameraVideoCapturer
+import org.webrtc.DataChannel
+import org.webrtc.DefaultVideoDecoderFactory
+import org.webrtc.DefaultVideoEncoderFactory
+import org.webrtc.EglBase
+import org.webrtc.IceCandidate
+import org.webrtc.MediaConstraints
+import org.webrtc.MediaStream
+import org.webrtc.PeerConnection
+import org.webrtc.PeerConnectionFactory
+import org.webrtc.RendererCommon
+import org.webrtc.RtpTransceiver
+import org.webrtc.SdpObserver
+import org.webrtc.SessionDescription
+import org.webrtc.SurfaceTextureHelper
+import org.webrtc.SurfaceViewRenderer
+import org.webrtc.VideoSource
+import org.webrtc.VideoTrack
+
+/* MILAN-CALLS: voice and video calls between friends with WebRTC */
+
+object CallNav {
+    val state = mutableStateOf("idle")
+    var callId = ""
+    val peerDid = mutableStateOf(""); val peerName = mutableStateOf(""); val video = mutableStateOf(false)
+    val muted = mutableStateOf(false); val speaker = mutableStateOf(false); val camOff = mutableStateOf(false)
+    val startedAt = mutableStateOf(0L); val remoteVideo = mutableStateOf(false); val localReady = mutableStateOf(false)
+}
+
+object CallEngine {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var factory: PeerConnectionFactory? = null
+    var egl: EglBase? = null; private set
+    private var pc: PeerConnection? = null
+    private var audioSrc: AudioSource? = null
+    private var audioTrack: AudioTrack? = null
+    private var videoSrc: VideoSource? = null
+    var localVideo: VideoTrack? = null; private set
+    var remoteVideoTrack: VideoTrack? = null; private set
+    private var capturer: CameraVideoCapturer? = null
+    private var helper: SurfaceTextureHelper? = null
+    private var ice: List<PeerConnection.IceServer> = emptyList()
+    private val pendingIce = mutableListOf<IceCandidate>()
+    private var remoteSet = false
+    private var wantOffer = false
+    private var pendingOffer: JSONObject? = null
+    private var app: Context? = null
+    private var ring: Ringtone? = null
+
+    private open class Sdp(val ok: (SessionDescription?) -> Unit = {}) : SdpObserver {
+        override fun onCreateSuccess(d: SessionDescription?) { ok(d) }
+        override fun onSetSuccess() {}
+        override fun onCreateFailure(e: String?) {}
+        override fun onSetFailure(e: String?) {}
+    }
+
+    private fun init(ctx: Context) {
+        val c = ctx.applicationContext
+        app = c
+        if (factory != null) return
+        PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(c).createInitializationOptions())
+        val e = EglBase.create(); egl = e
+        factory = PeerConnectionFactory.builder()
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(e.eglBaseContext, true, true))
+            .setVideoDecoderFactory(DefaultVideoDecoderFactory(e.eglBaseContext))
+            .createPeerConnectionFactory()
+    }
+
+    private fun toast(msg: String) { app?.let { Toast.makeText(it, msg, Toast.LENGTH_SHORT).show() } }
+
+    private fun parseIce(a: JSONArray?): List<PeerConnection.IceServer> {
+        if (a == null) return emptyList()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { o ->
+            val u = o.optJSONArray("urls")
+            val urls = if (u != null) (0 until u.length()).map { u.optString(it) } else listOf(o.optString("urls"))
+            PeerConnection.IceServer.builder(urls).setUsername(o.optString("username")).setPassword(o.optString("credential")).createIceServer()
+        }
+    }
+
+    private fun startMedia(video: Boolean) {
+        val f = factory ?: return
+        val ctx = app ?: return
+        audioSrc = f.createAudioSource(MediaConstraints())
+        audioTrack = f.createAudioTrack("milan-a", audioSrc)
+        if (video) {
+            try {
+                val en = Camera2Enumerator(ctx)
+                val name = en.deviceNames.firstOrNull { en.isFrontFacing(it) } ?: en.deviceNames.firstOrNull()
+                val e = egl
+                if (name != null && e != null) {
+                    val cap = en.createCapturer(name, null)
+                    val h = SurfaceTextureHelper.create("milan-cam", e.eglBaseContext)
+                    val vs = f.createVideoSource(false)
+                    cap.initialize(h, ctx, vs.capturerObserver)
+                    cap.startCapture(1280, 720, 30)
+                    capturer = cap; helper = h; videoSrc = vs
+                    localVideo = f.createVideoTrack("milan-v", vs)
+                }
+            } catch (x: Exception) { toast("Could not open the camera") }
+        }
+        (ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager).mode = AudioManager.MODE_IN_COMMUNICATION
+        setSpeaker(video)
+        CallNav.localReady.value = true
+    }
+
+    private fun makePc() {
+        val f = factory ?: return
+        val cfg = PeerConnection.RTCConfiguration(ice).apply {
+            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+            continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+        }
+        pc = f.createPeerConnection(cfg, object : PeerConnection.Observer {
+            override fun onSignalingChange(s: PeerConnection.SignalingState?) {}
+            override fun onIceConnectionChange(s: PeerConnection.IceConnectionState?) {
+                scope.launch {
+                    if (s == PeerConnection.IceConnectionState.CONNECTED || s == PeerConnection.IceConnectionState.COMPLETED) {
+                        if (CallNav.state.value != "active" && CallNav.state.value != "idle") { CallNav.state.value = "active"; CallNav.startedAt.value = System.currentTimeMillis() }
+                    } else if (s == PeerConnection.IceConnectionState.FAILED && CallNav.state.value != "idle") { toast("The call could not connect"); hangup() }
+                }
+            }
+            override fun onIceConnectionReceivingChange(b: Boolean) {}
+            override fun onIceGatheringChange(s: PeerConnection.IceGatheringState?) {}
+            override fun onIceCandidate(c: IceCandidate?) { if (c != null) send("ice", JSONObject().put("sdpMid", c.sdpMid).put("sdpMLineIndex", c.sdpMLineIndex).put("candidate", c.sdp)) }
+            override fun onIceCandidatesRemoved(c: Array<out IceCandidate>?) {}
+            override fun onAddStream(s: MediaStream?) {}
+            override fun onRemoveStream(s: MediaStream?) {}
+            override fun onDataChannel(d: DataChannel?) {}
+            override fun onRenegotiationNeeded() {}
+            override fun onTrack(t: RtpTransceiver?) {
+                val tr = t?.receiver?.track()
+                if (tr is VideoTrack) scope.launch { remoteVideoTrack = tr; CallNav.remoteVideo.value = true }
+            }
+        })
+        audioTrack?.let { pc?.addTrack(it, listOf("milan")) }
+        localVideo?.let { pc?.addTrack(it, listOf("milan")) }
+        if (wantOffer) { wantOffer = false; makeOffer() }
+        pendingOffer?.let { pendingOffer = null; onOffer(it) }
+    }
+
+    private fun send(kind: String, data: JSONObject? = null) {
+        val id = CallNav.callId
+        if (id.isEmpty()) return
+        scope.launch(Dispatchers.IO) { try { Api.callSignal(id, kind, data) } catch (e: Exception) { } }
+    }
+
+    private fun makeOffer() {
+        val p = pc ?: return
+        p.createOffer(Sdp { d -> if (d != null) { p.setLocalDescription(Sdp(), d); send("offer", JSONObject().put("type", d.type.canonicalForm()).put("sdp", d.description)) } }, MediaConstraints())
+    }
+
+    private fun onOffer(o: JSONObject) {
+        val p = pc ?: return
+        p.setRemoteDescription(object : Sdp() {
+            override fun onSetSuccess() {
+                scope.launch {
+                    remoteSet = true; flushIce()
+                    p.createAnswer(Sdp { d -> if (d != null) { p.setLocalDescription(Sdp(), d); send("answer", JSONObject().put("type", d.type.canonicalForm()).put("sdp", d.description)) } }, MediaConstraints())
+                }
+            }
+        }, SessionDescription(SessionDescription.Type.OFFER, o.optString("sdp")))
+    }
+
+    private fun onAnswer(o: JSONObject) {
+        pc?.setRemoteDescription(object : Sdp() { override fun onSetSuccess() { scope.launch { remoteSet = true; flushIce() } } }, SessionDescription(SessionDescription.Type.ANSWER, o.optString("sdp")))
+    }
+
+    private fun onIce(o: JSONObject) {
+        val c = IceCandidate(o.optString("sdpMid"), o.optInt("sdpMLineIndex"), o.optString("candidate"))
+        val p = pc
+        if (remoteSet && p != null) p.addIceCandidate(c) else pendingIce.add(c)
+    }
+
+    private fun flushIce() { val p = pc ?: return; pendingIce.forEach { p.addIceCandidate(it) }; pendingIce.clear() }
+
+    private fun resetFlags() { CallNav.muted.value = false; CallNav.camOff.value = false; CallNav.remoteVideo.value = false; CallNav.localReady.value = false; CallNav.startedAt.value = 0L }
+
+    fun startCall(ctx: Context, did: String, name: String, video: Boolean) {
+        if (CallNav.state.value != "idle") return
+        init(ctx)
+        CallNav.peerDid.value = did; CallNav.peerName.value = name; CallNav.video.value = video; resetFlags()
+        CallNav.state.value = "outgoing"
+        scope.launch {
+            try {
+                val r = withContext(Dispatchers.IO) { Api.callStart(did, video) }
+                if (r.optBoolean("busy")) { toast("$name is on another call"); cleanup(); return@launch }
+                if (CallNav.state.value == "idle") return@launch
+                CallNav.callId = r.optString("callId")
+                ice = parseIce(r.optJSONArray("iceServers"))
+                startMedia(video); makePc()
+            } catch (e: Exception) { toast(niceErr(e, "Could not start the call.")); cleanup() }
+        }
+    }
+
+    fun accept() {
+        if (CallNav.state.value != "incoming") return
+        stopRing(); CallNav.state.value = "connecting"
+        scope.launch {
+            try {
+                val r = withContext(Dispatchers.IO) { Api.callSignal(CallNav.callId, "accept") }
+                ice = parseIce(r.optJSONArray("iceServers"))
+                startMedia(CallNav.video.value); makePc()
+            } catch (e: Exception) { toast(niceErr(e, "Could not answer.")); cleanup() }
+        }
+    }
+
+    fun reject() { send("reject"); cleanup() }
+    fun hangup() { send("end"); cleanup() }
+
+    fun onEvent(ctx: Context, e: JSONObject) {
+        val kind = e.optString("kind"); val id = e.optString("callId")
+        if (kind == "ring") {
+            if (CallNav.state.value != "idle") { scope.launch(Dispatchers.IO) { try { Api.callSignal(id, "busy") } catch (x: Exception) { } }; return }
+            init(ctx)
+            CallNav.callId = id; CallNav.peerDid.value = e.optString("from"); CallNav.peerName.value = e.optString("name"); CallNav.video.value = e.optBoolean("video")
+            resetFlags(); CallNav.state.value = "incoming"; startRing()
+            return
+        }
+        if (id.isEmpty() || id != CallNav.callId) return
+        val d = e.optJSONObject("data")
+        when (kind) {
+            "accept" -> { CallNav.state.value = "connecting"; if (pc != null) makeOffer() else wantOffer = true }
+            "offer" -> if (d != null) { if (pc != null) onOffer(d) else pendingOffer = d }
+            "answer" -> if (d != null) onAnswer(d)
+            "ice" -> if (d != null) onIce(d)
+            "reject" -> { toast("${CallNav.peerName.value} declined the call"); cleanup() }
+            "busy" -> { toast("${CallNav.peerName.value} is on another call"); cleanup() }
+            "missed" -> { toast("No answer"); cleanup() }
+            "end" -> { if (CallNav.state.value == "incoming") toast("Missed call from ${CallNav.peerName.value}"); cleanup() }
+        }
+    }
+
+    fun setMute(m: Boolean) { CallNav.muted.value = m; audioTrack?.setEnabled(!m) }
+    fun setCamOff(o: Boolean) { CallNav.camOff.value = o; localVideo?.setEnabled(!o) }
+    fun switchCam() { try { capturer?.switchCamera(null) } catch (e: Exception) { } }
+    @Suppress("DEPRECATION")
+    fun setSpeaker(on: Boolean) { CallNav.speaker.value = on; app?.let { (it.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isSpeakerphoneOn = on } }
+
+    private fun startRing() {
+        try { val c = app ?: return; ring = RingtoneManager.getRingtone(c, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)); ring?.play() } catch (e: Exception) { }
+    }
+    private fun stopRing() { try { ring?.stop() } catch (e: Exception) { }; ring = null }
+
+    @Suppress("DEPRECATION")
+    fun cleanup() {
+        stopRing()
+        try { capturer?.stopCapture() } catch (e: Exception) { }
+        try { capturer?.dispose() } catch (e: Exception) { }; capturer = null
+        try { pc?.close() } catch (e: Exception) { }
+        try { pc?.dispose() } catch (e: Exception) { }; pc = null
+        try { helper?.dispose() } catch (e: Exception) { }; helper = null
+        try { videoSrc?.dispose() } catch (e: Exception) { }; videoSrc = null
+        try { audioSrc?.dispose() } catch (e: Exception) { }; audioSrc = null
+        localVideo = null; audioTrack = null; remoteVideoTrack = null
+        remoteSet = false; pendingIce.clear(); wantOffer = false; pendingOffer = null
+        app?.let { (it.getSystemService(Context.AUDIO_SERVICE) as AudioManager).apply { mode = AudioManager.MODE_NORMAL; isSpeakerphoneOn = false } }
+        CallNav.callId = ""; CallNav.state.value = "idle"; resetFlags()
+    }
+}
+
+private fun hasPerms(ctx: Context, video: Boolean): Boolean =
+    (listOf(Manifest.permission.RECORD_AUDIO) + if (video) listOf(Manifest.permission.CAMERA) else emptyList()).all { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }
+private fun permsFor(video: Boolean) = (listOf(Manifest.permission.RECORD_AUDIO) + if (video) listOf(Manifest.permission.CAMERA) else emptyList()).toTypedArray()
+
+@Composable
+fun ChatCallButtons(did: String, name: String) {
+    val ctx = LocalContext.current
+    var wantVideo by remember { mutableStateOf(false) }
+    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r.values.all { it }) CallEngine.startCall(ctx, did, name, wantVideo) else Toast.makeText(ctx, "Allow the microphone and camera to call.", Toast.LENGTH_SHORT).show()
+    }
+    fun go(video: Boolean) { wantVideo = video; if (hasPerms(ctx, video)) CallEngine.startCall(ctx, did, name, video) else perm.launch(permsFor(video)) }
+    IconButton(onClick = { go(false) }) { MIcon(Icons.Rounded.Call, contentDescription = "Voice call", tint = Color.White) }
+    IconButton(onClick = { go(true) }) { MIcon(Icons.Rounded.Videocam, contentDescription = "Video call", tint = Color.White) }
+}
+
+@Composable
+fun CallHost() {
+    val ctx = LocalContext.current
+    LaunchedEffect(Unit) {
+        while (true) {
+            if (CallNav.state.value == "idle") AppFg.awaitOn()
+            try {
+                val evs = Api.callPoll()
+                for (i in 0 until evs.length()) evs.optJSONObject(i)?.let { CallEngine.onEvent(ctx, it) }
+            } catch (e: AuthException) { delay(10000) } catch (e: Exception) { delay(3000) }
+        }
+    }
+    if (CallNav.state.value != "idle") CallScreen()
+}
+
+@Composable
+private fun VideoView(remote: Boolean, modifier: Modifier) {
+    val egl = CallEngine.egl ?: return
+    val track = (if (remote) CallEngine.remoteVideoTrack else CallEngine.localVideo) ?: return
+    key(track) {
+        AndroidView(factory = { c ->
+            SurfaceViewRenderer(c).apply {
+                init(egl.eglBaseContext, null)
+                setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL)
+                setEnableHardwareScaler(true)
+                if (!remote) { setMirror(true); setZOrderMediaOverlay(true) }
+                track.addSink(this)
+            }
+        }, onRelease = { r -> try { track.removeSink(r) } catch (e: Exception) { }; r.release() }, modifier = modifier)
+    }
+}
+
+@Composable
+private fun CallBtn(icon: ImageVector, bg: Color, label: String, scale: Float = 1f, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
+        Box(Modifier.size(64.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape).background(bg).clickable { onClick() }, contentAlignment = Alignment.Center) {
+            MIcon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(28.dp))
+        }
+        Text(label, color = Color(0xCCFFFFFF), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun CallScreen() {
+    val ctx = LocalContext.current
+    val st = CallNav.state.value; val video = CallNav.video.value; val name = CallNav.peerName.value; val did = CallNav.peerDid.value
+    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r.values.all { it }) CallEngine.accept() else { Toast.makeText(ctx, "Allow the microphone and camera to answer.", Toast.LENGTH_SHORT).show(); CallEngine.reject() }
+    }
+    var secs by remember { mutableIntStateOf(0) }
+    LaunchedEffect(st) { while (CallNav.state.value == "active") { secs = ((System.currentTimeMillis() - CallNav.startedAt.value) / 1000).toInt(); delay(1000) } }
+    val tr = rememberInfiniteTransition(label = "call")
+    val pulse by tr.animateFloat(1f, 1.14f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse")
+    val glass = Color(0x33FFFFFF)
+    Dialog(onDismissRequest = { }, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1A1035), Color(0xFF0B1A2E), Color(0xFF05060F))))) {
+            val remoteOn = video && CallNav.remoteVideo.value && st == "active"
+            if (remoteOn) VideoView(true, Modifier.fillMaxSize())
+            Column(Modifier.fillMaxWidth().padding(top = 80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (!remoteOn) Box(Modifier.size(136.dp).graphicsLayer { val s = if (st == "active") 1f else pulse; scaleX = s; scaleY = s }.clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(4.dp)) { RealDp(did, name, 128.dp) }
+                Text(name, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp))
+                Text(when (st) {
+                    "outgoing" -> if (video) "Video calling\u2026" else "Calling\u2026"
+                    "incoming" -> if (video) "Incoming video call" else "Incoming voice call"
+                    "connecting" -> "Connecting\u2026"
+                    else -> "%d:%02d".format(secs / 60, secs % 60)
+                }, color = Color(0xCCFFFFFF), fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+            }
+            if (video && CallNav.localReady.value && !CallNav.camOff.value && st != "incoming")
+                VideoView(false, Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 16.dp).size(110.dp, 160.dp).clip(RoundedCornerShape(18.dp)))
+            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (st == "incoming") {
+                    CallBtn(Icons.Rounded.CallEnd, Color(0xFFEF4444), "Decline") { CallEngine.reject() }
+                    Spacer(Modifier.width(48.dp))
+                    CallBtn(if (video) Icons.Rounded.Videocam else Icons.Rounded.Call, Color(0xFF22C55E), "Accept", pulse) {
+                        if (hasPerms(ctx, video)) CallEngine.accept() else perm.launch(permsFor(video))
+                    }
+                } else {
+                    CallBtn(if (CallNav.muted.value) Icons.Rounded.MicOff else Icons.Rounded.Mic, if (CallNav.muted.value) Color(0xFF7C3AED) else glass, "Mute") { CallEngine.setMute(!CallNav.muted.value) }
+                    CallBtn(Icons.Rounded.VolumeUp, if (CallNav.speaker.value) Color(0xFF7C3AED) else glass, "Speaker") { CallEngine.setSpeaker(!CallNav.speaker.value) }
+                    if (video) {
+                        CallBtn(if (CallNav.camOff.value) Icons.Rounded.VideocamOff else Icons.Rounded.Videocam, if (CallNav.camOff.value) Color(0xFF7C3AED) else glass, "Camera") { CallEngine.setCamOff(!CallNav.camOff.value) }
+                        CallBtn(Icons.Rounded.Cameraswitch, glass, "Flip") { CallEngine.switchCam() }
+                    }
+                    CallBtn(Icons.Rounded.CallEnd, Color(0xFFEF4444), "End") { CallEngine.hangup() }
+                }
+            }
+        }
+    }
+}

@@ -290,6 +290,10 @@ object Api {
     suspend fun collabPosts(did: String): List<Post> = collabList(call("/api/collab/posts?did=" + enc(did)))
     /* MILAN-VANISH */
     suspend fun chatVanish(did: String, on: Boolean): ChatExtras = chatX(JSONObject(call("/api/chat/with/" + enc(did) + "/vanish", "POST", JSONObject().put("on", on))).optJSONObject("extras"))
+    /* MILAN-CALLS */
+    suspend fun callStart(to: String, video: Boolean): JSONObject = JSONObject(call("/api/calls/start", "POST", JSONObject().put("to", to).put("video", video)))
+    suspend fun callSignal(id: String, kind: String, data: JSONObject? = null): JSONObject = JSONObject(call("/api/calls/" + enc(id) + "/signal", "POST", JSONObject().put("kind", kind).apply { if (data != null) put("data", data) }))
+    suspend fun callPoll(): JSONArray = JSONObject(call("/api/calls/poll")).optJSONArray("events") ?: JSONArray()
     /* MILAN-PRIVACY-CONTROLS */
     private fun privCtl(o: JSONObject): PrivCtl {
         fun ppl(k: String) = (o.optJSONArray(k) ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("did") to it.optString("name") } }

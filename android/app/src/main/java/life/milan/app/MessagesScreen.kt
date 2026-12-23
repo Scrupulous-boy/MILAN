@@ -249,6 +249,7 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
                     Text(if (extras.vanishOn) " Vanish mode: seen messages disappear" else " Private chat", color = if (extras.vanishOn) Color(0xFFC4B5FD) else Color(0xFF86EFAC), fontSize = 11.sp)
                 }
             }
+            ChatCallButtons(did, name)
             VanishToggle(extras.vanishOn) { on -> scope.launch { try { extras = Api.chatVanish(did, on) } catch (ex: AuthException) { onAuthFail() } catch (ex: Exception) { err = niceErr(ex, "Could not change vanish mode.") } } }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
