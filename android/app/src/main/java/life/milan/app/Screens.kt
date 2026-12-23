@@ -1,5 +1,20 @@
 package life.milan.app
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import android.widget.Toast
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.Public
 
@@ -187,35 +202,99 @@ fun notifText(n: Notif): String {
 
 @Composable
 fun NotificationsScreen(onAuthFail: () -> Unit, onClose: () -> Unit) {
+    /* MILAN-FOLLOW-ACCEPT: premium notifications; a follow shows Accept, and accepting makes you friends */
     var list by remember { mutableStateOf<List<Notif>?>(null) }
+    var conn by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     LaunchedEffect(Unit) {
-        try { list = Api.notifications(); Api.readAll() } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { list = emptyList() }
+        try {
+            val seen = HashSet<String>()
+            list = Api.notifications().filter { !notifIsFollow(it) || seen.add(it.fromDid) }
+            try { conn = Api.connectionMap() } catch (e: AuthException) { throw e } catch (e: Exception) { }
+            try { Api.readAll() } catch (e: Exception) { }
+        } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { list = emptyList() }
     }
     Column(Modifier.fillMaxSize().milanBg()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-            Text("Notifications", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Column {
+                Text("Notifications", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Follows, likes, comments and friends", color = Muted, fontSize = 12.sp)
+            }
         }
         val l = list
         when {
             l == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Purple) }
-            l.isEmpty() -> Text("No notifications yet.", color = Muted, modifier = Modifier.padding(24.dp))
-            else -> LazyColumn {
-                items(l) { n ->
-                    Row(
-                        Modifier.fillMaxWidth().background(if (n.read) Color.Transparent else Color(0x147C3AED)).padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Avatar(n.fromDid, n.fromName, 46.dp)
-                        Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                            Text(notifText(n), color = Color.White, fontSize = 14.sp)
-                            Text(ago(n.createdAt), color = Muted, fontSize = 12.sp)
-                        }
-                        if (!n.read) Box(Modifier.size(9.dp).clip(CircleShape).background(Cyan))
-                    }
+            l.isEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Box(Modifier.size(84.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))), contentAlignment = Alignment.Center) { MIcon(Icons.Outlined.Notifications, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp)) }
+                Text("No notifications yet.", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp))
+                Text("When someone follows you, it shows here.", color = Muted, fontSize = 13.sp)
+            }
+            else -> LazyColumn(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                itemsIndexed(l, key = { _, n -> n.id }) { i, n ->
+                    NotifCard(n, i, conn[n.fromDid] ?: "none") { conn = conn + (n.fromDid to "friends") }
                 }
             }
         }
+    }
+}
+
+private fun notifIsFollow(n: Notif) = n.type == "follow" || n.type == "follow_request"
+
+@Composable
+private fun NotifCard(n: Notif, index: Int, status: String, onFriends: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val follow = notifIsFollow(n)
+    val friends = follow && status == "friends"
+    var busy by remember(n.id) { mutableStateOf(false) }
+    val enter = remember(n.id) { Animatable(0f) }
+    LaunchedEffect(n.id) { delay((index.coerceAtMost(12) * 45).toLong()); enter.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 260f)) }
+    val badge = remember(n.id) { Animatable(0f) }
+    LaunchedEffect(friends) { if (friends) badge.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 420f)) else badge.snapTo(0f) }
+    val glow by animateColorAsState(if (friends) Color(0x3322C55E) else if (!n.read) Color(0x267C3AED) else Color(0x0FFFFFFF), tween(500), label = "glow")
+    val edge by animateColorAsState(if (friends) Color(0x6622C55E) else Color(0x1FFFFFFF), tween(500), label = "edge")
+    val name = n.fromName.ifEmpty { "MILAN user" }
+    Row(Modifier.fillMaxWidth().graphicsLayer { alpha = enter.value.coerceIn(0f, 1f); translationY = (1f - enter.value) * 36.dp.toPx() }
+        .clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(glow, Color(0x0AFFFFFF)))).border(1.dp, edge, RoundedCornerShape(20.dp))
+        .clickable { TagNav.user.value = n.fromDid to name }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box {
+            Box(Modifier.size(50.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp)) { Avatar(n.fromDid, name, 46.dp) }
+            if (badge.value > 0.01f) Box(Modifier.align(Alignment.BottomEnd).size(20.dp).graphicsLayer { scaleX = badge.value; scaleY = badge.value }.clip(CircleShape).background(Color(0xFF22C55E)).border(2.dp, Color(0xFF0D1020), CircleShape), contentAlignment = Alignment.Center) {
+                MIcon(Icons.Rounded.Check, contentDescription = "Friends", tint = Color.White, modifier = Modifier.size(12.dp))
+            }
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            AnimatedContent(targetState = friends, transitionSpec = { (fadeIn(tween(300)) + slideInVertically { it / 2 }) togetherWith fadeOut(tween(200)) }, label = "notif") { fr ->
+                Column {
+                    if (follow) {
+                        Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(name) }; append(if (fr) " and you are now friends" else " started following you") }, color = Color.White, fontSize = 14.sp)
+                        if (fr) Text("Now you both are friends. You can share and message each other.", color = Color(0xFF86EFAC), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                    } else Text(notifText(n), color = Color.White, fontSize = 14.sp)
+                }
+            }
+            val tm = feedAgo(n.createdAt)
+            if (tm.isNotEmpty()) Text(tm, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
+        }
+        if (follow && !friends) {
+            Box(Modifier.clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(Purple, Color(0xFF06B6D4)))).clickable(enabled = !busy) {
+                busy = true
+                scope.launch {
+                    try { if (Api.acceptFollow(n.fromDid) == "friends") onFriends() }
+                    catch (e: Exception) { Toast.makeText(ctx, niceErr(e, "Could not accept."), Toast.LENGTH_SHORT).show() }
+                    busy = false
+                }
+            }.padding(horizontal = 14.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                else Row(verticalAlignment = Alignment.CenterVertically) {
+                    MIcon(Icons.Rounded.Check, contentDescription = "Accept", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Text(" Accept", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else if (friends) {
+            Box(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x2622C55E)).border(1.dp, Color(0x6622C55E), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Text("Friends", color = Color(0xFF86EFAC), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        } else if (!n.read) Box(Modifier.size(9.dp).clip(CircleShape).background(Cyan))
     }
 }
 

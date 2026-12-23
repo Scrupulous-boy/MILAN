@@ -159,8 +159,8 @@ object Api {
             Notif(
                 o.optString("id"), o.optString("type"), o.optString("text"),
                 f?.optString("did") ?: o.optString("from_did"), f?.optString("name") ?: "",
-                r != null && r != JSONObject.NULL && r.toString().isNotBlank() && r.toString() != "null",
-                o.optString("created_at")
+                o.optBoolean("read") || (r != null && r != JSONObject.NULL && r.toString().isNotBlank() && r.toString() != "null"),
+                o.optString("createdAt").ifEmpty { o.optString("created_at") }
             )
         }
     }
@@ -188,7 +188,10 @@ object Api {
     suspend fun insightBestTime(): JSONObject = JSONObject(call("/api/insights/best-time"))
     suspend fun insightAudience(): JSONObject = JSONObject(call("/api/insights/audience"))
     suspend fun view(id: String) { try { call("/api/posts/$id/view", "POST") } catch (e: Exception) { } }
-    suspend fun follow(did: String) { call("/api/follow", "POST", JSONObject().put("did", did)) }
+    suspend fun follow(did: String) {
+        call("/api/follow", "POST", JSONObject().put("did", did))
+        try { call("/api/connections", "POST", JSONObject().put("toDid", did)) } catch (e: AuthException) { throw e } catch (e: Exception) { }
+    }
     suspend fun unfollow(did: String) { call("/api/follow/" + enc(did), "DELETE") }
 
     suspend fun followStats(did: String): FollowStats {
@@ -220,6 +223,12 @@ object Api {
     private fun jstr(o: JSONObject, k: String): String = if (o.isNull(k)) "" else o.optString(k)
     private fun chatMsg(o: JSONObject) = ChatMsg(jstr(o, "messageId").ifEmpty { jstr(o, "id") }, jstr(o, "text"), jstr(o, "senderDid"), jstr(o, "sentAt"), jstr(o, "readAt"), o.optBoolean("deletedForEveryone"))
 
+    /* MILAN-FOLLOW-ACCEPT */
+    suspend fun connectionMap(): Map<String, String> {
+        val a = JSONObject(call("/api/connections/mine")).optJSONArray("items") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.associate { it.optString("did") to it.optString("status") }
+    }
+    suspend fun acceptFollow(did: String): String = JSONObject(call("/api/connections/accept", "POST", JSONObject().put("did", did))).optString("status")
     suspend fun msgRequest(did: String): String = JSONObject(call("/api/connections", "POST", JSONObject().put("toDid", did))).optString("status")
 
     suspend fun chatConversations(): List<Conv> {

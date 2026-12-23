@@ -177,6 +177,35 @@ app.post(["/connections/:id/approve", "/api/connections/:id/approve"], async fun
     res.json({ ok: true, status: "accepted" });
   } catch (e) { console.error(e); res.status(500).json({ error: "Could not accept." }); }
 });
+/* MILAN-FOLLOW-ACCEPT: a follow becomes a friend request; accepting it makes both people friends (chat and sharing open) */
+app.get("/api/connections/mine", async function (req, res) {
+  try {
+    var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var items = (await cnList(me.did)).map(function (c) {
+      var other = c.fromDid === me.did ? c.toDid : c.fromDid;
+      return { did: other, id: c.id, status: c.status === "accepted" ? "friends" : (c.fromDid === me.did ? "sent" : "received") };
+    });
+    res.set("Cache-Control", "no-store"); res.json({ items: items });
+  } catch (e) { console.error("connections mine:", e.message); res.status(500).json({ error: "Could not load friends." }); }
+});
+app.post("/api/connections/accept", async function (req, res) {
+  try {
+    var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var other = String((req.body || {}).did || "");
+    if (!SP_DID.test(other) || other === me.did) return res.status(400).json({ error: "Invalid DID" });
+    var id = cnId(me.did, other), now = Date.now(), c = await cnGet(me.did, id);
+    if (c && c.status === "accepted") return res.json({ status: "friends" });
+    if (!(c && c.toDid === me.did)) {
+      var [f] = await pool.execute("SELECT 1 AS x FROM follows WHERE follower = ? AND followee = ? LIMIT 1", [other, me.did]);
+      if (!f.length) return res.status(404).json({ error: "This person has not followed you." });
+    }
+    var rec = c || { id: id, fromDid: other, toDid: me.did, createdMs: now };
+    rec.status = "accepted"; rec.updatedMs = now;
+    if (!(await cnPut(rec))) return res.status(503).json({ error: "DWN not available." });
+    pushNotify(other, "follow_accepted", me.did, "/app.html#people");
+    res.json({ status: "friends" });
+  } catch (e) { console.error("connections accept:", e.message); res.status(500).json({ error: "Could not accept." }); }
+});
 app.post(["/connections/:id/reject", "/api/connections/:id/reject"], async function (req, res) {
   try {
     var me = await spMe(req);
