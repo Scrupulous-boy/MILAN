@@ -218,7 +218,7 @@ fun PostViewer(p: Post, canDelete: Boolean, onClose: () -> Unit, onDeleted: () -
     var confirm by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            when {
+            if (p.carousel.isNotEmpty()) SlidePager(p, Modifier.fillMaxSize()) else when {
                 p.isVideo -> {
                     val player = remember(p.id) { ExoPlayer.Builder(ctx).build().apply { setMediaItem(MediaItem.fromUri(Api.mediaUrl(p))); repeatMode = Player.REPEAT_MODE_ONE; prepare(); playWhenReady = true } }
                     DisposableEffect(p.id) { onDispose { player.release() } }

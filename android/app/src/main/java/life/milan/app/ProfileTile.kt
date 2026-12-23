@@ -64,7 +64,7 @@ fun ProfileTile(p: Post, onClick: () -> Unit) {
             else -> Text(p.text, color = Color.White, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp))
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0x99000000))))
-        if (p.isVideo || isYt) Box(
+        if (p.carousel.isNotEmpty()) CarouselBadge(Modifier.align(Alignment.TopEnd).padding(6.dp)) else if (p.isVideo || isYt) Box(
             Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(CircleShape).background(Color(0x66000000)),
             contentAlignment = Alignment.Center
         ) { MIcon(Icons.Rounded.PlayArrow, contentDescription = "Video", tint = Color.White, modifier = Modifier.size(16.dp)) }

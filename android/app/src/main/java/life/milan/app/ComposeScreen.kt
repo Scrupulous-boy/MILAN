@@ -117,9 +117,12 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
     var posted by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var msg by remember { mutableStateOf("") }
+    var extras by remember { mutableStateOf<List<SlidePick>>(emptyList()) }
     DisposableEffect(Unit) { TagPick.pending.value = emptyList(); onDispose { TagPick.pending.value = emptyList() } }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? ->
-        if (u == null) return@rememberLauncherForActivityResult
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked: List<Uri> ->
+        /* MILAN-CAROUSEL: up to 10 photos or videos; the first is the cover, the rest become slides */
+        val u = picked.firstOrNull() ?: return@rememberLauncherForActivityResult
+        extras = picked.drop(1).take(9).mapNotNull { x -> slideInfo(ctx, x) }
         val m = ctx.contentResolver.getType(u) ?: ""
         if (!m.startsWith("image/") && !m.startsWith("video/")) { msg = "Choose a photo or a video."; return@rememberLauncherForActivityResult }
         var n = "media"; var sz = 0L
@@ -146,7 +149,12 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                 val r = Api.createPost(text.trim(), if (isPublic) "public" else "private", if (u != null) mime else null, size, fname, story && u != null)
                 id = r.first
                 val up = r.second
-                if (u != null && up != null) Api.uploadMedia(ctx, up, u, mime, size) { progress = it }
+                val total = 1 + (if (story) 0 else extras.size)
+                if (u != null && up != null) Api.uploadMedia(ctx, up, u, mime, size) { progress = it / total }
+                if (u != null && !story) extras.forEachIndexed { k, s ->
+                    val r2 = Api.createPost("", if (isPublic) "public" else "private", s.mime, s.size, s.name, false, parent = id)
+                    r2.second?.let { up2 -> Api.uploadMedia(ctx, up2, s.uri, s.mime, s.size) { f -> progress = (k + 1 + f) / total } }
+                }
                 ok = true
             } catch (e: Exception) {
                 if (id.isNotEmpty() && u != null) { try { Api.deletePost(id) } catch (x: Exception) { } }
@@ -214,8 +222,8 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                                     contentAlignment = Alignment.Center
                                 ) { MIcon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp)) }
                                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                                    Text("Add a photo or video", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                    Text("From your gallery \u00b7 up to 500 MB", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                                    Text("Add photos or videos", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text("Up to 10 from your gallery \u00b7 500 MB each", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
                                 }
                                 Box(Modifier.size(32.dp).clip(CircleShape).background(Color(0x1FFFFFFF)).border(1.dp, Color(0x22FFFFFF), CircleShape), contentAlignment = Alignment.Center) {
                                     MIcon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -230,7 +238,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                             ) {
                                 MIcon(if (mime.startsWith("video/")) Icons.Rounded.Videocam else Icons.Rounded.Image, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text(if (mime.startsWith("video/")) "Video" else "Photo", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text((if (mime.startsWith("video/")) "Video" else "Photo") + (if (extras.isNotEmpty()) " + ${extras.size} more" else ""), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(
@@ -238,7 +246,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                                         .padding(horizontal = 12.dp, vertical = 6.dp)
                                 ) { Text("Change", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                                 Box(
-                                    Modifier.size(30.dp).clip(CircleShape).background(Color(0x99000000)).clickable(enabled = !busy) { uri = null; mime = ""; size = 0L; story = false },
+                                    Modifier.size(30.dp).clip(CircleShape).background(Color(0x99000000)).clickable(enabled = !busy) { uri = null; mime = ""; size = 0L; story = false; extras = emptyList() },
                                     contentAlignment = Alignment.Center
                                 ) { MIcon(Icons.Rounded.Close, contentDescription = "Remove", tint = Color.White, modifier = Modifier.size(16.dp)) }
                             }

@@ -20,10 +20,13 @@ const val BASE = "https://milanlife.in"
 
 class AuthException : Exception("Please sign in again.")
 
+/* MILAN-CAROUSEL: one slide of a post */
+data class Slide(val id: String, val mime: String, val url: String)
+
 data class Post(
     val id: String, val did: String, val name: String, val text: String, val accessMode: String,
     val mime: String, val mediaUrl: String, val likes: Int, val liked: Boolean, val comments: Int, val story: Boolean,
-    val songId: String = "", val songTitle: String = "", val songArtist: String = "", val mine: Boolean = false, val ytId: String = "", val ytTitle: String = "", val tags: List<String> = emptyList()
+    val songId: String = "", val songTitle: String = "", val songArtist: String = "", val mine: Boolean = false, val ytId: String = "", val ytTitle: String = "", val tags: List<String> = emptyList(), val carousel: List<Slide> = emptyList()
 ) {
     val isVideo get() = mime.startsWith("video/")
     val isImage get() = mime.startsWith("image/")
@@ -91,7 +94,7 @@ object Api {
             m?.optString("mime") ?: "", m?.optString("url") ?: "", p.optInt("likes"), p.optBoolean("liked"),
             p.optInt("comments"), p.optBoolean("story"),
             p.optJSONObject("song")?.optString("id") ?: "", p.optJSONObject("song")?.optString("title") ?: "", p.optJSONObject("song")?.optString("channel") ?: "", p.optBoolean("mine"), p.optJSONObject("youtube")?.optString("id") ?: "", p.optJSONObject("youtube")?.optString("title") ?: ""
-        ).copy(tags = tl)
+        ).copy(tags = tl, carousel = p.optJSONArray("carousel")?.let { ca -> (0 until ca.length()).mapNotNull { k -> ca.optJSONObject(k)?.let { s -> Slide(s.optString("id"), s.optString("mime"), s.optString("url")) } }.filter { it.id.isNotEmpty() && it.url.isNotEmpty() } } ?: emptyList())
     }
 
     fun mediaUrl(p: Post): String {
@@ -102,6 +105,9 @@ object Api {
     }
 
     fun avatarUrl(did: String) = "$BASE/api/social/avatar/" + enc(did) + "?v=" + DpNav.key()
+
+    /* MILAN-CAROUSEL: every slide of a post, the cover first */
+    fun slides(p: Post): List<Slide> = listOf(Slide(p.id, p.mime, mediaUrl(p))) + p.carousel.map { s -> Slide(s.id, s.mime, BASE + s.url + "?t=" + enc(token)) }
 
     suspend fun like(id: String): Pair<Boolean, Int> {
         val o = JSONObject(call("/api/posts/$id/like", "POST"))
@@ -246,8 +252,9 @@ object Api {
     suspend fun savePrivacy(o: JSONObject) { call("/api/settings/privacy", "PUT", o) }
     suspend fun saveNotifs(o: JSONObject) { call("/api/settings/notifications", "PUT", o) }
 
-    suspend fun createPost(text: String, mode: String, mime: String?, size: Long, name: String, story: Boolean): Pair<String, String?> {
+    suspend fun createPost(text: String, mode: String, mime: String?, size: Long, name: String, story: Boolean, parent: String = ""): Pair<String, String?> {
         val b = JSONObject().put("text", text).put("accessMode", mode)
+        if (parent.isNotEmpty()) b.put("parent", parent)
         SongPick.pending.value?.let { b.put("song", it.json()) }
         if (!story) TagPick.pending.value.takeIf { it.isNotEmpty() }?.let { t -> b.put("tags", JSONArray(t.map { x -> x.first })) }
         if (mime != null) b.put("media", JSONObject().put("mime", mime).put("size", size).put("name", name)).put("story", story)

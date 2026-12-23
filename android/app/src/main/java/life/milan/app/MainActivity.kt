@@ -341,7 +341,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                         onDoubleTap = { if (!liked) doLike() }
                     )
                 }) {
-                    if (p.mime.startsWith("image/")) AsyncImage(model = Api.mediaUrl(p), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) else if (p.ytId.isEmpty() && !p.id.startsWith("cv_")) AsyncImage(model = "https://milanlife.in/api/thumb/${p.id}.jpg", contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    if (p.mime.startsWith("image/")) { if (p.carousel.isNotEmpty()) SlidePager(p, Modifier.fillMaxSize()) else AsyncImage(model = Api.mediaUrl(p), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) } else if (p.ytId.isEmpty() && !p.id.startsWith("cv_")) AsyncImage(model = "https://milanlife.in/api/thumb/${p.id}.jpg", contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     if (p.ytId.isNotEmpty()) { YtFull(p.ytId, page == pager.currentPage, activeNow) } else if (page == pager.currentPage && !p.mime.startsWith("image/")) {
                         AndroidView(
                             factory = { c -> PlayerView(c).apply { useController = false; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; setShutterBackgroundColor(android.graphics.Color.TRANSPARENT); this.player = player } },
