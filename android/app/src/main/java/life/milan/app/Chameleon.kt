@@ -79,7 +79,12 @@ import kotlinx.coroutines.withContext
 data class ChamVisit(val id: String, val url: String, val title: String, val ms: Long)
 data class ChamNews(val id: String, val title: String, val source: String, val link: String, val img: Boolean)
 
-object ChameleonNav { val open = mutableStateOf(false) }
+object ChameleonNav {
+    val open = mutableStateOf(false)
+    /* MILAN-CHAT-LINKS: a link tapped in chat opens here in a new tab */
+    val pending = mutableStateOf("")
+    fun openUrl(u: String) { pending.value = u; open.value = true }
+}
 
 private val CAccent = Color(0xFF34D399)
 private val CDim = Color(0x99FFFFFF)
@@ -247,6 +252,10 @@ fun ChameleonScreen(onClose: () -> Unit) {
         }
     }
     var activeId by remember { mutableIntStateOf(tabs.last().id) }
+    LaunchedEffect(ChameleonNav.pending.value) {
+        val u = ChameleonNav.pending.value
+        if (u.startsWith("http")) { ChameleonNav.pending.value = ""; val t = ChamTab(seq[0]++, false, u); tabs.add(t); activeId = t.id }
+    }
     val active = tabs.firstOrNull { it.id == activeId } ?: tabs.first()
     var input by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf(false) }

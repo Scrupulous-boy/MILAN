@@ -328,7 +328,7 @@ fun Bubble(m: ChatMsg, mine: Boolean, peerName: String = "", peerDid: String = "
             if (replyText.isNotEmpty() && !m.deleted) ChatQuote(replyText)
             if (m.deleted) Text("This message was deleted", color = Muted, fontStyle = FontStyle.Italic, fontSize = 14.sp)
             else if (vo != null) VoicePlayer(vo.first, vo.second, vo.first.substringBefore("/"), if (mine) ChatMe.name.value else peerName)
-            else Text(m.text, color = Color.White, fontSize = 15.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
+            else ChatLinkText(m.text, mine)
             Row(Modifier.align(Alignment.End).padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (edited && !m.deleted) Text("Edited  ", color = Color(0xB3FFFFFF), fontSize = 10.sp, fontStyle = FontStyle.Italic)
                 Text(hhmm(m.sentAt), color = Color(0xB3FFFFFF), fontSize = 10.sp)
