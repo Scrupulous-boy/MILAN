@@ -295,7 +295,7 @@ object Api {
     suspend fun saveProfileExt(o: JSONObject): String = call("/api/profile/ext", "POST", o)
     suspend fun usernameCheck(u: String): String = call("/api/username/check?u=" + enc(u))
     /* MILAN-CALL-PUSH */
-    suspend fun fcmToken(t: String) { call("/api/fcm/token", "POST", JSONObject().put("token", t)) }
+    suspend fun fcmToken(t: String, k: String) { call("/api/fcm/token", "POST", JSONObject().put("token", t).put("key", k)) }
     /* MILAN-CALLS */
     suspend fun callStart(to: String, video: Boolean): JSONObject = JSONObject(call("/api/calls/start", "POST", JSONObject().put("to", to).put("video", video)))
     suspend fun callSignal(id: String, kind: String, data: JSONObject? = null): JSONObject = JSONObject(call("/api/calls/" + enc(id) + "/signal", "POST", JSONObject().put("kind", kind).apply { if (data != null) put("data", data) }))

@@ -586,7 +586,7 @@ function turnCreds(did) {
   return ice;
 }
 /* MILAN-CALL-PUSH: ring the phone through Firebase Cloud Messaging even when the app is closed */
-pool.query("CREATE TABLE IF NOT EXISTS fcm_tokens (token VARCHAR(255) PRIMARY KEY, did VARCHAR(120) NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, KEY k_did (did))").catch(function (e) { console.error("fcm_tokens table:", e.message); });
+pool.query("CREATE TABLE IF NOT EXISTS fcm_tokens (token VARCHAR(255) PRIMARY KEY, did VARCHAR(120) NOT NULL, ek CHAR(64) NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, KEY k_did (did))").catch(function (e) { console.error("fcm_tokens table:", e.message); });
 var fcmSa = null, fcmTok = null, fcmTokExp = 0;
 function fcmAccount() { if (fcmSa) return fcmSa; try { fcmSa = JSON.parse(fs.readFileSync("/etc/milan-fcm.json", "utf8")); } catch (e) { fcmSa = null; } return fcmSa; }
 function fcmHttps(host, path, headers, body) {
@@ -608,15 +608,21 @@ async function fcmAccess() {
   if (!r || r.status !== 200 || !r.body || !r.body.access_token) { console.error("fcm auth failed", r && r.status); return null; }
   fcmTok = r.body.access_token; fcmTokExp = Date.now() + (Number(r.body.expires_in) || 3600) * 1000; return fcmTok;
 }
+/* MILAN-PUSH-SEAL: call pushes are AES-256-GCM encrypted with a key only the phone and MILAN hold, so Google cannot read who is calling */
+function fcmSeal(hex, d) {
+  var iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", Buffer.from(hex, "hex"), iv);
+  var ct = Buffer.concat([c.update(JSON.stringify(d), "utf8"), c.final()]);
+  return { e: Buffer.concat([iv, ct, c.getAuthTag()]).toString("base64") };
+}
 async function fcmSend(did, data) {
   try {
     var sa = fcmAccount(); if (!sa) return;
-    var [rows] = await pool.execute("SELECT token FROM fcm_tokens WHERE did = ? ORDER BY updated_at DESC LIMIT 5", [did]);
+    var [rows] = await pool.execute("SELECT token, ek FROM fcm_tokens WHERE did = ? ORDER BY updated_at DESC LIMIT 5", [did]);
     if (!rows.length) return;
     var at = await fcmAccess(); if (!at) return;
     var d = {}; Object.keys(data).forEach(function (k) { d[k] = String(data[k]); });
     await Promise.all(rows.map(async function (row) {
-      var r = await fcmHttps("fcm.googleapis.com", "/v1/projects/" + sa.project_id + "/messages:send", { "Content-Type": "application/json", Authorization: "Bearer " + at }, { message: { token: row.token, data: d, android: { priority: "HIGH", ttl: "40s" } } });
+      var r = await fcmHttps("fcm.googleapis.com", "/v1/projects/" + sa.project_id + "/messages:send", { "Content-Type": "application/json", Authorization: "Bearer " + at }, { message: { token: row.token, data: row.ek ? fcmSeal(row.ek, d) : d, android: { priority: "HIGH", ttl: "40s" } } });
       if (r && r.status !== 200) console.error("fcm send refused", r.status, ((r.body || {}).error || {}).status || "", ((r.body || {}).error || {}).message || "");
       if (r && (r.status === 404 || (r.status === 400 && /registration token|UNREGISTERED/i.test(JSON.stringify(r.body || {}))))) await pool.execute("DELETE FROM fcm_tokens WHERE token = ?", [row.token]);
     }));
@@ -626,7 +632,8 @@ app.post("/api/fcm/token", async function (req, res) {
   var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
   var t = String((req.body || {}).token || "");
   if (!/^[\w:\-.]{20,255}$/.test(t)) return res.status(400).json({ error: "Invalid token." });
-  try { await pool.execute("INSERT INTO fcm_tokens (token, did) VALUES (?, ?) ON DUPLICATE KEY UPDATE did = VALUES(did), updated_at = CURRENT_TIMESTAMP", [t, me.did]); res.json({ ok: true }); }
+  var pk = String((req.body || {}).key || ""); if (!/^[0-9a-f]{64}$/.test(pk)) pk = null;
+  try { await pool.execute("INSERT INTO fcm_tokens (token, did, ek) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE did = VALUES(did), ek = COALESCE(VALUES(ek), ek), updated_at = CURRENT_TIMESTAMP", [t, me.did, pk]); res.json({ ok: true }); }
   catch (e) { console.error("fcm token:", e.message); res.status(500).json({ error: "Could not save." }); }
 });
 /* MILAN-CALL-LOG: every call leaves an entry in the chat; a missed call also notifies the person who was called */
@@ -641,7 +648,6 @@ async function callLog(c, outcome, secs) {
   } catch (e) { console.error("call log:", e.message); }
 }
 function callMissed(c) {
-  pool.execute("INSERT INTO notifications (to_did, from_did, type, post_id, text, uk) VALUES (?,?,?,?,?,?)", [c.to, c.from, "missed_call", null, c.video ? "video" : "voice", null]).catch(function (e) { console.error("missed call notification:", e.message); });
   fcmSend(c.to, { type: "missed_call", name: c.name || "MILAN user", video: c.video ? "true" : "false" });
 }
 app.get("/api/calls/ice", async function (req, res) {

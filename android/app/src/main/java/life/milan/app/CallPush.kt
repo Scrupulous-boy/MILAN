@@ -40,7 +40,7 @@ object CallPush {
     fun saveToken(ctx: Context, t: String) {
         ctx.getSharedPreferences("milan_push", Context.MODE_PRIVATE).edit().putString("fcm", t).apply()
         if (Api.token.isEmpty()) return
-        io.launch { try { Api.fcmToken(t) } catch (e: Exception) { } }
+        io.launch { try { Api.fcmToken(t, pushKey(ctx)) } catch (e: Exception) { } }
     }
 
     private fun channel(ctx: Context) {
@@ -54,6 +54,30 @@ object CallPush {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         nm.createNotificationChannel(ch)
+    }
+
+    /* MILAN-PUSH-SEAL: this phone's own AES-256 key; pushes arrive encrypted and are opened here */
+    private fun pushKey(ctx: Context): String {
+        val p = ctx.getSharedPreferences("milan_push", Context.MODE_PRIVATE)
+        val old = p.getString("ek", null)
+        if (old != null && old.length == 64) return old
+        val b = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        val k = b.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        p.edit().putString("ek", k).apply()
+        return k
+    }
+
+    fun open(ctx: Context, data: Map<String, String>): Map<String, String> {
+        val e = data["e"] ?: return data
+        return try {
+            val k = pushKey(ctx)
+            val key = ByteArray(32) { i -> k.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
+            val raw = android.util.Base64.decode(e, android.util.Base64.DEFAULT)
+            val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.GCMParameterSpec(128, raw, 0, 12))
+            val o = JSONObject(String(c.doFinal(raw, 12, raw.size - 12), Charsets.UTF_8))
+            o.keys().asSequence().associateWith { o.optString(it) }
+        } catch (x: Exception) { emptyMap() }
     }
 
     fun showIncoming(ctx: Context, id: String, from: String, name: String, video: Boolean) {
@@ -122,7 +146,7 @@ object CallPush {
 class MilanFcmService : FirebaseMessagingService() {
     override fun onNewToken(token: String) { CallPush.saveToken(applicationContext, token) }
     override fun onMessageReceived(m: RemoteMessage) {
-        val d = m.data
+        val d = CallPush.open(applicationContext, m.data)
         when (d["type"]) {
             "call" -> { val id = d["callId"] ?: return; CallPush.showIncoming(applicationContext, id, d["caller"] ?: "", d["name"] ?: "MILAN", d["video"] == "true") }
             "call_end" -> CallPush.cancel(applicationContext)
