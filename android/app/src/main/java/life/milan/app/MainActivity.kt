@@ -1,5 +1,6 @@
 package life.milan.app
 
+import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.CompositionLocalProvider
 
 import androidx.compose.ui.unit.Density
@@ -203,7 +204,9 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
             if (tab != 1 && !ChameleonNav.open.value) MilanTopBar(unread, onHeart = { clearOverlays(); notifOpen = true; unread = 0 }, onMenu = { scope.launch { drawer.open() } })
             if (tab == 0 && !notifOpen && !settingsOpen && !ChameleonNav.open.value) StoriesRow(me, onAuthFail)
             Box(Modifier.weight(1f).fillMaxWidth().pullToRefresh(isRefreshing = globalBusy, state = globalPull, enabled = globalPullOn, onRefresh = { globalHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); globalBusy = true })) {
-                key(remember { intArrayOf(0) }.also { if (tab <= 1) it[0] = tab }[0]) { ReelsScreen(active = !GamesNav.open.value && tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value && !AiNav.open.value && !NotifPrefs.open.value && !TravelNav.open.value && !MusicNav.open.value && !ChameleonNav.open.value && !VerifyNav.open.value && !StoryNav.open.value, showHeader = false, onAuthFail = onAuthFail) }
+                val reelMode = remember { intArrayOf(0) }.also { if (tab <= 1) it[0] = tab }[0]
+                val reelActive = !GamesNav.open.value && tab <= 1 && !notifOpen && !settingsOpen && !drawer.isOpen && openUser == null && !StorageNav.open.value && !AiNav.open.value && !NotifPrefs.open.value && !TravelNav.open.value && !MusicNav.open.value && !ChameleonNav.open.value && !VerifyNav.open.value && !StoryNav.open.value
+                key(reelMode) { if (reelMode == 0) HomeFeed(active = reelActive, onAuthFail = onAuthFail) else ReelsScreen(active = reelActive, showHeader = false, onAuthFail = onAuthFail) }
                 AnimatedContent(targetState = tab, modifier = Modifier.fillMaxSize(), transitionSpec = { milanScreenSpec(initialState, targetState) }, label = "tabs") { t ->
                     androidx.compose.runtime.key(RefreshNav.tick.intValue) { when (t) {
                         2 -> MessagesScreen(onAuthFail)
@@ -380,7 +383,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                         IconButton(onClick = {
                             val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Watch this MILAN Reel: https://milanlife.in/r/${p.id}")
                             ctx.startActivity(Intent.createChooser(i, "Share"))
-                        }) { MIcon(Icons.Outlined.Share, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(28.dp)) }
+                        }) { MIcon(Icons.Outlined.Send, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(28.dp).rotate(-25f)) }
                         if (!p.id.startsWith("cv_") && !p.mine && p.accessMode == "public") RepostButton(p, small = showHeader)
                         if (!p.id.startsWith("cv_")) { Spacer(Modifier.height(10.dp)); ReelSaveButton(p.id) }
                         Spacer(Modifier.height(10.dp))
