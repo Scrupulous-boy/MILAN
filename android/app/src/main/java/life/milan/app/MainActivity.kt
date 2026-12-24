@@ -219,21 +219,21 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 }
                 MilanOverlay(settingsOpen) { androidx.compose.runtime.key(RefreshNav.tick.intValue) { SettingsScreen(onAuthFail, onLogout) { settingsOpen = false } } }
                 MilanOverlay(StorageNav.open.value) { androidx.compose.runtime.key(RefreshNav.tick.intValue) { StorageScreen(onAuthFail) { StorageNav.open.value = false } } }
-                if (NotifPrefs.open.value) NotifPrefsScreen(onOpenList = { NotifPrefs.open.value = false; notifOpen = true }) { NotifPrefs.open.value = false }
+                MilanOverlay(NotifPrefs.open.value) { NotifPrefsScreen(onOpenList = { NotifPrefs.open.value = false; notifOpen = true }) { NotifPrefs.open.value = false } }
                 MilanClockDriver()
-                if (AiNav.open.value) MilanAiScreen(onAuthFail) { AiNav.open.value = false }
-                if (TravelNav.open.value) TravelAgentScreen(onAuthFail) { TravelNav.open.value = false }
-                if (MarketsNav.open.value) MarketsScreen(onAuthFail) { MarketsNav.open.value = false }
-                if (MusicNav.open.value) MilanMusicScreen { MusicNav.open.value = false }
-                if (GamesNav.open.value) MilanGamesScreen { GamesNav.open.value = false }
-                if (VerifyNav.open.value) VerifyScreen(onAuthFail) { VerifyNav.open.value = false }
+                MilanOverlay(AiNav.open.value) { MilanAiScreen(onAuthFail) { AiNav.open.value = false } }
+                MilanOverlay(TravelNav.open.value) { TravelAgentScreen(onAuthFail) { TravelNav.open.value = false } }
+                MilanOverlay(MarketsNav.open.value) { MarketsScreen(onAuthFail) { MarketsNav.open.value = false } }
+                MilanOverlay(MusicNav.open.value) { MilanMusicScreen { MusicNav.open.value = false } }
+                MilanOverlay(GamesNav.open.value) { MilanGamesScreen { GamesNav.open.value = false } }
+                MilanOverlay(VerifyNav.open.value) { VerifyScreen(onAuthFail) { VerifyNav.open.value = false } }
                 StorageAlert()
                 SongSheet()
                 if (!StoryNav.open.value) MiniPlayer()
                 AiToolSheet()
                 MilanOverlay(notifOpen) { androidx.compose.runtime.key(RefreshNav.tick.intValue) { NotificationsScreen(onAuthFail) { notifOpen = false } } }
                 openUser?.let { (d, n) -> androidx.compose.runtime.key(RefreshNav.tick.intValue) { ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } } }
-                if (ChameleonNav.open.value) ChameleonScreen { ChameleonNav.open.value = false }
+                MilanOverlay(ChameleonNav.open.value) { ChameleonScreen { ChameleonNav.open.value = false } }
                 PullToRefreshDefaults.Indicator(state = globalPull, isRefreshing = globalBusy, modifier = Modifier.align(Alignment.TopCenter), containerColor = MT.c(0xFF1A1530), color = MT.c(0xFF22D3EE))
             }
             if (!ChameleonNav.open.value) MilanBottomBar(tab, me) { tab = it; clearOverlays() }

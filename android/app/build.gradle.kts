@@ -12,7 +12,7 @@ android {
         minSdk = 24
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         targetSdk = 34
-        versionCode = 150
+        versionCode = 151
         versionName = "1.40.27"
     }
     signingConfigs {
@@ -42,6 +42,7 @@ android {
 }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.09.00"))
+    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.2")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
