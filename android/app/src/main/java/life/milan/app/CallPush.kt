@@ -148,7 +148,7 @@ class MilanFcmService : FirebaseMessagingService() {
     override fun onMessageReceived(m: RemoteMessage) {
         val d = CallPush.open(applicationContext, m.data)
         when (d["type"]) {
-            "call" -> { val id = d["callId"] ?: return; CallPush.showIncoming(applicationContext, id, d["caller"] ?: "", d["name"] ?: "MILAN", d["video"] == "true") }
+            "call" -> { val id = d["callId"] ?: return; CallPush.showIncoming(applicationContext, id, d["caller"] ?: "", d["name"] ?: "MILAN", d["video"] == "true"); if (Api.token.isNotEmpty()) CoroutineScope(Dispatchers.IO).launch { try { Api.callSignal(id, "ringing") } catch (e: Exception) { } } }
             "call_end" -> CallPush.cancel(applicationContext)
             "missed_call" -> CallPush.showMissed(applicationContext, d["name"] ?: "MILAN", d["video"] == "true")
         }

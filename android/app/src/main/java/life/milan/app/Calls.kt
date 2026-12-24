@@ -119,6 +119,7 @@ object CallNav {
     val route = mutableStateOf("earpiece"); val btName = mutableStateOf(""); val btAvail = mutableStateOf(false)
     val sharing = mutableStateOf(false); val needCam = mutableStateOf(false)
     val ipProtected = mutableStateOf(false)
+    val ringing = mutableStateOf(false)
 }
 
 object CallEngine {
@@ -269,7 +270,7 @@ object CallEngine {
 
     private fun flushIce() { val p = pc ?: return; pendingIce.forEach { p.addIceCandidate(it) }; pendingIce.clear() }
 
-    private fun resetFlags() { CallNav.muted.value = false; CallNav.camOff.value = false; CallNav.remoteVideo.value = false; CallNav.localReady.value = false; CallNav.startedAt.value = 0L }
+    private fun resetFlags() { CallNav.ringing.value = false; CallNav.muted.value = false; CallNav.camOff.value = false; CallNav.remoteVideo.value = false; CallNav.localReady.value = false; CallNav.startedAt.value = 0L }
 
     fun startCall(ctx: Context, did: String, name: String, video: Boolean) {
         if (CallNav.state.value != "idle") return
@@ -310,7 +311,7 @@ object CallEngine {
             if (CallNav.state.value != "idle") { scope.launch(Dispatchers.IO) { try { Api.callSignal(id, "busy") } catch (x: Exception) { } }; return }
             init(ctx)
             CallNav.callId = id; CallNav.peerDid.value = e.optString("from"); CallNav.peerName.value = e.optString("name"); CallNav.video.value = e.optBoolean("video")
-            resetFlags(); CallNav.state.value = "incoming"; startRing()
+            resetFlags(); CallNav.state.value = "incoming"; startRing(); send("ringing")
             return
         }
         if (id.isEmpty() || id != CallNav.callId) return
@@ -319,6 +320,7 @@ object CallEngine {
             "accept" -> { CallNav.state.value = "connecting"; if (pc != null) makeOffer() else wantOffer = true }
             "offer" -> if (d != null) { if (pc != null) onOffer(d) else pendingOffer = d }
             "answer" -> if (d != null) onAnswer(d)
+            "ringing" -> if (CallNav.state.value == "outgoing") CallNav.ringing.value = true
             "ice" -> if (d != null) onIce(d)
             "reject" -> { toast("${CallNav.peerName.value} declined the call"); cleanup() }
             "busy" -> { toast("${CallNav.peerName.value} is on another call"); cleanup() }
@@ -491,7 +493,7 @@ fun CallHost() {
     LaunchedEffect(Unit) { CallPush.register(ctx) }
     CallPermissions()
     LaunchedEffect(CallNav.state.value, CallNav.video.value, CallNav.speaker.value) { CallEngine.updateProximity() }
-    LaunchedEffect(CallNav.state.value) { if (CallNav.state.value == "outgoing") CallRingback.start() else CallRingback.stop() }
+    LaunchedEffect(CallNav.state.value, CallNav.ringing.value) { if (CallNav.state.value == "outgoing" && CallNav.ringing.value) CallRingback.start() else CallRingback.stop() }
     LaunchedEffect(Unit) {
         while (true) {
             if (CallNav.state.value == "idle") AppFg.awaitOn()
@@ -559,7 +561,7 @@ private fun CallScreen() {
     var more by remember { mutableStateOf(false) }
     val sharing = CallNav.sharing.value
     val status = when (st) {
-        "outgoing" -> if (video) "Video calling\u2026" else "Calling\u2026"
+        "outgoing" -> if (CallNav.ringing.value) "Ringing\u2026" else if (video) "Video calling\u2026" else "Calling\u2026"
         "incoming" -> if (video) "Incoming video call" else "Incoming voice call"
         "connecting" -> "Connecting\u2026"
         else -> "End-to-end encrypted \u00b7 " + (if (CallNav.ipProtected.value) "IP protected \u00b7 " else "") + (if (secs >= 3600) "%d:%02d:%02d".format(secs / 3600, secs % 3600 / 60, secs % 60) else "%d:%02d".format(secs / 60, secs % 60))
@@ -665,7 +667,7 @@ private fun CallMini() {
     val remoteOn = video && CallNav.remoteVideo.value && st == "active"
     var secs by remember { mutableIntStateOf(0) }
     LaunchedEffect(st) { while (CallNav.state.value == "active") { secs = ((System.currentTimeMillis() - CallNav.startedAt.value) / 1000).toInt(); delay(1000) } }
-    val label = when (st) { "active" -> "%d:%02d".format(secs / 60, secs % 60); "outgoing" -> "Calling\u2026"; else -> "Connecting\u2026" }
+    val label = when (st) { "active" -> "%d:%02d".format(secs / 60, secs % 60); "outgoing" -> if (CallNav.ringing.value) "Ringing\u2026" else "Calling\u2026"; else -> "Connecting\u2026" }
     val wPx = with(dens) { (if (remoteOn) 120.dp else 236.dp).roundToPx() }
     val hPx = with(dens) { (if (remoteOn) 172.dp else 64.dp).roundToPx() }
     val maxX = maxOf(0, with(dens) { conf.screenWidthDp.dp.roundToPx() } - wPx)

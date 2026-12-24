@@ -561,7 +561,7 @@ app.post(["/chat/with/:did/vanish", "/api/chat/with/:did/vanish"], async functio
 });
 /* MILAN-CALLS: voice and video call signalling by long-poll, plus short-lived TURN credentials for WebRTC */
 var callQ = new Map(), callWait = new Map(), calls = new Map();
-var CALL_KINDS = ["accept", "reject", "end", "busy", "offer", "answer", "ice"];
+var CALL_KINDS = ["ringing", "accept", "reject", "end", "busy", "offer", "answer", "ice"];
 function callPush(did, ev) {
   var q = callQ.get(did) || []; q.push(Object.assign({ at: Date.now() }, ev)); callQ.set(did, q.slice(-60));
   var w = callWait.get(did); if (w) { callWait.delete(did); w.forEach(function (fn) { try { fn(); } catch (e) {} }); }
@@ -677,7 +677,7 @@ app.post("/api/calls/:id/signal", async function (req, res) {
     if (CALL_KINDS.indexOf(kind) < 0) return res.status(400).json({ error: "Unknown call event." });
     var data = b.data && typeof b.data === "object" ? b.data : null;
     if (data && JSON.stringify(data).length > 20000) return res.status(413).json({ error: "Call data too large." });
-    if ((kind === "accept" || kind === "reject" || kind === "busy") && c.to !== me.did) return res.status(403).json({ error: "Only the person being called can answer." });
+    if ((kind === "accept" || kind === "reject" || kind === "busy" || kind === "ringing") && c.to !== me.did) return res.status(403).json({ error: "Only the person being called can answer." });
     var other = c.from === me.did ? c.to : c.from;
     if (kind === "accept") { c.state = "active"; c.at = Date.now(); }
     if (kind === "end" && c.from === me.did && c.state === "ringing") fcmSend(c.to, { type: "call_end", callId: id });
