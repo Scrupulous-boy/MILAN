@@ -291,6 +291,9 @@ object Api {
     /* MILAN-VANISH */
     suspend fun chatVanish(did: String, on: Boolean): ChatExtras = chatX(JSONObject(call("/api/chat/with/" + enc(did) + "/vanish", "POST", JSONObject().put("on", on))).optJSONObject("extras"))
     /* MILAN-MARKETS */
+    suspend fun marketsStocks(extra: String): String = call("/api/markets/stocks?extra=" + enc(extra))
+    suspend fun marketsStock(sym: String, ex: String, range: String): String = call("/api/markets/stock?sym=" + enc(sym) + "&ex=" + enc(ex) + "&range=" + enc(range))
+    suspend fun marketsSearch(q: String): String = call("/api/markets/search?q=" + enc(q))
     suspend fun marketsCrypto(): String = call("/api/markets/crypto")
     suspend fun marketsPortfolio(): String = call("/api/markets/portfolio")
     suspend fun saveMarketsPortfolio(o: JSONObject): String = call("/api/markets/portfolio", "POST", o)

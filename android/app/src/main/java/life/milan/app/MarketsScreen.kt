@@ -1,5 +1,9 @@
 package life.milan.app
 
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -101,7 +105,7 @@ fun MarketsScreen(onAuthFail: () -> Unit, onClose: () -> Unit) {
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
             Column(Modifier.weight(1f)) {
                 Text("Markets", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Crypto prices read directly from Chainlink on Ethereum", color = MK_MUTED, fontSize = 11.sp, maxLines = 1)
+                Text("Crypto on-chain via Chainlink. Shares via licensed market data.", color = MK_MUTED, fontSize = 11.sp, maxLines = 1)
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -116,7 +120,7 @@ fun MarketsScreen(onAuthFail: () -> Unit, onClose: () -> Unit) {
             when (tab) {
                 0 -> CryptoTab(coins, err, watch, onStar = { s -> save(if (s in watch) watch - s else watch + s, holds) }, onAdd = { addFor = it })
                 1 -> PortfolioTab(coins, holds, pfLoaded, onRemove = { h -> save(watch, holds - h) }, onAdd = { tab = 0 })
-                else -> StocksTab()
+                else -> StocksTab(watch, onStar = { s -> save(if (s in watch) watch - s else watch + s, holds) }, onAuthFail = onAuthFail)
             }
         }
         Text("For information only. Not investment advice. MILAN is not a broker." + (if (updated.isNotEmpty()) "  Updated " + updated.take(16).replace("T", " ") + " UTC" else ""),
@@ -245,14 +249,214 @@ private fun PortfolioTab(coins: List<Coin>?, holds: List<Holding>, loaded: Boole
     }
 }
 
+data class StockQ(val key: String, val sym: String, val name: String, val exchange: String, val currency: String, val price: Double, val change: Double,
+                  val open: Double, val high: Double, val low: Double, val prev: Double, val volume: Double, val w52l: Double, val w52h: Double)
+data class StockHit(val sym: String, val name: String, val exchange: String, val country: String)
+
+private val US_EX = setOf("NASDAQ", "NYSE", "NYSE ARCA", "NYSE AMERICAN", "AMEX", "CBOE", "BATS", "OTC")
+private fun stockEx(exchange: String): String = if (exchange.uppercase() in US_EX) "" else exchange.uppercase().replace(" ", "")
+private fun dnum(o: JSONObject, k: String): Double = if (o.isNull(k)) Double.NaN else o.optDouble(k, Double.NaN)
+private fun parseQ(x: JSONObject): StockQ = StockQ(x.optString("key"), x.optString("sym"), x.optString("name"), x.optString("exchange"), x.optString("currency"),
+    dnum(x, "price"), dnum(x, "change"), dnum(x, "open"), dnum(x, "high"), dnum(x, "low"), dnum(x, "prev"), dnum(x, "volume"), dnum(x, "w52low"), dnum(x, "w52high"))
+private fun money(v: Double, cur: String): String {
+    if (v.isNaN()) return "-"
+    val n = String.format(Locale.US, "%,.2f", v)
+    return when (cur) { "USD" -> "$" + n; "INR" -> "\u20B9" + n; "" -> n; else -> "$n $cur" }
+}
+private fun mkCompact(v: Double): String = when {
+    v.isNaN() -> "-"; v >= 1e12 -> String.format(Locale.US, "%.2fT", v / 1e12); v >= 1e9 -> String.format(Locale.US, "%.2fB", v / 1e9)
+    v >= 1e6 -> String.format(Locale.US, "%.2fM", v / 1e6); v >= 1e3 -> String.format(Locale.US, "%.1fK", v / 1e3); else -> String.format(Locale.US, "%.0f", v)
+}
+
 @Composable
-private fun StocksTab() {
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MK_CARD).padding(18.dp)) {
-            Text("Indian and US shares are coming next", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("NIFTY 50, Sensex and the largest US companies will appear here once MILAN's licensed market data source is connected. Your stock watchlist will live in your own DWN, just like crypto.",
-                color = MK_MUTED, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+private fun StocksTab(watch: List<String>, onStar: (String) -> Unit, onAuthFail: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var list by remember { mutableStateOf<List<StockQ>?>(null) }
+    var note by remember { mutableStateOf("") }
+    var q by remember { mutableStateOf("") }
+    var hits by remember { mutableStateOf<List<StockHit>?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val extra = watch.filter { it.startsWith("S:") }.map { it.removePrefix("S:") }.joinToString(",")
+    LaunchedEffect(extra) {
+        while (true) {
+            try {
+                val o = JSONObject(Api.marketsStocks(extra)); val a = o.optJSONArray("items") ?: JSONArray()
+                list = (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { parseQ(it) } }; note = o.optString("note")
+            } catch (e: AuthException) { onAuthFail(); break } catch (e: Exception) { if (list == null) note = "Could not load shares." }
+            delay(60000)
         }
+    }
+    fun search() {
+        val s = q.trim(); if (s.isEmpty()) { hits = null; return }
+        searching = true
+        scope.launch {
+            try {
+                val o = JSONObject(Api.marketsSearch(s)); val a = o.optJSONArray("items") ?: JSONArray()
+                hits = (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { StockHit(it.optString("sym"), it.optString("name"), it.optString("exchange"), it.optString("country")) } }
+            } catch (e: Exception) { hits = emptyList() }
+            searching = false
+        }
+    }
+    val l = list
+    val moving = (l ?: emptyList()).filter { !it.change.isNaN() }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(value = q, onValueChange = { q = it.take(30) }, placeholder = { Text("Search HCL, TCS, Tesla\u2026") }, singleLine = true, modifier = Modifier.weight(1f))
+                TextButton(onClick = { search() }) { Text("Search", color = Color(0xFF60A5FA), fontWeight = FontWeight.Bold) }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        val h = hits
+        if (h != null) {
+            if (searching) item { CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), color = Color.White, strokeWidth = 2.dp) }
+            else if (h.isEmpty()) item { Text("No companies found.", color = MK_MUTED, modifier = Modifier.padding(vertical = 8.dp)) }
+            items(h, key = { "h:" + it.sym + ":" + it.exchange }) { hit ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(MK_CARD).clickable { open = hit.sym to stockEx(hit.exchange) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(hit.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(hit.sym + " \u00b7 " + hit.exchange + (if (hit.country.isNotEmpty()) " \u00b7 " + hit.country else ""), color = MK_MUTED, fontSize = 12.sp)
+                    }
+                }
+            }
+            item { TextButton(onClick = { hits = null; q = "" }) { Text("Close search", color = MK_MUTED) } }
+        }
+        if (moving.size >= 4) item {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                StockMovers("Top gainers", moving.sortedByDescending { it.change }.take(3), Modifier.weight(1f)); Spacer(Modifier.width(10.dp))
+                StockMovers("Top losers", moving.sortedBy { it.change }.take(3), Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        if (note.isNotEmpty()) item { Text(note, color = MK_MUTED, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)) }
+        if (l == null) item { Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) } }
+        else items(l.sortedWith(compareByDescending<StockQ> { ("S:" + it.key) in watch }), key = { "s:" + it.key }) { s ->
+            val col = if (s.change.isNaN()) MK_MUTED else if (s.change >= 0) MK_UP else MK_DOWN
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(MK_CARD).clickable { open = s.sym to (if (s.key.contains(":")) s.key.substringAfter(":") else "") }.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(s.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(s.sym + " \u00b7 " + s.exchange, color = MK_MUTED, fontSize = 12.sp)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(money(s.price, s.currency), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (s.change.isNaN()) "-" else pct(s.change), color = col, fontSize = 12.sp)
+                }
+                Box(Modifier.padding(start = 4.dp).size(34.dp).clip(CircleShape).clickable { onStar("S:" + s.key) }, contentAlignment = Alignment.Center) {
+                    val st = ("S:" + s.key) in watch
+                    MIcon(if (st) Icons.Rounded.Star else Icons.Rounded.StarBorder, contentDescription = "Watchlist", tint = if (st) Color(0xFFFACC15) else MK_MUTED, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+        item { Text("US shares are live on MILAN's current market data plan. Shares on NSE and BSE arrive with the upgraded plan. Your watchlist is saved only in your own DWN.", color = Color(0x66FFFFFF), fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp)) }
+    }
+    open?.let { (sym, ex) ->
+        val key = if (ex.isEmpty()) sym else "$sym:$ex"
+        StockDetail(sym, ex, ("S:" + key) in watch, onStar = { onStar("S:" + key) }) { open = null }
+    }
+}
+
+@Composable
+private fun StockMovers(title: String, list: List<StockQ>, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(MK_CARD).padding(12.dp)) {
+        Text(title, color = MK_MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        list.forEach { s ->
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                Text(s.sym, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(pct(s.change), color = if (s.change >= 0) MK_UP else MK_DOWN, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StockDetail(sym: String, ex: String, starred: Boolean, onStar: () -> Unit, onClose: () -> Unit) {
+    var range by remember { mutableStateOf("1M") }
+    var q by remember { mutableStateOf<StockQ?>(null) }
+    var pts by remember { mutableStateOf<List<Double>>(emptyList()) }
+    var span by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(true) }
+    LaunchedEffect(range) {
+        busy = true
+        try {
+            val o = JSONObject(Api.marketsStock(sym, ex, range))
+            if (o.has("error")) err = o.optString("message").ifEmpty { "This share is not available right now." }
+            else {
+                err = ""; o.optJSONObject("quote")?.let { q = parseQ(it) }
+                val a = o.optJSONArray("points") ?: JSONArray(); pts = (0 until a.length()).map { a.optDouble(it) }
+                span = if (o.optString("from").isNotEmpty()) o.optString("from").take(16) + "  \u2192  " + o.optString("to").take(16) else ""
+                if (pts.isEmpty() && o.optBoolean("busy")) err = "The chart is loading. Try this range again in a minute."
+            }
+        } catch (e: Exception) { err = "Could not load this share." }
+        busy = false
+    }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(MK_BG).verticalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
+                Column(Modifier.weight(1f)) {
+                    Text(q?.name ?: sym, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(sym + (q?.exchange?.let { " \u00b7 $it" } ?: (if (ex.isNotEmpty()) " \u00b7 $ex" else "")), color = MK_MUTED, fontSize = 12.sp)
+                }
+                Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onStar), contentAlignment = Alignment.Center) {
+                    MIcon(if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, contentDescription = "Watchlist", tint = if (starred) Color(0xFFFACC15) else Color.White)
+                }
+            }
+            val qq = q
+            val col = if (qq == null || qq.change.isNaN()) MK_MUTED else if (qq.change >= 0) MK_UP else MK_DOWN
+            if (qq != null) Column(Modifier.padding(horizontal = 18.dp)) {
+                Text(money(qq.price, qq.currency), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                if (!qq.change.isNaN()) Text(pct(qq.change) + " today", color = col, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                listOf("1D", "1W", "1M", "1Y", "5Y").forEach { r ->
+                    Box(Modifier.padding(end = 8.dp).clip(RoundedCornerShape(16.dp)).background(if (range == r) Color.White else Color(0x1FFFFFFF)).clickable { range = r }.padding(horizontal = 14.dp, vertical = 7.dp)) {
+                        Text(r, color = if (range == r) Color(0xFF111827) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(230.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                if (busy) CircularProgressIndicator(color = Color.White)
+                else if (pts.size >= 2) BigChart(pts, if (pts.last() >= pts.first()) MK_UP else MK_DOWN, Modifier.fillMaxSize())
+                else Text(if (err.isNotEmpty()) err else "No chart for this range yet.", color = MK_MUTED, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
+            }
+            if (span.isNotEmpty()) Text(span, color = Color(0x66FFFFFF), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
+            if (qq != null) Column(Modifier.padding(16.dp).clip(RoundedCornerShape(16.dp)).background(MK_CARD).padding(14.dp)) {
+                StatRow("Open", money(qq.open, qq.currency), "Prev close", money(qq.prev, qq.currency))
+                StatRow("Day high", money(qq.high, qq.currency), "Day low", money(qq.low, qq.currency))
+                StatRow("52W high", money(qq.w52h, qq.currency), "52W low", money(qq.w52l, qq.currency))
+                StatRow("Volume", mkCompact(qq.volume), "Currency", qq.currency.ifEmpty { "-" })
+            }
+            if (err.isNotEmpty() && qq == null) Text(err, color = MK_MUTED, fontSize = 14.sp, modifier = Modifier.padding(18.dp))
+            Text("For information only. Not investment advice. MILAN is not a broker.", color = Color(0x66FFFFFF), fontSize = 10.sp, modifier = Modifier.padding(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun StatRow(l1: String, v1: String, l2: String, v2: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Column(Modifier.weight(1f)) { Text(l1, color = MK_MUTED, fontSize = 12.sp); Text(v1, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        Column(Modifier.weight(1f)) { Text(l2, color = MK_MUTED, fontSize = 12.sp); Text(v2, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+    }
+}
+
+@Composable
+private fun BigChart(p: List<Double>, color: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        if (p.size < 2) return@Canvas
+        val mn = p.min(); val mx = p.max(); val r = if (mx - mn == 0.0) 1.0 else mx - mn
+        val line = Path(); val fill = Path()
+        p.forEachIndexed { i, v ->
+            val x = size.width * i / (p.size - 1)
+            val y = (size.height * 0.92f * (1 - (v - mn) / r)).toFloat() + size.height * 0.04f
+            if (i == 0) { line.moveTo(x, y); fill.moveTo(x, size.height); fill.lineTo(x, y) } else { line.lineTo(x, y); fill.lineTo(x, y) }
+        }
+        fill.lineTo(size.width, size.height); fill.close()
+        drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.35f), Color.Transparent)))
+        drawPath(line, color, style = Stroke(width = 2.5.dp.toPx()))
     }
 }
 
