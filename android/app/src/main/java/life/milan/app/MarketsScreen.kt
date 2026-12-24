@@ -251,7 +251,7 @@ private fun PortfolioTab(coins: List<Coin>?, holds: List<Holding>, loaded: Boole
 
 data class StockQ(val key: String, val sym: String, val name: String, val exchange: String, val currency: String, val price: Double, val change: Double,
                   val open: Double, val high: Double, val low: Double, val prev: Double, val volume: Double, val w52l: Double, val w52h: Double)
-data class StockHit(val sym: String, val name: String, val exchange: String, val country: String)
+data class StockHit(val sym: String, val name: String, val exchange: String, val country: String, val locked: Boolean = false)
 
 private val US_EX = setOf("NASDAQ", "NYSE", "NYSE ARCA", "NYSE AMERICAN", "AMEX", "CBOE", "BATS", "OTC")
 private fun stockEx(exchange: String): String = if (exchange.uppercase() in US_EX) "" else exchange.uppercase().replace(" ", "")
@@ -293,7 +293,7 @@ private fun StocksTab(watch: List<String>, onStar: (String) -> Unit, onAuthFail:
         scope.launch {
             try {
                 val o = JSONObject(Api.marketsSearch(s)); val a = o.optJSONArray("items") ?: JSONArray()
-                hits = (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { StockHit(it.optString("sym"), it.optString("name"), it.optString("exchange"), it.optString("country")) } }
+                hits = (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { StockHit(it.optString("sym"), it.optString("name"), it.optString("exchange"), it.optString("country"), locked = it.optBoolean("locked")) } }
             } catch (e: Exception) { hits = emptyList() }
             searching = false
         }
@@ -313,10 +313,11 @@ private fun StocksTab(watch: List<String>, onStar: (String) -> Unit, onAuthFail:
             if (searching) item { CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), color = Color.White, strokeWidth = 2.dp) }
             else if (h.isEmpty()) item { Text("No companies found.", color = MK_MUTED, modifier = Modifier.padding(vertical = 8.dp)) }
             items(h, key = { "h:" + it.sym + ":" + it.exchange }) { hit ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(MK_CARD).clickable { open = hit.sym to stockEx(hit.exchange) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(MK_CARD).clickable(enabled = !hit.locked) { open = hit.sym to stockEx(hit.exchange) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(hit.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(hit.sym + " \u00b7 " + hit.exchange + (if (hit.country.isNotEmpty()) " \u00b7 " + hit.country else ""), color = MK_MUTED, fontSize = 12.sp)
+                        if (hit.locked) Text("Available with MILAN's upgraded market data plan", color = Color(0xFFFBBF24), fontSize = 11.sp)
                     }
                 }
             }

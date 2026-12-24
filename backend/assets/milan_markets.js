@@ -251,15 +251,23 @@ module.exports = function (app, ctx) {
     }
     res.json({ quote: qc && qc.v ? Object.assign({ key: k }, qc.v) : null, points: cc ? cc.pts : [], from: cc ? cc.from : "", to: cc ? cc.to : "", busy: !cc || !(qc && qc.v) });
   });
+  /* MILAN-SEARCH-PLAN: every search result carries the data plan it needs. MILAN's own plan is read from the provider (free call,
+     hourly), so a share that the current plan cannot serve is marked instead of spinning, and unlocks by itself after an upgrade. */
+  var PLAN_RANK = { basic: 0, grow: 1, pro: 2, ultra: 3, enterprise: 4 }, myPlan = { t: 0, v: "basic" };
+  function planNow() {
+    if (Date.now() - myPlan.t > 3600000) { myPlan.t = Date.now(); td("/api_usage").then(function (u) { if (u && u.plan_category) myPlan.v = String(u.plan_category).toLowerCase(); }).catch(function () { }); }
+    return myPlan.v;
+  }
+  function planOk(need) { var n = PLAN_RANK[String(need || "basic").toLowerCase()]; if (n == null) return true; var m = PLAN_RANK[planNow()]; return n <= (m == null ? 0 : m); }
   app.get("/api/markets/search", async function (req, res) {
     var me = await ctx().spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
     res.set("Cache-Control", "no-store");
     var q = String(req.query.q || "").trim().slice(0, 30); if (!q) return res.json({ items: [] });
     var ck = q.toLowerCase(), c = scache[ck];
     if (!c || Date.now() - c.t > 86400000) {
-      var d = await td("/symbol_search?symbol=" + encodeURIComponent(q) + "&outputsize=20");
-      if (d && Array.isArray(d.data)) c = scache[ck] = { t: Date.now(), v: d.data.map(function (x) { return { sym: x.symbol, name: x.instrument_name, exchange: x.exchange, country: x.country, currency: x.currency, type: x.instrument_type }; }) };
+      var d = await td("/symbol_search?symbol=" + encodeURIComponent(q) + "&outputsize=30&show_plan=true");
+      if (d && Array.isArray(d.data)) c = scache[ck] = { t: Date.now(), v: d.data.map(function (x) { return { sym: x.symbol, name: x.instrument_name, exchange: x.exchange, country: x.country, currency: x.currency, type: x.instrument_type, need: (x.access && x.access.plan) || "" }; }) };
     }
-    res.json({ items: c ? c.v : [] });
+    res.json({ items: c ? c.v.map(function (x) { return Object.assign({ locked: !planOk(x.need) }, x); }).sort(function (a, b) { return (a.locked ? 1 : 0) - (b.locked ? 1 : 0); }) : [] });
   });
 };
