@@ -136,7 +136,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
     var globalBusy by remember { mutableStateOf(false) }
     val globalPull = rememberPullToRefreshState()
     val globalHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val globalPullOn = !GamesNav.open.value && !AiNav.open.value && !ChameleonNav.open.value && !TravelNav.open.value && !MusicNav.open.value && !VerifyNav.open.value
+    val globalPullOn = !GamesNav.open.value && !AiNav.open.value && !ChameleonNav.open.value && !TravelNav.open.value && !MarketsNav.open.value && !MusicNav.open.value && !VerifyNav.open.value
     LaunchedEffect(globalBusy) {
         if (globalBusy) {
             FeedNav.refresh.intValue++; RefreshNav.tick.intValue++
@@ -180,6 +180,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 "settings" -> { go(tab); settingsOpen = true }
                 "storage" -> { go(tab); StorageNav.open.value = true }
                 "ai" -> { go(tab); AiNav.open.value = true }
+                "markets" -> { go(tab); MarketsNav.open.value = true }
                 "travel" -> { go(tab); TravelNav.open.value = true }
                 "music" -> { go(tab); MusicNav.open.value = true }
                 "chameleon" -> { go(tab); ChameleonNav.open.value = true }
@@ -221,6 +222,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 MilanClockDriver()
                 if (AiNav.open.value) MilanAiScreen(onAuthFail) { AiNav.open.value = false }
                 if (TravelNav.open.value) TravelAgentScreen(onAuthFail) { TravelNav.open.value = false }
+                if (MarketsNav.open.value) MarketsScreen(onAuthFail) { MarketsNav.open.value = false }
                 if (MusicNav.open.value) MilanMusicScreen { MusicNav.open.value = false }
                 if (GamesNav.open.value) MilanGamesScreen { GamesNav.open.value = false }
                 if (VerifyNav.open.value) VerifyScreen(onAuthFail) { VerifyNav.open.value = false }

@@ -39,6 +39,7 @@ app.use(function (req, res, next) {
 
 require("./ai-routes")(app, express);
 app.use(express.json(Object.assign({verify:function(q,s,b){q.rawBody=b}},{ limit: "10mb" })));
+try { require("./milan_markets.js")(app, function () { return { spMe: spMe, pfRecord: pfRecord }; }); } catch (e) { console.error("markets module:", e.message); }
 try { require("./milan_notify.js")(app, function () { return { pool: pool, jwt: jwt, secret: JWT_SECRET }; }); } catch (e) { console.error("MILAN notify disabled:", e && e.message); }
 try { require("./milan_speed.js")(app); } catch (e) { console.error("MILAN speed disabled:", e && e.message); }
 try { require("./milan_views.js")(app, function () { return { pool: pool, jwt: jwt, secret: JWT_SECRET }; }); } catch (e) { console.error("MILAN views disabled:", e && e.message); }
