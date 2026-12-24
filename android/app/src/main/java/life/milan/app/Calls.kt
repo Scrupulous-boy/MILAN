@@ -1,5 +1,13 @@
 package life.milan.app
 
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.border
@@ -604,7 +612,11 @@ private fun CallScreen() {
             } else {
                 val route = CallNav.route.value
                 val camOn = video && !CallNav.camOff.value && CallEngine.hasCamera()
-                Column(Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = 22.dp).fillMaxWidth().clip(RoundedCornerShape(32.dp))
+                var pOpen by remember { mutableStateOf(true) }
+                Column(Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = 22.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    CallPanelHandle(pOpen) { pOpen = !pOpen }
+                    AnimatedVisibility(visible = pOpen, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))
                     .background(Color(0xE6141826)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(32.dp)).padding(vertical = 18.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         PanelBtn(callRouteIcon(route), CallAudio.label(), active = route != "earpiece") { CallAudio.next() }
@@ -623,8 +635,24 @@ private fun CallScreen() {
                         PanelBtn(Icons.Rounded.CallEnd, "End", danger = true) { CallEngine.hangup() }
                     }
                 }
+                    }
+                }
             }
         }
+    }
+}
+
+/* MILAN-CALL-PANEL-HANDLE: a small handle above the call controls. Tap it or drag it down to slide the controls away and see
+   the other person's video full screen; tap it or drag it up to bring them back. The arrow turns to show which way it goes. */
+@Composable
+private fun CallPanelHandle(open: Boolean, onToggle: () -> Unit) {
+    var acc by remember { mutableStateOf(0f) }
+    val rot by animateFloatAsState(if (open) 0f else 180f, label = "handle")
+    Box(Modifier.padding(bottom = 8.dp).size(width = 58.dp, height = 28.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x99141826)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(14.dp))
+        .clickable(onClickLabel = if (open) "Hide call controls" else "Show call controls") { onToggle() }
+        .pointerInput(open) { detectVerticalDragGestures(onDragStart = { acc = 0f }, onDragEnd = { if ((open && acc > 24f) || (!open && acc < -24f)) onToggle() }) { _, d -> acc += d } },
+        contentAlignment = Alignment.Center) {
+        MIcon(Icons.Rounded.KeyboardArrowDown, contentDescription = if (open) "Hide call controls" else "Show call controls", tint = Color.White, modifier = Modifier.size(24.dp).rotate(rot))
     }
 }
 
