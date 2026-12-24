@@ -379,17 +379,25 @@ private fun StockDetail(sym: String, ex: String, starred: Boolean, onStar: () ->
     var err by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(true) }
     LaunchedEffect(range) {
-        busy = true
-        try {
-            val o = JSONObject(Api.marketsStock(sym, ex, range))
-            if (o.has("error")) err = o.optString("message").ifEmpty { "This share is not available right now." }
-            else {
-                err = ""; o.optJSONObject("quote")?.let { q = parseQ(it) }
-                val a = o.optJSONArray("points") ?: JSONArray(); pts = (0 until a.length()).map { a.optDouble(it) }
-                span = if (o.optString("from").isNotEmpty()) o.optString("from").take(16) + "  \u2192  " + o.optString("to").take(16) else ""
-                if (pts.isEmpty() && o.optBoolean("busy")) err = "The chart is loading. Try this range again in a minute."
-            }
-        } catch (e: Exception) { err = "Could not load this share." }
+        busy = true; err = ""; pts = emptyList(); span = ""
+        var tries = 0
+        while (true) {
+            var again = false
+            try {
+                val o = JSONObject(Api.marketsStock(sym, ex, range))
+                if (o.has("error")) err = o.optString("message").ifEmpty { "This share is not available right now." }
+                else {
+                    o.optJSONObject("quote")?.let { q = parseQ(it) }
+                    val a = o.optJSONArray("points") ?: JSONArray(); val p = (0 until a.length()).map { a.optDouble(it) }.filter { !it.isNaN() }
+                    if (p.size >= 2) { pts = p; span = if (o.optString("from").isNotEmpty()) o.optString("from").take(16) + "  \u2192  " + o.optString("to").take(16) else "" }
+                    again = o.optBoolean("busy", p.size < 2)
+                }
+            } catch (e: Exception) { if (tries >= 2) err = "Could not load this share."; again = tries < 2 }
+            tries++
+            if (!again || tries >= 8) break
+            delay(8000)
+        }
+        if (pts.size < 2 && err.isEmpty()) err = "The chart could not load right now. Please try again in a moment."
         busy = false
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {

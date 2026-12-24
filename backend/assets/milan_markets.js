@@ -133,20 +133,44 @@ module.exports = function (app, ctx) {
   });
 
   /* MILAN-STOCKS: shares through a licensed market data API (Twelve Data). The key stays on the server and phones never contact the provider,
-     so no provider learns which shares a user follows. One shared cache keeps usage inside the plan's per-minute and daily limits. */
+     so no provider learns which shares a user follows. One shared cache keeps usage inside the plan's per-minute and daily limits.
+     MILAN-STOCKS-ROBUST: credits are reserved for charts, requests wait for the next minute instead of failing, transient provider
+     errors are never cached, daily-interval charts are cached for hours, and the 1M charts of the main list are warmed in the background. */
   var TD = "api.twelvedata.com";
   function tdKey() { try { return require("fs").readFileSync("/etc/milan-market.key", "utf8").trim(); } catch (e) { return ""; } }
   var DEFAULT = ["AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "TSLA", "NFLX", "AMD", "INTC", "ORCL", "IBM", "ADBE", "CRM", "UBER", "DIS"];
-  var RANGES = { "1D": ["5min", 80, 10], "1W": ["1h", 40, 30], "1M": ["1day", 23, 30], "1Y": ["1day", 253, 120], "5Y": ["1week", 261, 720] };
-  var QTTL = 45 * 60000, qcache = {}, scache = {}, ccache = {}, credits = 8, creditAt = Date.now();
-  function spend(n) { var now = Date.now(); if (now - creditAt >= 60000) { credits = 8; creditAt = now; } if (credits < n) return false; credits -= n; return true; }
+  var RANGES = { "1D": ["5min", 80, 10], "1W": ["1h", 40, 60], "1M": ["1day", 23, 360], "1Y": ["1day", 253, 360], "5Y": ["1week", 261, 1440] };
+  var qcache = {}, scache = {}, ccache = {};
+  var MIN_CAP = 8, DAY_CAP = 790, BG_DAY_CAP = 650, RESERVE = 2;
+  var credits = MIN_CAP, creditAt = Date.now(), dayKey = "", dayUsed = 0;
+  function refill() {
+    var now = Date.now(); if (now - creditAt >= 60000) { credits = MIN_CAP; creditAt = now; }
+    var d = new Date().toISOString().slice(0, 10); if (d !== dayKey) { dayKey = d; dayUsed = 0; }
+  }
+  function avail(bg) { refill(); return Math.max(0, Math.min(credits - (bg ? RESERVE : 0), (bg ? BG_DAY_CAP : DAY_CAP) - dayUsed)); }
+  function spend(n, bg) { if (avail(bg) < n) return false; credits -= n; dayUsed += n; return true; }
+  async function waitSpend(n, maxMs) {
+    var end = Date.now() + maxMs;
+    while (true) {
+      if (spend(n, false)) return true;
+      var wait = Math.min(creditAt + 60000 - Date.now() + 300, end - Date.now());
+      if (wait <= 0) return false;
+      await new Promise(function (ok) { setTimeout(ok, wait); });
+    }
+  }
+  function usOpen() { var d = new Date(), wd = d.getUTCDay(), m = d.getUTCHours() * 60 + d.getUTCMinutes(); return wd >= 1 && wd <= 5 && m >= 13 * 60 + 30 && m < 21 * 60 + 15; }
+  function qttl(k) { return k.indexOf(":") >= 0 ? 30 * 60000 : (usOpen() ? 20 * 60000 : 180 * 60000); }
   function td(path) {
     return new Promise(function (resolve) {
       var k = tdKey(); if (!k) return resolve({ status: "error", code: 503, message: "Market data is not configured." });
       var done = false; function fin(v) { if (!done) { done = true; resolve(v); } }
       var rq = https.get({ host: TD, path: path + (path.indexOf("?") >= 0 ? "&" : "?") + "apikey=" + encodeURIComponent(k), timeout: 15000 }, function (rs) {
         var b = ""; rs.setEncoding("utf8"); rs.on("data", function (c) { b += c; });
-        rs.on("end", function () { var j = null; try { j = JSON.parse(b); } catch (e) { } fin(j || { status: "error", code: 502, message: "Bad answer" }); });
+        rs.on("end", function () {
+          var j = null; try { j = JSON.parse(b); } catch (e) { }
+          if (j && j.status === "error") { if (j.code === 429) credits = 0; if (j.code !== 404) console.error("stocks: provider", j.code, String(j.message || "").slice(0, 120)); }
+          fin(j || { status: "error", code: 502, message: "Bad answer" });
+        });
       });
       rq.on("timeout", function () { rq.destroy(); fin({ status: "error", code: 504, message: "Timeout" }); });
       rq.on("error", function () { fin({ status: "error", code: 502, message: "Network" }); });
@@ -158,21 +182,46 @@ module.exports = function (app, ctx) {
     return { sym: d.symbol, name: d.name, exchange: d.exchange, currency: d.currency, price: Number(d.close), open: Number(d.open), high: Number(d.high), low: Number(d.low),
       prev: Number(d.previous_close), change: Number(d.percent_change), volume: Number(d.volume), w52low: Number(w.low), w52high: Number(w.high), at: d.datetime };
   }
-  function put(k, d) { var o = qOut(d); qcache[k] = { t: Date.now(), v: o, err: o ? null : String((d && d.message) || "unavailable"), code: d && d.code }; }
+  function put(k, d) {
+    if (!d) return;
+    var o = qOut(d);
+    if (!o && (d.code === 429 || d.code >= 500)) return;
+    qcache[k] = { t: Date.now(), v: o, err: o ? null : String(d.message || "unavailable"), code: d.code };
+  }
   function isPlan(c) { return !!(c && !c.v && /plan|upgrad/i.test(c.err || "")); }
-  async function quotes(keys) {
-    var now = Date.now(), need = keys.filter(function (k) { var c = qcache[k]; return !c || now - c.t > QTTL; });
+  async function quotes(keys, bg) {
+    var now = Date.now();
+    var need = keys.filter(function (k) { var c = qcache[k]; if (!c) return true; return now - c.t > (isPlan(c) ? 6 * 3600000 : qttl(k)); });
     var plain = need.filter(function (k) { return k.indexOf(":") < 0; }), exk = need.filter(function (k) { return k.indexOf(":") >= 0; });
-    for (var i = 0; i < plain.length; i += 8) {
-      var chunk = plain.slice(i, i + 8); if (!spend(chunk.length)) return;
+    while (plain.length) {
+      var take = Math.min(8, plain.length, bg ? avail(true) : 8);
+      if (take < 1) return;
+      if (bg ? !spend(take, true) : !(await waitSpend(take, 15000))) return;
+      var chunk = plain.splice(0, take);
       var r = await td("/quote?symbol=" + chunk.map(encodeURIComponent).join(","));
-      chunk.forEach(function (k) { put(k, chunk.length === 1 ? r : (r && r[k])); });
+      chunk.forEach(function (k) { put(k, chunk.length === 1 || (r && r.status === "error") ? r : (r && r[k])); });
     }
     for (var j = 0; j < exk.length; j++) {
-      if (!spend(1)) return;
+      if (bg ? !spend(1, true) : !(await waitSpend(1, 15000))) return;
       var p = exk[j].split(":"); put(exk[j], await td("/quote?symbol=" + encodeURIComponent(p[0]) + "&exchange=" + encodeURIComponent(p[1])));
     }
   }
+  async function chart(sym, ex, rg) {
+    var R = RANGES[rg];
+    var d = await td("/time_series?symbol=" + encodeURIComponent(sym) + (ex ? "&exchange=" + encodeURIComponent(ex) : "") + "&interval=" + R[0] + "&outputsize=" + R[1]);
+    if (d && Array.isArray(d.values) && d.values.length) {
+      var v = d.values.slice().reverse();
+      return ccache[(ex ? sym + ":" + ex : sym) + "|" + rg] = { t: Date.now(), pts: v.map(function (x) { return Number(x.close); }).filter(function (x) { return isFinite(x); }), from: v[0].datetime, to: v[v.length - 1].datetime };
+    }
+    return null;
+  }
+  setInterval(async function () {
+    try {
+      if (!tdKey()) return;
+      var k = DEFAULT.find(function (s) { var c = ccache[s + "|1M"]; return !c || Date.now() - c.t > RANGES["1M"][2] * 60000; });
+      if (k && spend(1, true)) await chart(k, "", "1M");
+    } catch (e) { }
+  }, 75000);
   var KEY_RE = /^[A-Z0-9.\-]{1,15}(:[A-Z]{2,10})?$/;
   app.get("/api/markets/stocks", async function (req, res) {
     var me = await ctx().spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
@@ -180,11 +229,11 @@ module.exports = function (app, ctx) {
     if (!tdKey()) return res.json({ items: [], note: "Shares are not configured yet." });
     var extra = String(req.query.extra || "").toUpperCase().split(",").map(function (s) { return s.trim(); }).filter(function (s) { return KEY_RE.test(s); }).slice(0, 20);
     var keys = DEFAULT.concat(extra.filter(function (k, i, a) { return DEFAULT.indexOf(k) < 0 && a.indexOf(k) === i; }));
-    try { await quotes(keys); } catch (e) { console.error("stocks:", e.message); }
-    var items = [], plan = false;
-    keys.forEach(function (k) { var c = qcache[k]; if (c && c.v) items.push(Object.assign({ key: k }, c.v)); else if (isPlan(c)) plan = true; });
+    try { await quotes(keys, true); } catch (e) { console.error("stocks:", e.message); }
+    var items = [], plan = 0;
+    keys.forEach(function (k) { var c = qcache[k]; if (c && c.v) items.push(Object.assign({ key: k }, c.v)); else if (isPlan(c)) plan++; });
     res.json({ items: items, source: "Licensed market data (Twelve Data)",
-      note: (plan ? "Shares on NSE and BSE arrive with MILAN's upgraded market data plan. " : "") + (items.length < keys.length - (plan ? 1 : 0) ? "More shares are loading, they appear within a minute." : "") });
+      note: (plan ? "Shares on NSE and BSE arrive with MILAN's upgraded market data plan. " : "") + (items.length + plan < keys.length ? "More shares are loading, they appear within a minute." : "") });
   });
   app.get("/api/markets/stock", async function (req, res) {
     var me = await ctx().spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
@@ -192,16 +241,15 @@ module.exports = function (app, ctx) {
     var sym = String(req.query.sym || "").toUpperCase(), ex = String(req.query.ex || "").toUpperCase(), rg = RANGES[String(req.query.range || "")] ? String(req.query.range) : "1M";
     if (!/^[A-Z0-9.\-]{1,15}$/.test(sym) || (ex && !/^[A-Z]{2,10}$/.test(ex))) return res.status(400).json({ error: "bad", message: "Invalid symbol." });
     var k = ex ? sym + ":" + ex : sym;
-    try { await quotes([k]); } catch (e) { console.error("stock:", e.message); }
+    try { await quotes([k], false); } catch (e) { console.error("stock:", e.message); }
     var qc = qcache[k];
     if (isPlan(qc)) return res.json({ error: "plan", message: "Shares on this exchange arrive with MILAN's upgraded market data plan. Coming soon." });
     if (qc && !qc.v) return res.json({ error: "unavailable", message: "This share is not available right now." });
     var ck = k + "|" + rg, cc = ccache[ck], R = RANGES[rg];
-    if ((!cc || Date.now() - cc.t > R[2] * 60000) && spend(1)) {
-      var d = await td("/time_series?symbol=" + encodeURIComponent(sym) + (ex ? "&exchange=" + encodeURIComponent(ex) : "") + "&interval=" + R[0] + "&outputsize=" + R[1]);
-      if (d && Array.isArray(d.values)) { var v = d.values.slice().reverse(); cc = ccache[ck] = { t: Date.now(), pts: v.map(function (x) { return Number(x.close); }), from: v.length ? v[0].datetime : "", to: v.length ? v[v.length - 1].datetime : "" }; }
+    if (!cc || Date.now() - cc.t > R[2] * 60000) {
+      try { if (await waitSpend(1, 20000)) { var fresh = await chart(sym, ex, rg); if (fresh) cc = fresh; } } catch (e) { console.error("stock chart:", e.message); }
     }
-    res.json({ quote: qc && qc.v ? Object.assign({ key: k }, qc.v) : null, points: cc ? cc.pts : [], from: cc ? cc.from : "", to: cc ? cc.to : "", busy: !cc });
+    res.json({ quote: qc && qc.v ? Object.assign({ key: k }, qc.v) : null, points: cc ? cc.pts : [], from: cc ? cc.from : "", to: cc ? cc.to : "", busy: !cc || !(qc && qc.v) });
   });
   app.get("/api/markets/search", async function (req, res) {
     var me = await ctx().spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
