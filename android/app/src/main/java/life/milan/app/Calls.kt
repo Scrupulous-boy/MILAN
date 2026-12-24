@@ -1,5 +1,10 @@
 package life.milan.app
 
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MoreHoriz
 import android.app.Activity
 import android.content.Intent
 import android.media.projection.MediaProjection
@@ -522,6 +527,8 @@ private fun CallBtn(icon: ImageVector, bg: Color, label: String, scale: Float = 
     }
 }
 
+/* MILAN-CALL-PANEL: WhatsApp-style call screen - top bar with minimize, name and encryption status; a bottom panel with
+   Audio, Video, Mute, More, Share and End; More holds Flip camera, every audio device and Minimize */
 @Composable
 private fun CallScreen() {
     val ctx = LocalContext.current
@@ -529,8 +536,6 @@ private fun CallScreen() {
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         if (r.values.all { it }) CallEngine.accept() else { Toast.makeText(ctx, "Allow the microphone and camera to answer.", Toast.LENGTH_SHORT).show(); CallEngine.reject() }
     }
-    var secs by remember { mutableIntStateOf(0) }
-    LaunchedEffect(st) { while (CallNav.state.value == "active") { secs = ((System.currentTimeMillis() - CallNav.startedAt.value) / 1000).toInt(); delay(1000) } }
     val btPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { CallAudio.refresh(true) }
     LaunchedEffect(st) {
         if ((st == "outgoing" || st == "connecting" || st == "active") && Build.VERSION.SDK_INT >= 31 &&
@@ -543,52 +548,107 @@ private fun CallScreen() {
     LaunchedEffect(CallNav.needCam.value) { if (CallNav.needCam.value) { CallNav.needCam.value = false; camPerm.launch(Manifest.permission.CAMERA) } }
     val pmgr = remember { ctx.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager }
     val shareLaunch = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> val d = r.data; if (r.resultCode == Activity.RESULT_OK && d != null) CallEngine.startShare(ctx, d) }
+    var secs by remember { mutableIntStateOf(0) }
+    LaunchedEffect(st) { while (CallNav.state.value == "active") { secs = ((System.currentTimeMillis() - CallNav.startedAt.value) / 1000).toInt(); delay(1000) } }
     val tr = rememberInfiniteTransition(label = "call")
-    val pulse by tr.animateFloat(1f, 1.14f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse")
-    val glass = Color(0x33FFFFFF)
+    val pulse by tr.animateFloat(1f, 1.1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse")
+    var more by remember { mutableStateOf(false) }
+    val sharing = CallNav.sharing.value
+    val status = when (st) {
+        "outgoing" -> if (video) "Video calling\u2026" else "Calling\u2026"
+        "incoming" -> if (video) "Incoming video call" else "Incoming voice call"
+        "connecting" -> "Connecting\u2026"
+        else -> "End-to-end encrypted \u00b7 " + (if (secs >= 3600) "%d:%02d:%02d".format(secs / 3600, secs % 3600 / 60, secs % 60) else "%d:%02d".format(secs / 60, secs % 60))
+    }
     Dialog(onDismissRequest = { if (CallNav.state.value != "incoming") CallNav.mini.value = true }, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = true, dismissOnClickOutside = false)) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1A1035), Color(0xFF0B1A2E), Color(0xFF05060F))))) {
             val remoteOn = video && CallNav.remoteVideo.value && st == "active"
-            if (remoteOn) VideoView(true, Modifier.fillMaxSize())
-            Column(Modifier.fillMaxWidth().padding(top = 80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (!remoteOn) Box(Modifier.size(136.dp).graphicsLayer { val s = if (st == "active") 1f else pulse; scaleX = s; scaleY = s }.clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(4.dp)) { RealDp(did, name, 128.dp) }
-                Text(name, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp))
-                Text(when (st) {
-                    "outgoing" -> if (video) "Video calling\u2026" else "Calling\u2026"
-                    "incoming" -> if (video) "Incoming video call" else "Incoming voice call"
-                    "connecting" -> "Connecting\u2026"
-                    else -> "%d:%02d".format(secs / 60, secs % 60)
-                }, color = Color(0xCCFFFFFF), fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+            if (remoteOn) {
+                VideoView(true, Modifier.fillMaxSize())
+                Box(Modifier.fillMaxWidth().height(150.dp).background(Brush.verticalGradient(listOf(Color(0xAA000000), Color.Transparent))))
+            } else {
+                Box(Modifier.align(Alignment.Center).offset(y = (-60).dp).size(184.dp).graphicsLayer { val s = if (st == "active") 1f else pulse; scaleX = s; scaleY = s }.clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(4.dp)) { RealDp(did, name, 176.dp) }
             }
-            if (CallNav.sharing.value) Text("You are sharing your screen", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.TopCenter).padding(top = 44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xCC7C3AED)).padding(horizontal = 12.dp, vertical = 6.dp))
-            if (video && CallNav.localReady.value && !CallNav.camOff.value && !CallNav.sharing.value && CallEngine.hasCamera() && st != "incoming")
-                VideoView(false, Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 16.dp).size(110.dp, 160.dp).clip(RoundedCornerShape(18.dp)))
-            if (st != "incoming") Box(Modifier.align(Alignment.TopStart).padding(top = 40.dp, start = 16.dp).size(44.dp).clip(CircleShape).background(glass).clickable { CallNav.mini.value = true }, contentAlignment = Alignment.Center) {
-                MIcon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Minimize", tint = Color.White, modifier = Modifier.size(28.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 36.dp, start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (st != "incoming") CallRound(Icons.Rounded.KeyboardArrowDown, "Minimize") { CallNav.mini.value = true } else Spacer(Modifier.size(48.dp))
+                Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(name, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (st == "active") MIcon(Icons.Rounded.Lock, contentDescription = null, tint = Color(0xB3FFFFFF), modifier = Modifier.padding(end = 4.dp).size(13.dp))
+                        Text(status, color = Color(0xCCFFFFFF), fontSize = 13.sp, maxLines = 1)
+                    }
+                }
+                Spacer(Modifier.size(48.dp))
             }
-            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                if (st == "incoming") {
+            if (sharing) Text("You are sharing your screen", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 104.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xCC7C3AED)).padding(horizontal = 12.dp, vertical = 6.dp))
+            if (video && CallNav.localReady.value && !CallNav.camOff.value && !sharing && CallEngine.hasCamera() && st != "incoming")
+                VideoView(false, Modifier.align(Alignment.TopEnd).padding(top = 104.dp, end = 16.dp).size(108.dp, 156.dp).clip(RoundedCornerShape(18.dp)))
+            if (st == "incoming") {
+                Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp), verticalAlignment = Alignment.CenterVertically) {
                     CallBtn(Icons.Rounded.CallEnd, Color(0xFFEF4444), "Decline") { CallEngine.reject() }
-                    Spacer(Modifier.width(48.dp))
+                    Spacer(Modifier.width(72.dp))
                     CallBtn(if (video) Icons.Rounded.Videocam else Icons.Rounded.Call, Color(0xFF22C55E), "Accept", pulse) {
                         if (hasPerms(ctx, video)) CallEngine.accept() else perm.launch(permsFor(video))
                     }
-                } else {
-                    CallBtn(if (CallNav.muted.value) Icons.Rounded.MicOff else Icons.Rounded.Mic, if (CallNav.muted.value) Color(0xFF7C3AED) else glass, "Mute") { CallEngine.setMute(!CallNav.muted.value) }
-                    CallBtn(when (CallNav.route.value) { "speaker" -> Icons.Rounded.VolumeUp; "bluetooth" -> Icons.Rounded.Bluetooth; "wired" -> Icons.Rounded.Headset; else -> Icons.Rounded.Call }, if (CallNav.route.value != "earpiece") Color(0xFF7C3AED) else glass, CallAudio.label()) { CallAudio.next() }
-                    if (!video) CallBtn(Icons.Rounded.Videocam, glass, "Video") { CallEngine.startVideo() }
-                    if (st == "active") CallBtn(if (CallNav.sharing.value) Icons.Rounded.StopScreenShare else Icons.Rounded.ScreenShare, if (CallNav.sharing.value) Color(0xFF7C3AED) else glass, if (CallNav.sharing.value) "Stop share" else "Share") {
-                        if (CallNav.sharing.value) CallEngine.stopShare() else try { shareLaunch.launch(pmgr.createScreenCaptureIntent()) } catch (e: Exception) { }
+                }
+            } else {
+                val route = CallNav.route.value
+                val camOn = video && !CallNav.camOff.value && CallEngine.hasCamera()
+                Column(Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = 22.dp).fillMaxWidth().clip(RoundedCornerShape(32.dp))
+                    .background(Color(0xE6141826)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(32.dp)).padding(vertical = 18.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        PanelBtn(callRouteIcon(route), CallAudio.label(), active = route != "earpiece") { CallAudio.next() }
+                        PanelBtn(if (camOn) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff, "Video", active = camOn) { if (!video || !CallEngine.hasCamera()) CallEngine.startVideo() else CallEngine.setCamOff(!CallNav.camOff.value) }
+                        PanelBtn(if (CallNav.muted.value) Icons.Rounded.MicOff else Icons.Rounded.Mic, "Mute", active = CallNav.muted.value) { CallEngine.setMute(!CallNav.muted.value) }
                     }
-                    if (video) {
-                        CallBtn(if (CallNav.camOff.value) Icons.Rounded.VideocamOff else Icons.Rounded.Videocam, if (CallNav.camOff.value) Color(0xFF7C3AED) else glass, "Camera") { CallEngine.setCamOff(!CallNav.camOff.value) }
-                        CallBtn(Icons.Rounded.Cameraswitch, glass, "Flip") { CallEngine.switchCam() }
+                    Spacer(Modifier.height(18.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        Box {
+                            PanelBtn(Icons.Rounded.MoreHoriz, "More") { more = true }
+                            CallMoreMenu(more, video) { more = false }
+                        }
+                        PanelBtn(if (sharing) Icons.Rounded.StopScreenShare else Icons.Rounded.ScreenShare, if (sharing) "Stop" else "Share", active = sharing, enabled = st == "active") {
+                            if (sharing) CallEngine.stopShare() else try { shareLaunch.launch(pmgr.createScreenCaptureIntent()) } catch (e: Exception) { }
+                        }
+                        PanelBtn(Icons.Rounded.CallEnd, "End", danger = true) { CallEngine.hangup() }
                     }
-                    CallBtn(Icons.Rounded.CallEnd, Color(0xFFEF4444), "End") { CallEngine.hangup() }
                 }
             }
         }
+    }
+}
+
+private fun callRouteIcon(r: String): ImageVector = when (r) { "speaker" -> Icons.Rounded.VolumeUp; "bluetooth" -> Icons.Rounded.Bluetooth; "wired" -> Icons.Rounded.Headset; else -> Icons.Rounded.Call }
+
+@Composable
+private fun CallRound(icon: ImageVector, desc: String, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        MIcon(icon, contentDescription = desc, tint = Color.White, modifier = Modifier.size(26.dp))
+    }
+}
+
+@Composable
+private fun PanelBtn(icon: ImageVector, label: String, active: Boolean = false, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    Column(Modifier.width(96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(64.dp).clip(CircleShape).background(when { danger -> Color(0xFFE11D48); active -> Color.White; else -> Color(0x26FFFFFF) }).clickable(enabled = enabled, onClick = onClick),
+            contentAlignment = Alignment.Center) {
+            MIcon(icon, contentDescription = label, tint = when { danger -> Color.White; active -> Color(0xFF111827); enabled -> Color.White; else -> Color(0x55FFFFFF) }, modifier = Modifier.size(28.dp))
+        }
+        Text(label, color = if (enabled) Color.White else Color(0x55FFFFFF), fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+@Composable
+private fun CallMoreMenu(open: Boolean, video: Boolean, onClose: () -> Unit) {
+    val ic = Color(0xFF9CA3AF)
+    DropdownMenu(expanded = open, onDismissRequest = onClose) {
+        if (video && CallEngine.hasCamera()) DropdownMenuItem(text = { Text("Flip camera") }, leadingIcon = { MIcon(Icons.Rounded.Cameraswitch, contentDescription = null, tint = ic) }, onClick = { onClose(); CallEngine.switchCam() })
+        CallAudio.routes().forEach { r ->
+            DropdownMenuItem(text = { Text(CallAudio.labelOf(r) + (if (CallNav.route.value == r) "  \u2713" else "")) }, leadingIcon = { MIcon(callRouteIcon(r), contentDescription = null, tint = ic) }, onClick = { onClose(); CallAudio.set(r) })
+        }
+        DropdownMenuItem(text = { Text("Minimize") }, leadingIcon = { MIcon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = ic) }, onClick = { onClose(); CallNav.mini.value = true })
     }
 }
 

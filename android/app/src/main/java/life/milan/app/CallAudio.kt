@@ -96,7 +96,9 @@ object CallAudio {
         set(opts[(if (i < 0) 0 else i + 1) % opts.size], true)
     }
 
-    fun label(): String = when (CallNav.route.value) {
+    fun label(): String = labelOf(CallNav.route.value)
+    fun routes(): List<String> { val base = if (find(WIRED) != null) "wired" else "earpiece"; return listOf(base, "speaker") + (if (find(BT) != null) listOf("bluetooth") else emptyList()) }
+    fun labelOf(r: String): String = when (r) {
         "speaker" -> "Speaker"
         "bluetooth" -> CallNav.btName.value.ifEmpty { "Bluetooth" }.take(12)
         "wired" -> "Headset"
