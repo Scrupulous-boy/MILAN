@@ -132,6 +132,129 @@ module.exports = function (app, ctx) {
     } catch (e) { console.error("markets portfolio save:", e.message); res.status(500).json({ error: "Could not save your portfolio." }); }
   });
 
+  /* MILAN-CRYPTO-PAGES: public, server-rendered live price pages built from the same on-chain Chainlink reads, a free public
+     price API with CORS and a per-IP limit, and their sitemap. Pages answer 503 until the first on-chain read, so search
+     engines never index an empty page. */
+  var CP_INFO = {
+    BTC: "Bitcoin is the first cryptocurrency, launched in 2009. It runs on a proof-of-work network with a fixed supply of 21 million coins.",
+    ETH: "Ether is the native currency of Ethereum, the smart contract network launched in 2015 that also hosts the Chainlink feeds this page reads.",
+    BNB: "BNB is the native token of BNB Chain, the network started by Binance in 2017, and is used to pay transaction fees on it.",
+    SOL: "SOL is the native token of Solana, a high-throughput network that launched its mainnet beta in 2020.",
+    ADA: "ADA is the native token of Cardano, a proof-of-stake network launched in 2017 that uses the Ouroboros consensus protocol.",
+    DOGE: "Dogecoin started in 2013 as a joke based on a popular internet meme and grew into one of the most widely held cryptocurrencies.",
+    MATIC: "MATIC is the original token of Polygon, a family of networks built to scale Ethereum with lower fees.",
+    AVAX: "AVAX is the native token of Avalanche, a smart contract network that launched in 2020.",
+    DOT: "DOT is the native token of Polkadot, a network launched in 2020 that connects many blockchains, called parachains, under shared security.",
+    LTC: "Litecoin was created in 2011 by Charlie Lee as a lighter, faster variant of Bitcoin.",
+    LINK: "LINK is the token of Chainlink, the decentralized oracle network that publishes the price feeds this page reads.",
+    UNI: "UNI is the governance token of Uniswap, a decentralized exchange on Ethereum that launched in 2018.",
+    AAVE: "AAVE is the governance token of Aave, a decentralized lending and borrowing protocol.",
+    USDT: "Tether (USDT) is a stablecoin designed to hold a value of one US dollar, first issued in 2014.",
+    USDC: "USD Coin (USDC) is a stablecoin issued by Circle, launched in 2018 and designed to hold a value of one US dollar."
+  };
+  var APK = "https://github.com/Scrupulous-boy/MILAN/releases/latest/download/milanlife.apk";
+  function cpSlug(f) { return f[1].toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-price"; }
+  var CP_BY = {}; FEEDS.forEach(function (f) { CP_BY[cpSlug(f)] = f; });
+  function cpEsc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function cpFmt(p) { var d = p >= 1 ? 2 : p >= 0.01 ? 4 : 6; return "$" + Number(p).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function cpChg(s) { var l = live[s], r = ref[s]; return l && r && r.price ? (l.price - r.price) / r.price * 100 : null; }
+  function cpPct(c) { return c == null ? "n/a" : (c >= 0 ? "+" : "") + c.toFixed(2) + "%"; }
+  function cpSeries(s) { var a = (pts[s] || []).map(Number).filter(isFinite); if (live[s]) a = a.concat([live[s].price]); return a; }
+  function cpSpark(s, w, h, big) {
+    var a = cpSeries(s); if (a.length < 2) return "";
+    var mn = Math.min.apply(null, a), mx = Math.max.apply(null, a), rg = mx - mn || 1;
+    var line = a.map(function (v, i) { return (i ? "L" : "M") + (i / (a.length - 1) * w).toFixed(1) + " " + (h - 4 - (v - mn) / rg * (h - 8)).toFixed(1); }).join(" ");
+    var c = a[a.length - 1] >= a[0] ? "#22C55E" : "#EF4444", id = "g" + s + (big ? "b" : "");
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="' + h + '" preserveAspectRatio="none" role="img" aria-label="24-hour price trend"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c + '" stop-opacity=".35"/><stop offset="1" stop-color="' + c + '" stop-opacity="0"/></linearGradient></defs><path d="' + line + ' L' + w + ' ' + h + ' L0 ' + h + ' Z" fill="url(#' + id + ')"/><path d="' + line + '" fill="none" stroke="' + c + '" stroke-width="' + (big ? 2.5 : 1.8) + '" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
+  }
+  var CP_CSS = '*{box-sizing:border-box;margin:0;padding:0}body{background:#090B14;color:#E8EAF2;font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}a{color:#C4B5FD;text-decoration:none}a:hover{text-decoration:underline}'
+    + '.h{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;max-width:1080px;margin:0 auto}.logo{font-weight:800;letter-spacing:.5px;color:#fff;font-size:20px}.logo span{color:#A78BFA;margin-left:6px;font-weight:600;font-size:13px}.h nav{display:flex;gap:16px;align-items:center;font-size:14px}.h nav a{color:#CBD5E1}.h .cta{background:linear-gradient(135deg,#7C3AED,#06B6D4);color:#fff;padding:8px 14px;border-radius:999px;font-weight:700}'
+    + '.w{max-width:1080px;margin:0 auto;padding:0 20px}.crumb{font-size:13px;color:#94A3B8;margin:10px 0 18px}.crumb a{color:#94A3B8}h1{font-size:30px;line-height:1.2;color:#fff;margin-bottom:8px}h2{font-size:22px;color:#fff;margin:34px 0 12px}p{color:#CBD5E1}'
+    + '.hero{background:radial-gradient(1200px 400px at 0 0,rgba(124,58,237,.25),transparent),#11142A;border:1px solid rgba(255,255,255,.08);border-radius:24px;padding:26px}.px{font-size:46px;font-weight:800;color:#fff;letter-spacing:-1px;font-variant-numeric:tabular-nums}'
+    + '.chg{display:inline-block;margin-left:12px;padding:4px 10px;border-radius:999px;font-weight:700;font-size:15px;vertical-align:middle}.up{background:rgba(34,197,94,.15);color:#22C55E}.dn{background:rgba(239,68,68,.15);color:#EF4444}'
+    + '.meta{color:#94A3B8;font-size:13px;margin-top:6px}.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#22C55E;margin-right:6px;animation:p 2s infinite}@keyframes p{0%{box-shadow:0 0 0 0 rgba(34,197,94,.6)}70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}.chart{margin-top:18px}'
+    + '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.card{background:#141826;border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:16px;display:block;color:#E8EAF2}.card:hover{border-color:rgba(167,139,250,.5);text-decoration:none}.card b{color:#fff}.card .p{font-weight:700;font-variant-numeric:tabular-nums;margin:4px 0}'
+    + '.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:18px}.stat{background:#141826;border-radius:16px;padding:14px}.stat small{color:#94A3B8;display:block;font-size:12px}.stat b{color:#fff;font-size:17px;word-break:break-all}'
+    + '.app{margin:34px 0;background:linear-gradient(135deg,rgba(124,58,237,.35),rgba(6,182,212,.25));border:1px solid rgba(255,255,255,.12);border-radius:24px;padding:24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}.app p{color:#E2E8F0;max-width:600px}.btn{background:#fff;color:#0B0D1A;padding:12px 20px;border-radius:999px;font-weight:800;white-space:nowrap}.btn:hover{text-decoration:none}'
+    + 'details{background:#141826;border-radius:16px;padding:14px 16px;margin-bottom:10px}summary{cursor:pointer;color:#fff;font-weight:600}details p{margin-top:8px}code{background:#1A1D2E;padding:2px 6px;border-radius:6px;font-size:13px;word-break:break-all}pre{background:#141826;border-radius:14px;padding:14px;overflow:auto;font-size:13px;color:#CBD5E1;margin-top:10px}'
+    + '.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:18px}td,th{padding:12px 8px;border-bottom:1px solid rgba(255,255,255,.06);text-align:left}th{color:#94A3B8;font-size:12px;font-weight:600;text-transform:uppercase}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}'
+    + '.f{border-top:1px solid rgba(255,255,255,.08);margin-top:40px;padding:22px 0;font-size:13px;color:#94A3B8}.f .w{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}@media(max-width:600px){.px{font-size:36px}h1{font-size:24px}.h nav a:not(.cta){display:none}}';
+  function cpPage(o) {
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + cpEsc(o.title) + '</title><meta name="description" content="' + cpEsc(o.desc) + '"><link rel="canonical" href="https://milanlife.in' + o.path + '"><meta name="robots" content="index,follow,max-image-preview:large">'
+      + '<meta property="og:type" content="website"><meta property="og:site_name" content="MILAN LIFE"><meta property="og:title" content="' + cpEsc(o.title) + '"><meta property="og:description" content="' + cpEsc(o.desc) + '"><meta property="og:url" content="https://milanlife.in' + o.path + '"><meta property="og:image" content="https://milanlife.in/assets/og-milan-life.png?v=2"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#090B14">'
+      + o.ld.map(function (x) { return '<script type="application/ld+json">' + JSON.stringify(x).replace(/</g, "\\u003c") + '</script>'; }).join("")
+      + '<style>' + CP_CSS + '</style></head><body><header class="h"><a class="logo" href="/">MILAN<span>LIFE</span></a><nav><a href="/crypto">Crypto prices</a><a href="/milan-guides">Guides</a><a class="cta" href="' + APK + '">Get the app</a></nav></header><main class="w">' + o.body + '</main>'
+      + '<footer class="f"><div class="w"><span>&copy; 2026 MILAN LIFE</span><span><a href="/about">About</a> &middot; <a href="/privacy">Privacy</a> &middot; <a href="/terms">Terms</a> &middot; <a href="/crypto#api">Free price API</a></span></div></footer>' + (o.script || "") + '</body></html>';
+  }
+  function cpBreadcrumb(list) { return { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: list.map(function (x, i) { return { "@type": "ListItem", position: i + 1, name: x[0], item: "https://milanlife.in" + x[1] }; }) }; }
+  function cpFaqLd(faq) { return { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(function (q) { return { "@type": "Question", name: q[0], acceptedAnswer: { "@type": "Answer", text: q[1] } }; }) }; }
+  function cpFaqHtml(faq) { return faq.map(function (q) { return '<details><summary>' + cpEsc(q[0]) + '</summary><p>' + cpEsc(q[1]) + '</p></details>'; }).join(""); }
+  function cpUpd() { return new Date(lastOk || Date.now()).toISOString().replace("T", " ").slice(0, 16) + " UTC"; }
+  function cpCard(g) { var c = cpChg(g[0]); return '<a class="card" href="/crypto/' + cpSlug(g) + '"><b>' + cpEsc(g[1]) + '</b> <small style="color:#94A3B8">' + g[0] + '</small><div class="p">' + cpFmt(live[g[0]].price) + ' <span class="chg ' + (c == null || c >= 0 ? "up" : "dn") + '" style="font-size:12px;margin-left:6px">' + cpPct(c) + '</span></div>' + cpSpark(g[0], 200, 40, false) + '</a>'; }
+  var CP_SCRIPT = '<script>(function(){var el=document.getElementById("px");if(!el)return;var s=el.getAttribute("data-s");function f(v){var d=v>=1?2:v>=0.01?4:6;return "$"+v.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d})}function go(){fetch("/api/public/crypto/"+s).then(function(r){return r.json()}).then(function(j){if(!j||!j.price)return;el.textContent=f(j.price);var c=document.getElementById("chg");if(c&&j.change24h!=null){c.textContent=(j.change24h>=0?"+":"")+j.change24h.toFixed(2)+"% 24h";c.className="chg "+(j.change24h>=0?"up":"dn")}if(j.updatedAt)document.getElementById("up").textContent=j.updatedAt.replace("T"," ").slice(0,16)+" UTC"}).catch(function(){})}setInterval(go,60000)})();</script>';
+  function cpCoin(f) {
+    var s = f[0], l = live[s], c = cpChg(s), sl = cpSlug(f), a = cpSeries(s), hi = Math.max.apply(null, a), lo = Math.min.apply(null, a);
+    var others = FEEDS.filter(function (g) { return g[0] !== s && live[g[0]]; });
+    var faq = [
+      ["What is the " + f[1] + " price today?", "The " + f[1] + " (" + s + ") price right now is " + cpFmt(l.price) + " in US dollars" + (c == null ? "" : ", " + (c >= 0 ? "up " : "down ") + Math.abs(c).toFixed(2) + "% in the last 24 hours") + ". This page refreshes the price every minute."],
+      ["Where does this " + f[1] + " price come from?", "It is read directly from the Chainlink " + f[3] + " price feed, a smart contract on Ethereum at " + f[2] + ". Independent Chainlink node operators write the price on-chain, so no single company sets it, and anyone can check it on Etherscan."],
+      ["How often is the " + f[1] + " price updated?", "MILAN reads the on-chain feed every minute. The feed itself gets a new round whenever the market moves past its deviation threshold or its heartbeat time passes."],
+      ["Does MILAN track which coins I look at?", "No. MILAN adds no advertising or analytics trackers to this page, and in the MILAN app the full price list is downloaded at once, so opening one coin sends nothing that says which coin you looked at."]
+    ];
+    var body = '<div class="crumb"><a href="/">MILAN LIFE</a> &rsaquo; <a href="/crypto">Crypto prices</a> &rsaquo; ' + cpEsc(f[1]) + '</div>'
+      + '<section class="hero"><h1>' + cpEsc(f[1]) + ' price today (' + s + '/USD)</h1><div><span class="px" id="px" data-s="' + s + '">' + cpFmt(l.price) + '</span>' + (c == null ? '' : '<span id="chg" class="chg ' + (c >= 0 ? 'up' : 'dn') + '">' + cpPct(c) + ' 24h</span>') + '</div>'
+      + '<div class="meta"><span class="live"></span>Live from the Chainlink ' + cpEsc(f[3]) + ' feed on Ethereum &middot; updated <span id="up">' + cpUpd() + '</span></div><div class="chart">' + cpSpark(s, 600, 160, true) + '</div><div class="meta">24-hour trend</div></section>'
+      + '<div class="stats"><div class="stat"><small>24h change</small><b>' + cpPct(c) + '</b></div><div class="stat"><small>24h high</small><b>' + cpFmt(hi) + '</b></div><div class="stat"><small>24h low</small><b>' + cpFmt(lo) + '</b></div><div class="stat"><small>On-chain feed</small><b><a href="https://etherscan.io/address/' + f[2] + '" rel="nofollow noopener" target="_blank">' + f[2].slice(0, 6) + '&hellip;' + f[2].slice(-4) + '</a></b></div></div>'
+      + '<h2>About ' + cpEsc(f[1]) + '</h2><p>' + cpEsc(CP_INFO[s] || (f[1] + " is a cryptocurrency.")) + '</p>'
+      + '<h2>Why this price is decentralized</h2><p>Most price sites show a number from one company\'s servers. This page reads the price straight from the blockchain: MILAN calls <code>latestRoundData()</code> on the Chainlink contract <code>' + f[2] + '</code> and checks that the contract describes itself as <code>' + cpEsc(f[3]) + '</code> before trusting it. The 24-hour change and the trend line come from the same contract\'s round history.</p>'
+      + '<div class="app"><p><b>Watch ' + cpEsc(f[1]) + ' and ' + (FEEDS.length - 1) + ' other coins in the MILAN app.</b> Prices straight from the blockchain, your watchlist stored in your own decentralized web node, no ads and no tracking.</p><a class="btn" href="' + APK + '">Download MILAN free</a></div>'
+      + '<h2>Free ' + cpEsc(f[1]) + ' price API</h2><p>Developers can use the same on-chain price for free, with no key: <code>GET https://milanlife.in/api/public/crypto/' + s + '</code>. It returns JSON with CORS enabled, up to 60 requests a minute. Please link back to this page when you use it.</p>'
+      + '<h2>Other live crypto prices</h2><div class="grid">' + others.map(cpCard).join("") + '</div><h2>Frequently asked questions</h2>' + cpFaqHtml(faq)
+      + '<h2>More from MILAN</h2><p><a href="/crypto">All crypto prices</a> &middot; <a href="/decentralized-social-media">Decentralized social media</a> &middot; <a href="/private-social-media">Private social media</a> &middot; <a href="/web5">What is Web5</a> &middot; <a href="/">MILAN home</a></p>';
+    return cpPage({ title: f[1] + " Price Today (" + s + "/USD) Live On-Chain | MILAN LIFE", desc: "Live " + f[1] + " price in US dollars, read straight from the Chainlink " + f[3] + " feed on Ethereum. 24-hour change, chart and contract address, updated every minute.", path: "/crypto/" + sl, body: body, script: CP_SCRIPT,
+      ld: [cpBreadcrumb([["MILAN LIFE", "/"], ["Crypto prices", "/crypto"], [f[1] + " price", "/crypto/" + sl]]), cpFaqLd(faq), { "@context": "https://schema.org", "@type": "WebPage", name: f[1] + " price today", url: "https://milanlife.in/crypto/" + sl, dateModified: new Date(lastOk || Date.now()).toISOString(), publisher: { "@type": "Organization", name: "MILAN LIFE", url: "https://milanlife.in/" } }] });
+  }
+  function cpJson(f) { return { symbol: f[0], name: f[1], pair: f[3], price: live[f[0]].price, change24h: cpChg(f[0]), updatedAt: lastOk ? new Date(lastOk).toISOString() : null, source: "Chainlink price feed on Ethereum", feed: f[2], page: "https://milanlife.in/crypto/" + cpSlug(f) }; }
+  function cpHub() {
+    var on = FEEDS.filter(function (f) { return live[f[0]]; });
+    var rows = on.map(function (f) { var c = cpChg(f[0]); return '<tr><td><a href="/crypto/' + cpSlug(f) + '"><b>' + cpEsc(f[1]) + '</b></a> <small style="color:#94A3B8">' + f[0] + '</small></td><td class="n">' + cpFmt(live[f[0]].price) + '</td><td class="n"><span class="chg ' + (c == null || c >= 0 ? "up" : "dn") + '" style="margin:0;font-size:13px">' + cpPct(c) + '</span></td><td style="width:130px">' + cpSpark(f[0], 120, 32, false) + '</td></tr>'; }).join("");
+    var faq = [
+      ["Where do these crypto prices come from?", "Every price is read directly from a Chainlink price feed contract on Ethereum. Independent node operators write the prices on-chain, so no single company sets them, and each page links to its contract on Etherscan."],
+      ["Is the crypto price API free?", "Yes. The API needs no key, sends CORS headers so it works from a browser, and allows up to 60 requests a minute from each address."],
+      ["Why is a coin missing?", "MILAN shows a coin only while its on-chain feed is verified and answering. If a feed stops, the coin is hidden instead of showing an old price."]
+    ];
+    var sample = on.length ? JSON.stringify(cpJson(on[0]), null, 2) : "{}";
+    var body = '<div class="crumb"><a href="/">MILAN LIFE</a> &rsaquo; Crypto prices</div><section class="hero"><h1>Live crypto prices today</h1><p>Every price on this page is read straight from Chainlink price feeds on Ethereum, not from one company\'s servers. Prices refresh every minute.</p><div class="meta"><span class="live"></span>Updated ' + cpUpd() + '</div></section>'
+      + '<div class="tw"><table><thead><tr><th>Coin</th><th class="n">Price (USD)</th><th class="n">24h</th><th>24h trend</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      + '<div class="app"><p><b>All these prices, live, in the MILAN app.</b> A watchlist and portfolio stored in your own decentralized web node, no ads and no tracking.</p><a class="btn" href="' + APK + '">Download MILAN free</a></div>'
+      + '<h2 id="api">Free crypto price API</h2><p>Use the same on-chain prices in your own app or site, with no key and no sign-up. Please link back to milanlife.in/crypto when you use it.</p><p><code>GET https://milanlife.in/api/public/crypto</code> returns every coin. <code>GET https://milanlife.in/api/public/crypto/BTC</code> returns one coin.</p><pre>' + cpEsc(sample) + '</pre>'
+      + '<h2>Frequently asked questions</h2>' + cpFaqHtml(faq) + '<h2>More from MILAN</h2><p><a href="/decentralized-social-media">Decentralized social media</a> &middot; <a href="/private-social-media">Private social media</a> &middot; <a href="/web5">What is Web5</a> &middot; <a href="/milan-guides">All guides</a> &middot; <a href="/">MILAN home</a></p>';
+    return cpPage({ title: "Live Crypto Prices Today, Read From the Blockchain | MILAN LIFE", desc: "Live prices for Bitcoin, Ethereum and " + (on.length - 2) + " more coins, read straight from Chainlink feeds on Ethereum. 24-hour change and charts, plus a free price API.", path: "/crypto", body: body,
+      ld: [cpBreadcrumb([["MILAN LIFE", "/"], ["Crypto prices", "/crypto"]]), cpFaqLd(faq)] });
+  }
+  function cpReady(res) { if (lastOk && Object.keys(live).length) return true; res.status(503).set("Retry-After", "60").type("text/plain").send("Live prices are loading. Please try again in a minute."); return false; }
+  app.get("/crypto", function (req, res) { if (!cpReady(res)) return; res.set("Cache-Control", "public, max-age=60"); res.type("html").send(cpHub()); });
+  app.get("/crypto/:slug", function (req, res) {
+    var f = CP_BY[String(req.params.slug || "").toLowerCase()]; if (!f) return res.status(404).type("text/plain").send("Not found");
+    if (!cpReady(res)) return; if (!live[f[0]]) return res.status(503).set("Retry-After", "300").type("text/plain").send("This price is temporarily unavailable.");
+    res.set("Cache-Control", "public, max-age=60"); res.type("html").send(cpCoin(f));
+  });
+  var cpHits = {}; setInterval(function () { cpHits = {}; }, 60000);
+  function cpApi(req, res, one) {
+    res.set({ "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=30", "X-Robots-Tag": "noindex" });
+    var ip = String(req.headers["cf-connecting-ip"] || String(req.headers["x-forwarded-for"] || "").split(",")[0] || req.ip || "").trim();
+    cpHits[ip] = (cpHits[ip] || 0) + 1; if (cpHits[ip] > 60) return res.status(429).set("Retry-After", "60").json({ error: "Too many requests. The limit is 60 a minute." });
+    if (!lastOk) return res.status(503).set("Retry-After", "60").json({ error: "Live prices are loading." });
+    if (one) { var f = FEEDS.find(function (g) { return g[0] === String(req.params.sym || "").toUpperCase(); }); if (!f || !live[f[0]]) return res.status(404).json({ error: "Unknown symbol.", symbols: SYMS }); return res.json(cpJson(f)); }
+    res.json({ source: "Chainlink price feeds on Ethereum", updatedAt: new Date(lastOk).toISOString(), docs: "https://milanlife.in/crypto#api", items: FEEDS.filter(function (g) { return live[g[0]]; }).map(cpJson) });
+  }
+  app.get("/api/public/crypto", function (req, res) { cpApi(req, res, false); });
+  app.get("/api/public/crypto/:sym", function (req, res) { cpApi(req, res, true); });
+  app.get("/sitemap-crypto.xml", function (req, res) {
+    var d = new Date().toISOString().slice(0, 10), u = ["/crypto"].concat(FEEDS.filter(function (f) { return live[f[0]]; }).map(function (f) { return "/crypto/" + cpSlug(f); }));
+    res.set("Cache-Control", "public, max-age=3600").type("application/xml").send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + u.map(function (p) { return "<url><loc>https://milanlife.in" + p + "</loc><lastmod>" + d + "</lastmod><changefreq>hourly</changefreq><priority>0.8</priority></url>"; }).join("") + "</urlset>");
+  });
+
   /* MILAN-STOCKS: shares through a licensed market data API (Twelve Data). The key stays on the server and phones never contact the provider,
      so no provider learns which shares a user follows. One shared cache keeps usage inside the plan's per-minute and daily limits.
      MILAN-STOCKS-ROBUST: credits are reserved for charts, requests wait for the next minute instead of failing, transient provider
