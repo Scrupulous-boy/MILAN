@@ -444,12 +444,12 @@ object CallEngine {
     fun setSpeaker(on: Boolean) { CallAudio.set(if (on) "speaker" else CallAudio.defaultRoute()) }
 
     private fun startRing() {
-        try { val c = app ?: return; ring = RingtoneManager.getRingtone(c, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)); ring?.play() } catch (e: Exception) { }
+        CallVibe.start(app); try { val c = app ?: return; ring = RingtoneManager.getRingtone(c, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)); ring?.play() } catch (e: Exception) { }
     }
-    private fun stopRing() { try { ring?.stop() } catch (e: Exception) { }; ring = null }
+    private fun stopRing() { CallVibe.stop(); try { ring?.stop() } catch (e: Exception) { }; ring = null }
 
     @Suppress("DEPRECATION")
-    fun cleanup() {
+    fun cleanup() { CallVibe.stop();
         CallNav.mini.value = false
         releaseProx(); camRunning = false
         stopShare(false); videoSender = null
@@ -543,6 +543,8 @@ private fun CallScreen() {
         if (r.values.all { it }) CallEngine.accept() else { Toast.makeText(ctx, "Allow the microphone and camera to answer.", Toast.LENGTH_SHORT).show(); CallEngine.reject() }
     }
     val btPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { CallAudio.refresh(true) }
+    val cvPrev = remember { arrayOf(st) }
+    LaunchedEffect(st) { val p = cvPrev[0]; if ((p == "outgoing" || p == "connecting") && st != "outgoing" && st != "connecting") CallVibe.tick(ctx); cvPrev[0] = st }
     LaunchedEffect(st) {
         if ((st == "outgoing" || st == "connecting" || st == "active") && Build.VERSION.SDK_INT >= 31 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
@@ -593,10 +595,10 @@ private fun CallScreen() {
                 VideoView(false, Modifier.align(Alignment.TopEnd).padding(top = 104.dp, end = 16.dp).size(108.dp, 156.dp).clip(RoundedCornerShape(18.dp)))
             if (st == "incoming") {
                 Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CallBtn(Icons.Rounded.CallEnd, Color(0xFFEF4444), "Decline") { CallEngine.reject() }
+                    SlideUpBtn(Icons.Rounded.CallEnd, Color(0xFFEF4444), "Decline") { CallVibe.tick(ctx); CallEngine.reject() }
                     Spacer(Modifier.width(72.dp))
-                    CallBtn(if (video) Icons.Rounded.Videocam else Icons.Rounded.Call, Color(0xFF22C55E), "Accept", pulse) {
-                        if (hasPerms(ctx, video)) CallEngine.accept() else perm.launch(permsFor(video))
+                    SlideUpBtn(if (video) Icons.Rounded.Videocam else Icons.Rounded.Call, Color(0xFF22C55E), "Accept") {
+                        CallVibe.tick(ctx); if (hasPerms(ctx, video)) CallEngine.accept() else perm.launch(permsFor(video))
                     }
                 }
             } else {
