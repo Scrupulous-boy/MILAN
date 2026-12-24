@@ -1,5 +1,8 @@
 package life.milan.app
 
+import android.os.Build
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Headset
 import android.os.PowerManager
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -97,6 +100,7 @@ object CallNav {
     val muted = mutableStateOf(false); val speaker = mutableStateOf(false); val camOff = mutableStateOf(false)
     val startedAt = mutableStateOf(0L); val remoteVideo = mutableStateOf(false); val localReady = mutableStateOf(false)
     val mini = mutableStateOf(false)
+    val route = mutableStateOf("earpiece"); val btName = mutableStateOf(""); val btAvail = mutableStateOf(false)
 }
 
 object CallEngine {
@@ -171,7 +175,7 @@ object CallEngine {
             } catch (x: Exception) { toast("Could not open the camera") }
         }
         (ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager).mode = AudioManager.MODE_IN_COMMUNICATION
-        setSpeaker(video)
+        CallAudio.start(ctx, video)
         CallNav.localReady.value = true
     }
 
@@ -329,7 +333,7 @@ object CallEngine {
     fun setCamOff(o: Boolean) { CallNav.camOff.value = o; if (o) { localVideo?.setEnabled(false); camStop() } else { camStop(); camStart(); localVideo?.setEnabled(true) } }
     fun switchCam() { try { capturer?.switchCamera(null) } catch (e: Exception) { } }
     @Suppress("DEPRECATION")
-    fun setSpeaker(on: Boolean) { CallNav.speaker.value = on; updateProximity(); app?.let { (it.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isSpeakerphoneOn = on } }
+    fun setSpeaker(on: Boolean) { CallAudio.set(if (on) "speaker" else CallAudio.defaultRoute()) }
 
     private fun startRing() {
         try { val c = app ?: return; ring = RingtoneManager.getRingtone(c, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)); ring?.play() } catch (e: Exception) { }
@@ -351,6 +355,7 @@ object CallEngine {
         try { audioSrc?.dispose() } catch (e: Exception) { }; audioSrc = null
         localVideo = null; audioTrack = null; remoteVideoTrack = null
         remoteSet = false; pendingIce.clear(); wantOffer = false; pendingOffer = null
+        CallAudio.stop()
         app?.let { (it.getSystemService(Context.AUDIO_SERVICE) as AudioManager).apply { mode = AudioManager.MODE_NORMAL; isSpeakerphoneOn = false } }
         CallNav.callId = ""; CallNav.state.value = "idle"; resetFlags()
     }
@@ -427,6 +432,14 @@ private fun CallScreen() {
     }
     var secs by remember { mutableIntStateOf(0) }
     LaunchedEffect(st) { while (CallNav.state.value == "active") { secs = ((System.currentTimeMillis() - CallNav.startedAt.value) / 1000).toInt(); delay(1000) } }
+    val btPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { CallAudio.refresh(true) }
+    LaunchedEffect(st) {
+        if ((st == "outgoing" || st == "connecting" || st == "active") && Build.VERSION.SDK_INT >= 31 &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            val p = ctx.getSharedPreferences("milan_push", Context.MODE_PRIVATE)
+            if (!p.getBoolean("bt_asked", false)) { p.edit().putBoolean("bt_asked", true).apply(); btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }
+        }
+    }
     val tr = rememberInfiniteTransition(label = "call")
     val pulse by tr.animateFloat(1f, 1.14f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse")
     val glass = Color(0x33FFFFFF)
@@ -459,7 +472,7 @@ private fun CallScreen() {
                     }
                 } else {
                     CallBtn(if (CallNav.muted.value) Icons.Rounded.MicOff else Icons.Rounded.Mic, if (CallNav.muted.value) Color(0xFF7C3AED) else glass, "Mute") { CallEngine.setMute(!CallNav.muted.value) }
-                    CallBtn(Icons.Rounded.VolumeUp, if (CallNav.speaker.value) Color(0xFF7C3AED) else glass, "Speaker") { CallEngine.setSpeaker(!CallNav.speaker.value) }
+                    CallBtn(when (CallNav.route.value) { "speaker" -> Icons.Rounded.VolumeUp; "bluetooth" -> Icons.Rounded.Bluetooth; "wired" -> Icons.Rounded.Headset; else -> Icons.Rounded.Call }, if (CallNav.route.value != "earpiece") Color(0xFF7C3AED) else glass, CallAudio.label()) { CallAudio.next() }
                     if (video) {
                         CallBtn(if (CallNav.camOff.value) Icons.Rounded.VideocamOff else Icons.Rounded.Videocam, if (CallNav.camOff.value) Color(0xFF7C3AED) else glass, "Camera") { CallEngine.setCamOff(!CallNav.camOff.value) }
                         CallBtn(Icons.Rounded.Cameraswitch, glass, "Flip") { CallEngine.switchCam() }
