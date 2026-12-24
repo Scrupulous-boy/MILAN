@@ -38,10 +38,10 @@ fun RepostButton(p: Post, small: Boolean = false) {
             }
         }
     }
-    val tint = if (on) Color(0xFF22C55E) else Color.White
+    val tint = if (on) MT.c(0xFF22C55E) else Color.White
     if (small) IconButton(onClick = tap) { MIcon(Icons.Rounded.Repeat, contentDescription = "Repost", tint = tint) }
     else Column(Modifier.padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         IconButton(onClick = tap) { MIcon(Icons.Rounded.Repeat, contentDescription = "Repost", tint = tint, modifier = Modifier.size(28.dp)) }
-        if (n > 0) Text("$n", color = Color.White, fontSize = 13.sp)
+        if (n > 0) Text("$n", color = MT.fg, fontSize = 13.sp)
     }
 }

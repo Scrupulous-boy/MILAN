@@ -22,7 +22,7 @@ fun chatLinkUrl(raw: String): String = if (raw.startsWith("http", ignoreCase = t
 
 @Composable
 fun ChatLinkText(text: String, mine: Boolean) {
-    val linkColor = if (mine) Color(0xFFBFE9FF) else Color(0xFF7DD3FC)
+    val linkColor = if (mine) MT.c(0xFFBFE9FF) else MT.c(0xFF7DD3FC)
     val s = remember(text, mine) {
         buildAnnotatedString {
             var last = 0
@@ -40,5 +40,5 @@ fun ChatLinkText(text: String, mine: Boolean) {
             append(text.substring(last))
         }
     }
-    Text(s, color = Color.White, fontSize = 15.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
+    Text(s, color = MT.fg, fontSize = 15.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
 }

@@ -63,7 +63,7 @@ fun YtFull(id: String, current: Boolean, active: Boolean) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AsyncImage(model = "https://i.ytimg.com/vi/$id/hqdefault.jpg", contentDescription = null, contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.5f; scaleX = 1.25f; scaleY = 1.25f })
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color(0x11000000), Color(0x99000000)))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(MT.c(0x66000000), MT.c(0x11000000), MT.c(0x99000000)))))
         if (current && active) {
             AndroidView(factory = { c -> YtCtl.view(c) }, modifier = Modifier.fillMaxSize())
             LaunchedEffect(id) { YtCtl.play(id) }

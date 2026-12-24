@@ -31,9 +31,9 @@ fun CloseFriendsSheet(onDone: () -> Unit) {
     var list by remember { mutableStateOf<List<Triple<String, String, Boolean>>?>(null) }
     var busy by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { list = try { Api.closeFriends() } catch (e: Exception) { emptyList() } }
-    ModalBottomSheet(onDismissRequest = onDone, containerColor = Color(0xFF16181F), dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0x66FFFFFF)) }) {
+    ModalBottomSheet(onDismissRequest = onDone, containerColor = MT.c(0xFF16181F), dragHandle = { BottomSheetDefaults.DragHandle(color = MT.c(0x66FFFFFF)) }) {
         val l = list
-        Text("Close Friends" + (l?.count { it.third }?.let { " \u00b7 $it" } ?: ""), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, bottom = 4.dp))
+        Text("Close Friends" + (l?.count { it.third }?.let { " \u00b7 $it" } ?: ""), color = MT.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, bottom = 4.dp))
         Text("Only these friends see stories you share to Close Friends. Nobody is told when you add or remove them.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp))
         when {
             l == null -> CircularProgressIndicator(color = Purple, modifier = Modifier.padding(20.dp).size(24.dp))
@@ -49,10 +49,10 @@ fun CloseFriendsSheet(onDone: () -> Unit) {
                         }
                     }.padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Avatar(f.first, f.second, 42.dp)
-                        Text(f.second, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                        Box(Modifier.size(26.dp).clip(CircleShape).background(if (f.third) Color(0xFF22C55E) else Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
-                            if (busy == f.first) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
-                            else if (f.third) MIcon(Icons.Rounded.Check, contentDescription = "On Close Friends", tint = Color.White, modifier = Modifier.size(16.dp))
+                        Text(f.second, color = MT.fg, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                        Box(Modifier.size(26.dp).clip(CircleShape).background(if (f.third) MT.c(0xFF22C55E) else MT.c(0x22FFFFFF)), contentAlignment = Alignment.Center) {
+                            if (busy == f.first) CircularProgressIndicator(color = MT.fg, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                            else if (f.third) MIcon(Icons.Rounded.Check, contentDescription = "On Close Friends", tint = MT.fg, modifier = Modifier.size(16.dp))
                         }
                     }
                 }

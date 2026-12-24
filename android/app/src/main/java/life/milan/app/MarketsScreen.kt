@@ -48,11 +48,11 @@ object MarketsNav { val open = mutableStateOf(false) }
 data class Coin(val sym: String, val name: String, val price: Double, val change: Double?, val points: List<Double>)
 data class Holding(val sym: String, val qty: Double, val buy: Double)
 
-private val MK_BG = Color(0xFF0B0D1A)
-private val MK_CARD = Color(0xFF141826)
-private val MK_UP = Color(0xFF22C55E)
-private val MK_DOWN = Color(0xFFEF4444)
-private val MK_MUTED = Color(0x99FFFFFF)
+private val MK_BG = MT.c(0xFF0B0D1A)
+private val MK_CARD = MT.c(0xFF141826)
+private val MK_UP = MT.c(0xFF22C55E)
+private val MK_DOWN = MT.c(0xFFEF4444)
+private val MK_MUTED = MT.c(0x99FFFFFF)
 
 private fun usd(v: Double): String = "$" + (if (kotlin.math.abs(v) >= 1) String.format(Locale.US, "%,.2f", v) else String.format(Locale.US, "%.4f", v))
 private fun pct(v: Double): String = (if (v >= 0) "+" else "") + String.format(Locale.US, "%.2f", v) + "%"
@@ -102,16 +102,16 @@ fun MarketsScreen(onAuthFail: () -> Unit, onClose: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().background(MK_BG)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
             Column(Modifier.weight(1f)) {
-                Text("Markets", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Markets", color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("Crypto on-chain via Chainlink. Shares via licensed market data.", color = MK_MUTED, fontSize = 11.sp, maxLines = 1)
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             listOf("Crypto", "Portfolio", "Stocks").forEachIndexed { i, l ->
-                Box(Modifier.padding(end = 8.dp).clip(RoundedCornerShape(20.dp)).background(if (tab == i) Color.White else Color(0x1FFFFFFF)).clickable { tab = i }.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text(l, color = if (tab == i) Color(0xFF111827) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Box(Modifier.padding(end = 8.dp).clip(RoundedCornerShape(20.dp)).background(if (tab == i) Color.White else MT.c(0x1FFFFFFF)).clickable { tab = i }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(l, color = if (tab == i) MT.c(0xFF111827) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -124,14 +124,14 @@ fun MarketsScreen(onAuthFail: () -> Unit, onClose: () -> Unit) {
             }
         }
         Text("For information only. Not investment advice. MILAN is not a broker." + (if (updated.isNotEmpty()) "  Updated " + updated.take(16).replace("T", " ") + " UTC" else ""),
-            color = Color(0x66FFFFFF), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            color = MT.c(0x66FFFFFF), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     }
     addFor?.let { c -> AddHoldingDialog(c, onDismiss = { addFor = null }) { q, b -> addFor = null; save(watch, holds + Holding(c.sym, q, b)) } }
 }
 
 @Composable
 private fun CryptoTab(coins: List<Coin>?, err: String, watch: List<String>, onStar: (String) -> Unit, onAdd: (Coin) -> Unit) {
-    if (coins == null) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { if (err.isEmpty()) CircularProgressIndicator(color = Color.White) else Text(err, color = MK_MUTED) }; return }
+    if (coins == null) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { if (err.isEmpty()) CircularProgressIndicator(color = MT.fg) else Text(err, color = MK_MUTED) }; return }
     val withCh = coins.filter { it.change != null && it.sym != "USDT" && it.sym != "USDC" }
     val gain = withCh.sortedByDescending { it.change }.take(3)
     val lose = withCh.sortedBy { it.change }.take(3)
@@ -145,7 +145,7 @@ private fun CryptoTab(coins: List<Coin>?, err: String, watch: List<String>, onSt
         }
         if (err.isNotEmpty()) item { Text(err, color = MK_MUTED, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp)) }
         items(sorted, key = { it.sym }) { c -> CoinRow(c, c.sym in watch, { onStar(c.sym) }) { onAdd(c) } }
-        item { Text("Tap a coin to add it to your portfolio. Star it to keep it at the top.", color = Color(0x66FFFFFF), fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp)) }
+        item { Text("Tap a coin to add it to your portfolio. Star it to keep it at the top.", color = MT.c(0x66FFFFFF), fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp)) }
     }
 }
 
@@ -156,7 +156,7 @@ private fun MoverCard(title: String, list: List<Coin>, modifier: Modifier) {
         list.forEach { c ->
             val ch = c.change ?: 0.0
             Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                Text(c.sym, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(c.sym, color = MT.fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text(pct(ch), color = if (ch >= 0) MK_UP else MK_DOWN, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -169,20 +169,20 @@ private fun CoinRow(c: Coin, starred: Boolean, onStar: () -> Unit, onTap: () -> 
     val col = if (ch == null) MK_MUTED else if (ch >= 0) MK_UP else MK_DOWN
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(MK_CARD).clickable(onClick = onTap).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF22D3EE)))), contentAlignment = Alignment.Center) {
-            Text(c.sym.take(4), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.size(38.dp).clip(CircleShape).background(Brush.linearGradient(listOf(MT.c(0xFF7C3AED), MT.c(0xFF22D3EE)))), contentAlignment = Alignment.Center) {
+            Text(c.sym.take(4), color = MT.fg, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-            Text(c.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(c.name, color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(c.sym, color = MK_MUTED, fontSize = 12.sp)
         }
         Spark(c.points, col, Modifier.size(60.dp, 26.dp))
         Column(Modifier.padding(start = 10.dp).width(92.dp), horizontalAlignment = Alignment.End) {
-            Text(usd(c.price), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(usd(c.price), color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(if (ch == null) "24h \u2026" else pct(ch), color = col, fontSize = 12.sp)
         }
         Box(Modifier.padding(start = 4.dp).size(34.dp).clip(CircleShape).clickable(onClick = onStar), contentAlignment = Alignment.Center) {
-            MIcon(if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, contentDescription = "Watchlist", tint = if (starred) Color(0xFFFACC15) else MK_MUTED, modifier = Modifier.size(20.dp))
+            MIcon(if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, contentDescription = "Watchlist", tint = if (starred) MT.c(0xFFFACC15) else MK_MUTED, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -211,9 +211,9 @@ private fun PortfolioTab(coins: List<Coin>?, holds: List<Holding>, loaded: Boole
     val plp = if (cost > 0) pl / cost * 100 else 0.0
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF2A1858), Color(0xFF0B1A2E)))).padding(18.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(MT.c(0xFF2A1858), MT.c(0xFF0B1A2E)))).padding(18.dp)) {
                 Text("Portfolio value", color = MK_MUTED, fontSize = 12.sp)
-                Text(usd(value), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text(usd(value), color = MT.fg, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 if (holds.isNotEmpty()) Text(signedUsd(pl) + "  (" + pct(plp) + ")", color = if (pl >= 0) MK_UP else MK_DOWN, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text("Saved only in your own DWN", color = MK_MUTED, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
             }
@@ -222,9 +222,9 @@ private fun PortfolioTab(coins: List<Coin>?, holds: List<Holding>, loaded: Boole
         if (!loaded) item { Text("Loading your portfolio\u2026", color = MK_MUTED) }
         else if (holds.isEmpty()) item {
             Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("No holdings yet", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("No holdings yet", color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text("Open Crypto, tap a coin and add what you hold.", color = MK_MUTED, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
-                TextButton(onClick = onAdd) { Text("Go to Crypto", color = Color(0xFF60A5FA), fontWeight = FontWeight.Bold) }
+                TextButton(onClick = onAdd) { Text("Go to Crypto", color = MT.c(0xFF60A5FA), fontWeight = FontWeight.Bold) }
             }
         }
         items(holds) { h ->
@@ -234,11 +234,11 @@ private fun PortfolioTab(coins: List<Coin>?, holds: List<Holding>, loaded: Boole
             val pp = if (h.buy > 0 && now != null) (now - h.buy) / h.buy * 100 else 0.0
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(MK_CARD).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(h.sym, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(h.sym, color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text(trimNum(h.qty) + " @ " + usd(h.buy), color = MK_MUTED, fontSize = 12.sp)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(usd(v), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(usd(v), color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(signedUsd(p) + " (" + pct(pp) + ")", color = if (p >= 0) MK_UP else MK_DOWN, fontSize = 12.sp)
                 }
                 Box(Modifier.padding(start = 6.dp).size(32.dp).clip(CircleShape).clickable { onRemove(h) }, contentAlignment = Alignment.Center) {
@@ -304,20 +304,20 @@ private fun StocksTab(watch: List<String>, onStar: (String) -> Unit, onAuthFail:
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(value = q, onValueChange = { q = it.take(30) }, placeholder = { Text("Search HCL, TCS, Tesla\u2026") }, singleLine = true, modifier = Modifier.weight(1f))
-                TextButton(onClick = { search() }) { Text("Search", color = Color(0xFF60A5FA), fontWeight = FontWeight.Bold) }
+                TextButton(onClick = { search() }) { Text("Search", color = MT.c(0xFF60A5FA), fontWeight = FontWeight.Bold) }
             }
             Spacer(Modifier.height(8.dp))
         }
         val h = hits
         if (h != null) {
-            if (searching) item { CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), color = Color.White, strokeWidth = 2.dp) }
+            if (searching) item { CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), color = MT.fg, strokeWidth = 2.dp) }
             else if (h.isEmpty()) item { Text("No companies found.", color = MK_MUTED, modifier = Modifier.padding(vertical = 8.dp)) }
             items(h, key = { "h:" + it.sym + ":" + it.exchange }) { hit ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(MK_CARD).clickable(enabled = !hit.locked) { open = hit.sym to stockEx(hit.exchange) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(hit.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(hit.name, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(hit.sym + " \u00b7 " + hit.exchange + (if (hit.country.isNotEmpty()) " \u00b7 " + hit.country else ""), color = MK_MUTED, fontSize = 12.sp)
-                        if (hit.locked) Text("Available with MILAN's upgraded market data plan", color = Color(0xFFFBBF24), fontSize = 11.sp)
+                        if (hit.locked) Text("Available with MILAN's upgraded market data plan", color = MT.c(0xFFFBBF24), fontSize = 11.sp)
                     }
                 }
             }
@@ -331,26 +331,26 @@ private fun StocksTab(watch: List<String>, onStar: (String) -> Unit, onAuthFail:
             Spacer(Modifier.height(10.dp))
         }
         if (note.isNotEmpty()) item { Text(note, color = MK_MUTED, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)) }
-        if (l == null) item { Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) } }
+        if (l == null) item { Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MT.fg) } }
         else items(l.sortedWith(compareByDescending<StockQ> { ("S:" + it.key) in watch }), key = { "s:" + it.key }) { s ->
             val col = if (s.change.isNaN()) MK_MUTED else if (s.change >= 0) MK_UP else MK_DOWN
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(MK_CARD).clickable { open = s.sym to (if (s.key.contains(":")) s.key.substringAfter(":") else "") }.padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(s.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(s.name, color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     Text(s.sym + " \u00b7 " + s.exchange, color = MK_MUTED, fontSize = 12.sp)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(money(s.price, s.currency), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(money(s.price, s.currency), color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(if (s.change.isNaN()) "-" else pct(s.change), color = col, fontSize = 12.sp)
                 }
                 Box(Modifier.padding(start = 4.dp).size(34.dp).clip(CircleShape).clickable { onStar("S:" + s.key) }, contentAlignment = Alignment.Center) {
                     val st = ("S:" + s.key) in watch
-                    MIcon(if (st) Icons.Rounded.Star else Icons.Rounded.StarBorder, contentDescription = "Watchlist", tint = if (st) Color(0xFFFACC15) else MK_MUTED, modifier = Modifier.size(20.dp))
+                    MIcon(if (st) Icons.Rounded.Star else Icons.Rounded.StarBorder, contentDescription = "Watchlist", tint = if (st) MT.c(0xFFFACC15) else MK_MUTED, modifier = Modifier.size(20.dp))
                 }
             }
         }
-        item { Text("US shares are live on MILAN's current market data plan. Shares on NSE and BSE arrive with the upgraded plan. Your watchlist is saved only in your own DWN.", color = Color(0x66FFFFFF), fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp)) }
+        item { Text("US shares are live on MILAN's current market data plan. Shares on NSE and BSE arrive with the upgraded plan. Your watchlist is saved only in your own DWN.", color = MT.c(0x66FFFFFF), fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp)) }
     }
     open?.let { (sym, ex) ->
         val key = if (ex.isEmpty()) sym else "$sym:$ex"
@@ -364,7 +364,7 @@ private fun StockMovers(title: String, list: List<StockQ>, modifier: Modifier) {
         Text(title, color = MK_MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         list.forEach { s ->
             Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                Text(s.sym, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(s.sym, color = MT.fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
                 Text(pct(s.change), color = if (s.change >= 0) MK_UP else MK_DOWN, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -404,34 +404,34 @@ private fun StockDetail(sym: String, ex: String, starred: Boolean, onStar: () ->
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(MK_BG).verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
+                Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
                 Column(Modifier.weight(1f)) {
-                    Text(q?.name ?: sym, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(q?.name ?: sym, color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text(sym + (q?.exchange?.let { " \u00b7 $it" } ?: (if (ex.isNotEmpty()) " \u00b7 $ex" else "")), color = MK_MUTED, fontSize = 12.sp)
                 }
                 Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onStar), contentAlignment = Alignment.Center) {
-                    MIcon(if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, contentDescription = "Watchlist", tint = if (starred) Color(0xFFFACC15) else Color.White)
+                    MIcon(if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, contentDescription = "Watchlist", tint = if (starred) MT.c(0xFFFACC15) else Color.White)
                 }
             }
             val qq = q
             val col = if (qq == null || qq.change.isNaN()) MK_MUTED else if (qq.change >= 0) MK_UP else MK_DOWN
             if (qq != null) Column(Modifier.padding(horizontal = 18.dp)) {
-                Text(money(qq.price, qq.currency), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                Text(money(qq.price, qq.currency), color = MT.fg, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                 if (!qq.change.isNaN()) Text(pct(qq.change) + " today", color = col, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 listOf("1D", "1W", "1M", "1Y", "5Y").forEach { r ->
-                    Box(Modifier.padding(end = 8.dp).clip(RoundedCornerShape(16.dp)).background(if (range == r) Color.White else Color(0x1FFFFFFF)).clickable { range = r }.padding(horizontal = 14.dp, vertical = 7.dp)) {
-                        Text(r, color = if (range == r) Color(0xFF111827) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Box(Modifier.padding(end = 8.dp).clip(RoundedCornerShape(16.dp)).background(if (range == r) Color.White else MT.c(0x1FFFFFFF)).clickable { range = r }.padding(horizontal = 14.dp, vertical = 7.dp)) {
+                        Text(r, color = if (range == r) MT.c(0xFF111827) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
             Box(Modifier.fillMaxWidth().height(230.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                if (busy) CircularProgressIndicator(color = Color.White)
+                if (busy) CircularProgressIndicator(color = MT.fg)
                 else if (pts.size >= 2) BigChart(pts, if (pts.last() >= pts.first()) MK_UP else MK_DOWN, Modifier.fillMaxSize())
                 else Text(if (err.isNotEmpty()) err else "No chart for this range yet.", color = MK_MUTED, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
             }
-            if (span.isNotEmpty()) Text(span, color = Color(0x66FFFFFF), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
+            if (span.isNotEmpty()) Text(span, color = MT.c(0x66FFFFFF), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
             if (qq != null) Column(Modifier.padding(16.dp).clip(RoundedCornerShape(16.dp)).background(MK_CARD).padding(14.dp)) {
                 StatRow("Open", money(qq.open, qq.currency), "Prev close", money(qq.prev, qq.currency))
                 StatRow("Day high", money(qq.high, qq.currency), "Day low", money(qq.low, qq.currency))
@@ -439,7 +439,7 @@ private fun StockDetail(sym: String, ex: String, starred: Boolean, onStar: () ->
                 StatRow("Volume", mkCompact(qq.volume), "Currency", qq.currency.ifEmpty { "-" })
             }
             if (err.isNotEmpty() && qq == null) Text(err, color = MK_MUTED, fontSize = 14.sp, modifier = Modifier.padding(18.dp))
-            Text("For information only. Not investment advice. MILAN is not a broker.", color = Color(0x66FFFFFF), fontSize = 10.sp, modifier = Modifier.padding(18.dp))
+            Text("For information only. Not investment advice. MILAN is not a broker.", color = MT.c(0x66FFFFFF), fontSize = 10.sp, modifier = Modifier.padding(18.dp))
         }
     }
 }
@@ -447,8 +447,8 @@ private fun StockDetail(sym: String, ex: String, starred: Boolean, onStar: () ->
 @Composable
 private fun StatRow(l1: String, v1: String, l2: String, v2: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Column(Modifier.weight(1f)) { Text(l1, color = MK_MUTED, fontSize = 12.sp); Text(v1, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
-        Column(Modifier.weight(1f)) { Text(l2, color = MK_MUTED, fontSize = 12.sp); Text(v2, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        Column(Modifier.weight(1f)) { Text(l1, color = MK_MUTED, fontSize = 12.sp); Text(v1, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        Column(Modifier.weight(1f)) { Text(l2, color = MK_MUTED, fontSize = 12.sp); Text(v2, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
     }
 }
 

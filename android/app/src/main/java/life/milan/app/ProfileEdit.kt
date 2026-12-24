@@ -102,15 +102,15 @@ fun gridOrdered(posts: List<Post>, order: List<String>): List<Post> {
 fun pfHost(u: String): String = runCatching { Uri.parse(u).host?.removePrefix("www.") }.getOrNull() ?: u
 
 private val USERNAME_RE = Regex("^(?!.*\\.\\.)(?!\\.)(?!.*\\.$)[a-z0-9._]{3,30}$")
-private val PF_BLUE = Color(0xFF60A5FA)
-private val PF_MUTED = Color(0x99FFFFFF)
-private val PF_RED = Color(0xFFF87171)
+private val PF_BLUE = MT.c(0xFF60A5FA)
+private val PF_MUTED = MT.c(0x99FFFFFF)
+private val PF_RED = MT.c(0xFFF87171)
 
 @Composable
 private fun pfColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Color(0xFFA78BFA), unfocusedBorderColor = Color(0x33FFFFFF),
-    focusedLabelColor = Color(0xFFC4B5FD), unfocusedLabelColor = PF_MUTED, cursorColor = Color.White,
-    focusedPlaceholderColor = Color(0x66FFFFFF), unfocusedPlaceholderColor = Color(0x66FFFFFF))
+    focusedTextColor = MT.fg, unfocusedTextColor = MT.fg, focusedBorderColor = MT.c(0xFFA78BFA), unfocusedBorderColor = MT.c(0x33FFFFFF),
+    focusedLabelColor = MT.c(0xFFC4B5FD), unfocusedLabelColor = PF_MUTED, cursorColor = MT.fg,
+    focusedPlaceholderColor = MT.c(0x66FFFFFF), unfocusedPlaceholderColor = MT.c(0x66FFFFFF))
 
 @Composable
 private fun PfField(label: String, value: String, onChange: (String) -> Unit, singleLine: Boolean = true, supporting: String = "", supportColor: Color = PF_MUTED,
@@ -125,9 +125,9 @@ private fun PfField(label: String, value: String, onChange: (String) -> Unit, si
 @Composable
 private fun PfTop(title: String, onBack: () -> Unit, action: String = "", busy: Boolean = false, onAction: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-        Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 8.dp))
-        if (busy) CircularProgressIndicator(Modifier.padding(end = 12.dp).size(22.dp), color = Color.White, strokeWidth = 2.dp)
+        Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
+        Text(title, color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 8.dp))
+        if (busy) CircularProgressIndicator(Modifier.padding(end = 12.dp).size(22.dp), color = MT.fg, strokeWidth = 2.dp)
         else if (action.isNotEmpty()) TextButton(onClick = onAction) { Text(action, color = PF_BLUE, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
     }
 }
@@ -136,18 +136,18 @@ private fun PfTop(title: String, onBack: () -> Unit, action: String = "", busy: 
 private fun PfRow(title: String, sub: String = "", value: String = "", onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(title, color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             if (sub.isNotEmpty()) Text(sub, color = PF_MUTED, fontSize = 13.sp, maxLines = 1)
         }
         if (value.isNotEmpty()) Text(value, color = PF_MUTED, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
-        MIcon(Icons.Rounded.KeyboardArrowRight, contentDescription = null, tint = Color(0x66FFFFFF))
+        MIcon(Icons.Rounded.KeyboardArrowRight, contentDescription = null, tint = MT.c(0x66FFFFFF))
     }
 }
 
 @Composable
 private fun PfArrow(ic: ImageVector, on: Boolean, onClick: () -> Unit) {
     Box(Modifier.size(40.dp).clip(CircleShape).clickable(enabled = on, onClick = onClick), contentAlignment = Alignment.Center) {
-        MIcon(ic, contentDescription = null, tint = if (on) Color.White else Color(0x33FFFFFF))
+        MIcon(ic, contentDescription = null, tint = if (on) Color.White else MT.c(0x33FFFFFF))
     }
 }
 
@@ -176,11 +176,11 @@ private fun GenderField(value: String, onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val custom = value.isNotEmpty() && value !in GENDERS
     Box(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(14.dp)).clickable { open = true }.padding(horizontal = 16.dp, vertical = 10.dp),
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, MT.c(0x33FFFFFF), RoundedCornerShape(14.dp)).clickable { open = true }.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Gender", color = PF_MUTED, fontSize = 12.sp)
-                Text(if (value.isEmpty()) "Prefer not to say" else if (custom) "Custom" else value, color = Color.White, fontSize = 16.sp)
+                Text(if (value.isEmpty()) "Prefer not to say" else if (custom) "Custom" else value, color = MT.fg, fontSize = 16.sp)
             }
             MIcon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = PF_MUTED)
         }
@@ -262,12 +262,12 @@ fun EditProfileScreen(did: String, name: String, onClose: () -> Unit, onSaved: (
                 "personal" -> PersonalPage(email, did, p.birthday, onBack = { page = "main" }) { p = p.copy(birthday = it) }
                 else -> Column(Modifier.fillMaxSize()) {
                     PfTop("Edit profile", onBack = onClose, action = if (loadOk) "Save" else "", busy = busy) { save() }
-                    if (!loaded) Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
+                    if (!loaded) Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MT.fg) }
                     else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp)) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(96.dp).clip(CircleShape).clickable { pick.launch("image/*") }, contentAlignment = Alignment.Center) {
                                 key(avVer) { Avatar(did, nm, 96.dp) }
-                                if (avBusy) CircularProgressIndicator(Modifier.size(32.dp), color = Color.White, strokeWidth = 2.dp)
+                                if (avBusy) CircularProgressIndicator(Modifier.size(32.dp), color = MT.fg, strokeWidth = 2.dp)
                             }
                             Text("Edit picture or avatar", color = PF_BLUE, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp).clickable { pick.launch("image/*") })
                         }
@@ -275,7 +275,7 @@ fun EditProfileScreen(did: String, name: String, onClose: () -> Unit, onSaved: (
                         if (loadOk) {
                             PfField("Name", nm, { nm = it.take(100) }, cap = KeyboardCapitalization.Words)
                             PfField("Username", p.username, { p = p.copy(username = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '.' || c == '_' }.take(30)) }, supporting = uMsg,
-                                supportColor = when (uState) { "ok" -> Color(0xFF4ADE80); "taken", "bad" -> PF_RED; else -> PF_MUTED }, cap = KeyboardCapitalization.None)
+                                supportColor = when (uState) { "ok" -> MT.c(0xFF4ADE80); "taken", "bad" -> PF_RED; else -> PF_MUTED }, cap = KeyboardCapitalization.None)
                             PfField("Pronouns", p.pronouns, { p = p.copy(pronouns = it.take(40)) }, placeholder = "he/him, she/her, they/them", cap = KeyboardCapitalization.None)
                             PfField("Bio", p.bio, { p = p.copy(bio = it.take(150)) }, singleLine = false, supporting = "${p.bio.length}/150")
                             PfRow("Links", value = if (p.links.isEmpty()) "Add" else p.links.size.toString()) { page = "links" }
@@ -284,15 +284,15 @@ fun EditProfileScreen(did: String, name: String, onClose: () -> Unit, onSaved: (
                             PfRow("Reorder grid") { page = "grid" }
                             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                                    Text("AI-generated profile", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                                    Text("AI-generated profile", color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                     Text("Add this label if your profile features an AI-generated person.", color = PF_MUTED, fontSize = 13.sp)
                                 }
                                 Switch(checked = p.ai, onCheckedChange = { p = p.copy(ai = it) })
                             }
-                            HorizontalDivider(color = Color(0x22FFFFFF), modifier = Modifier.padding(top = 8.dp))
+                            HorizontalDivider(color = MT.c(0x22FFFFFF), modifier = Modifier.padding(top = 8.dp))
                             Text(if (p.proType.isEmpty()) "Switch to professional account" else "Professional account: " + p.proType.replaceFirstChar { it.uppercase() } + (if (p.proCategory.isNotEmpty()) " \u00b7 " + p.proCategory else ""),
                                 color = PF_BLUE, fontSize = 16.sp, modifier = Modifier.fillMaxWidth().clickable { page = "pro" }.padding(vertical = 16.dp))
-                            HorizontalDivider(color = Color(0x22FFFFFF))
+                            HorizontalDivider(color = MT.c(0x22FFFFFF))
                             Text("Personal information settings", color = PF_BLUE, fontSize = 16.sp, modifier = Modifier.fillMaxWidth().clickable { page = "personal" }.padding(vertical = 16.dp))
                         }
                         Spacer(Modifier.height(40.dp))
@@ -314,9 +314,9 @@ private fun LinksPage(links: List<ProfileLink>, onBack: () -> Unit, onChange: (L
             Text("Add up to 5 links. They open in Chameleon, inside MILAN.", color = PF_MUTED, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
             links.forEachIndexed { i, l ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MIcon(Icons.Rounded.Link, contentDescription = null, tint = Color(0xFF7DD3FC))
+                    MIcon(Icons.Rounded.Link, contentDescription = null, tint = MT.c(0xFF7DD3FC))
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(l.title.ifEmpty { pfHost(l.url) }, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text(l.title.ifEmpty { pfHost(l.url) }, color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                         Text(l.url, color = PF_MUTED, fontSize = 12.sp, maxLines = 1)
                     }
                     Box(Modifier.size(40.dp).clip(CircleShape).clickable { onChange(links.filterIndexed { j, _ -> j != i }) }, contentAlignment = Alignment.Center) {
@@ -354,24 +354,24 @@ private fun MusicPage(p: ProfileExt, onBack: () -> Unit, onPick: (String, String
         PfTop("Profile music", onBack = onBack)
         Column(Modifier.padding(horizontal = 18.dp)) {
             if (p.songId.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("\u266A " + p.songTitle, color = Color.White, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                Text("\u266A " + p.songTitle, color = MT.fg, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
                 TextButton(onClick = { onPick("", "", "") }) { Text("Remove", color = PF_RED) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { PfField("Search songs", q, { q = it.take(80) }) }
                 TextButton(onClick = { search() }) { Text("Search", color = PF_BLUE, fontWeight = FontWeight.Bold) }
             }
-            if (busy) CircularProgressIndicator(Modifier.padding(8.dp).size(24.dp), color = Color.White, strokeWidth = 2.dp)
+            if (busy) CircularProgressIndicator(Modifier.padding(8.dp).size(24.dp), color = MT.fg, strokeWidth = 2.dp)
             if (err.isNotEmpty()) Text(err, color = PF_RED, fontSize = 13.sp)
         }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
             itemsIndexed(res) { _, s ->
                 Row(Modifier.fillMaxWidth().clickable { onPick(s.id, s.title, s.channel) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x26FFFFFF)), contentAlignment = Alignment.Center) {
-                        MIcon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White)
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(MT.c(0x26FFFFFF)), contentAlignment = Alignment.Center) {
+                        MIcon(Icons.Rounded.MusicNote, contentDescription = null, tint = MT.fg)
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(s.title, color = Color.White, fontSize = 15.sp, maxLines = 2)
+                        Text(s.title, color = MT.fg, fontSize = 15.sp, maxLines = 2)
                         Text(s.channel, color = PF_MUTED, fontSize = 12.sp, maxLines = 1)
                     }
                 }
@@ -388,14 +388,14 @@ private fun GridPage(order: List<String>, onBack: () -> Unit, onSave: (List<Stri
         PfTop("Reorder grid", onBack = onBack, action = "Done") { val l = list; if (l != null) onSave(l.map { it.id }) else onBack() }
         Text("Move posts up or down. The first post shows at the top left of your profile. New posts appear first.", color = PF_MUTED, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
         val l = list
-        if (l == null) CircularProgressIndicator(Modifier.padding(24.dp), color = Color.White)
+        if (l == null) CircularProgressIndicator(Modifier.padding(24.dp), color = MT.fg)
         else if (l.isEmpty()) Text("No posts yet.", color = PF_MUTED, modifier = Modifier.padding(24.dp))
         else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
             itemsIndexed(l, key = { _, x -> x.id }) { i, x ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${i + 1}", color = PF_MUTED, fontSize = 13.sp, modifier = Modifier.width(28.dp))
                     Box(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp))) { ProfileTile(x) { } }
-                    Text(x.text.ifEmpty { if (x.isVideo) "Reel" else "Post" }, color = Color.White, fontSize = 14.sp, maxLines = 2, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                    Text(x.text.ifEmpty { if (x.isVideo) "Reel" else "Post" }, color = MT.fg, fontSize = 14.sp, maxLines = 2, modifier = Modifier.weight(1f).padding(start = 12.dp))
                     PfArrow(Icons.Rounded.KeyboardArrowUp, i > 0) { list = l.toMutableList().apply { add(i - 1, removeAt(i)) } }
                     PfArrow(Icons.Rounded.KeyboardArrowDown, i < l.size - 1) { list = l.toMutableList().apply { add(i + 1, removeAt(i)) } }
                 }
@@ -415,7 +415,7 @@ private fun ProPage(p: ProfileExt, onBack: () -> Unit, onDone: (String, String) 
                 "business" to ("Business" to "For shops, brands and service providers.")).forEach { (k, v) ->
                 Row(Modifier.fillMaxWidth().clickable { t = k }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(v.first, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text(v.first, color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                         Text(v.second, color = PF_MUTED, fontSize = 13.sp)
                     }
                     RadioButton(selected = t == k, onClick = { t = k })
@@ -443,12 +443,12 @@ private fun PersonalPage(email: String, did: String, birthday: String, onBack: (
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp)) {
             Text("This information is private and is not shown on your profile.", color = PF_MUTED, fontSize = 13.sp, modifier = Modifier.padding(bottom = 12.dp))
             Text("Email", color = PF_MUTED, fontSize = 12.sp)
-            Text(email.ifEmpty { "-" }, color = Color.White, fontSize = 16.sp, modifier = Modifier.padding(bottom = 14.dp))
+            Text(email.ifEmpty { "-" }, color = MT.fg, fontSize = 16.sp, modifier = Modifier.padding(bottom = 14.dp))
             Text("MILAN DID", color = PF_MUTED, fontSize = 12.sp)
             Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(did, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(did, color = MT.fg, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 Box(Modifier.size(40.dp).clip(CircleShape).clickable { clip.setText(AnnotatedString(did)); copied = true }, contentAlignment = Alignment.Center) {
-                    MIcon(Icons.Rounded.ContentCopy, contentDescription = "Copy", tint = if (copied) Color(0xFF4ADE80) else Color.White)
+                    MIcon(Icons.Rounded.ContentCopy, contentDescription = "Copy", tint = if (copied) MT.c(0xFF4ADE80) else Color.White)
                 }
             }
             PfField("Birthday", b, { b = it.filter { c -> c.isDigit() || c == '-' }.take(10) }, placeholder = "YYYY-MM-DD", cap = KeyboardCapitalization.None)
@@ -471,23 +471,23 @@ fun ProfileBioBlock(ext: ProfileExt?) {
         val meta = listOfNotNull(e.proCategory.ifEmpty { null }, e.pronouns.ifEmpty { null }).joinToString("  \u00b7  ")
         if (meta.isNotEmpty() || e.ai) Row(verticalAlignment = Alignment.CenterVertically) {
             if (meta.isNotEmpty()) Text(meta, color = PF_MUTED, fontSize = 13.sp)
-            if (e.ai) Text("AI-generated", color = Color(0xFFC4B5FD), fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(start = if (meta.isNotEmpty()) 8.dp else 0.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x337C3AED)).padding(horizontal = 6.dp, vertical = 2.dp))
+            if (e.ai) Text("AI-generated", color = MT.c(0xFFC4B5FD), fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = if (meta.isNotEmpty()) 8.dp else 0.dp).clip(RoundedCornerShape(6.dp)).background(MT.c(0x337C3AED)).padding(horizontal = 6.dp, vertical = 2.dp))
         }
         if (e.bio.isNotEmpty()) Box(Modifier.padding(top = 4.dp)) { ChatLinkText(e.bio, false) }
         if (e.links.isNotEmpty()) Row(Modifier.padding(top = 6.dp).clickable { if (e.links.size == 1) ChameleonNav.openUrl(e.links[0].url) else showLinks = true }, verticalAlignment = Alignment.CenterVertically) {
-            MIcon(Icons.Rounded.Link, contentDescription = null, tint = Color(0xFF7DD3FC), modifier = Modifier.size(18.dp))
+            MIcon(Icons.Rounded.Link, contentDescription = null, tint = MT.c(0xFF7DD3FC), modifier = Modifier.size(18.dp))
             Text(e.links[0].title.ifEmpty { pfHost(e.links[0].url) } + (if (e.links.size > 1) " and ${e.links.size - 1} more" else ""),
-                color = Color(0xFF7DD3FC), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                color = MT.c(0xFF7DD3FC), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
         }
         if (e.songId.isNotEmpty()) {
             if (started) key(e.songId) { ProfileSongAudio(e.songId, play) { pst = it } }
-            Row(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x1FFFFFFF)).clickable { play = !play; if (play) { started = true; SongPlayer.now.value = null } }.padding(horizontal = 12.dp, vertical = 6.dp),
+            Row(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(20.dp)).background(MT.c(0x1FFFFFFF)).clickable { play = !play; if (play) { started = true; SongPlayer.now.value = null } }.padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                MIcon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                Text((if (play && !pst.startsWith("playing")) (if (slow) "Couldn\u0027t start (" + pst.ifEmpty { "no player" } + ") \u00b7 " else "Loading\u2026 \u00b7 ") else "") + e.songTitle + (if (e.songChannel.isNotEmpty()) " \u00b7 " + e.songChannel else ""), color = Color.White, fontSize = 13.sp, maxLines = 1,
+                MIcon(Icons.Rounded.MusicNote, contentDescription = null, tint = MT.fg, modifier = Modifier.size(16.dp))
+                Text((if (play && !pst.startsWith("playing")) (if (slow) "Couldn\u0027t start (" + pst.ifEmpty { "no player" } + ") \u00b7 " else "Loading\u2026 \u00b7 ") else "") + e.songTitle + (if (e.songChannel.isNotEmpty()) " \u00b7 " + e.songChannel else ""), color = MT.fg, fontSize = 13.sp, maxLines = 1,
                     modifier = Modifier.padding(start = 6.dp).widthIn(max = 260.dp))
-                MIcon(if (play) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (play) "Pause" else "Play", tint = Color.White, modifier = Modifier.padding(start = 6.dp).size(18.dp))
+                MIcon(if (play) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (play) "Pause" else "Play", tint = MT.fg, modifier = Modifier.padding(start = 6.dp).size(18.dp))
             }
         }
     }

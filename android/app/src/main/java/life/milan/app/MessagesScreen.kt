@@ -111,12 +111,12 @@ fun ConversationList(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
     }
     Column(Modifier.fillMaxSize().milanBg()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (searching) "Find people" else if (picking) "New message" else "Messages", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(if (searching) "Find people" else if (picking) "New message" else "Messages", color = MT.fg, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             IconButton(onClick = { searching = !searching; if (searching) picking = false }) {
-                MIcon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, contentDescription = "Search people", tint = Color.White)
+                MIcon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, contentDescription = "Search people", tint = MT.fg)
             }
             IconButton(onClick = { picking = !picking; if (picking) searching = false }) {
-                MIcon(if (picking) Icons.Rounded.Close else Icons.Outlined.Edit, contentDescription = "New message", tint = Color.White)
+                MIcon(if (picking) Icons.Rounded.Close else Icons.Outlined.Edit, contentDescription = "New message", tint = MT.fg)
             }
         }
         if (searching) MsgSearch(onAuthFail) { d, n -> searching = false; onOpen(d, n) } else if (picking) {
@@ -131,7 +131,7 @@ fun ConversationList(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Avatar(p.did, p.name, 50.dp)
-                            Text(p.name.ifEmpty { "MILAN member" }, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
+                            Text(p.name.ifEmpty { "MILAN member" }, color = MT.fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
                         }
                     }
                 }
@@ -151,7 +151,7 @@ fun ConversationList(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
                         ) {
                             Avatar(cv.did, cv.name, 54.dp)
                             Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                                Text(cv.name.ifEmpty { "MILAN member" }, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(cv.name.ifEmpty { "MILAN member" }, color = MT.fg, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 Text((callOf(cv.last)?.let { callLabel(it, cv.lastSender != cv.did) } ?: ((if (cv.lastSender != cv.did) "You: " else "") + cv.last)), color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Text(hhmm(cv.at), color = Muted, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
@@ -237,16 +237,16 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
     }
     Box(Modifier.fillMaxSize().milanBg()) {
     ChatAura()
-    if (extras.vanishOn) Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x332E1065), Color(0xCC05030F)))))
+    if (extras.vanishOn) Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(MT.c(0x332E1065), MT.c(0xCC05030F)))))
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().background(Color(0x400D1020)).padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-            Box(Modifier.size(42.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp)) { RealDp(did, name, 38.dp) }
+        Row(Modifier.fillMaxWidth().background(MT.c(0x400D1020)).padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
+            Box(Modifier.size(42.dp).clip(CircleShape).background(Brush.linearGradient(listOf(MT.c(0xFFF5D0A9), MT.c(0xFFA78BFA), MT.c(0xFF22D3EE)))).padding(2.dp)) { RealDp(did, name, 38.dp) }
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
-                Text(name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(name, color = MT.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    MIcon(if (extras.vanishOn) Icons.Rounded.VisibilityOff else Icons.Rounded.Lock, contentDescription = null, tint = if (extras.vanishOn) Color(0xFFC4B5FD) else Color(0xFF86EFAC), modifier = Modifier.size(11.dp))
-                    Text(if (extras.vanishOn) " Vanish mode: seen messages disappear" else " Private chat", color = if (extras.vanishOn) Color(0xFFC4B5FD) else Color(0xFF86EFAC), fontSize = 11.sp)
+                    MIcon(if (extras.vanishOn) Icons.Rounded.VisibilityOff else Icons.Rounded.Lock, contentDescription = null, tint = if (extras.vanishOn) MT.c(0xFFC4B5FD) else MT.c(0xFF86EFAC), modifier = Modifier.size(11.dp))
+                    Text(if (extras.vanishOn) " Vanish mode: seen messages disappear" else " Private chat", color = if (extras.vanishOn) MT.c(0xFFC4B5FD) else MT.c(0xFF86EFAC), fontSize = 11.sp)
                 }
             }
             ChatCallButtons(did, name)
@@ -268,7 +268,7 @@ fun ChatThread(did: String, name: String, onAuthFail: () -> Unit, onBack: () -> 
                 }
             }
         }
-        if (err.isNotEmpty() && msgs.isNotEmpty()) Text(err, color = Color(0xFFF87171), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
+        if (err.isNotEmpty() && msgs.isNotEmpty()) Text(err, color = MT.c(0xFFF87171), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
         replyFor?.let { r -> ChatReplyBar("Replying to " + (if (r.sender == did) name else "yourself"), quoteText(applyExtras(r, extras))) { replyFor = null } }
         editFor?.let { e -> ChatReplyBar("Editing message", quoteText(applyExtras(e, extras))) { editFor = null; input = "" } }
         if (rec) VoiceRecordBar(onCancel = { rec = false }, onDone = { f, s -> rec = false; sendVoice(f, s) }, onErr = { rec = false; err = it })
@@ -320,8 +320,8 @@ fun Bubble(m: ChatMsg, mine: Boolean, peerName: String = "", peerDid: String = "
             Modifier.widthIn(max = 290.dp)
                 .shadow(if (mine) 10.dp else 4.dp, shape, ambientColor = if (mine) Purple else Color.Black, spotColor = if (mine) Purple else Color.Black)
                 .clip(shape)
-                .background(if (mine) Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFF6D28D9), Color(0xFF4338CA))) else Brush.linearGradient(listOf(Color(0x26FFFFFF), Color(0x12FFFFFF))))
-                .border(1.dp, if (mine) Color(0x33FFFFFF) else Color(0x22FFFFFF), shape)
+                .background(if (mine) Brush.linearGradient(listOf(MT.c(0xFF8B5CF6), MT.c(0xFF6D28D9), MT.c(0xFF4338CA))) else Brush.linearGradient(listOf(MT.c(0x26FFFFFF), MT.c(0x12FFFFFF))))
+                .border(1.dp, if (mine) MT.c(0x33FFFFFF) else MT.c(0x22FFFFFF), shape)
                 .pointerInput(m.id) { detectTapGestures(onLongPress = { onLong() }) }
                 .padding(horizontal = if (vo != null) 10.dp else 14.dp, vertical = if (vo != null) 8.dp else 9.dp)
         ) {
@@ -331,13 +331,13 @@ fun Bubble(m: ChatMsg, mine: Boolean, peerName: String = "", peerDid: String = "
             else if (vo != null) VoicePlayer(vo.first, vo.second, vo.first.substringBefore("/"), if (mine) ChatMe.name.value else peerName)
             else ChatLinkText(m.text, mine)
             Row(Modifier.align(Alignment.End).padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (edited && !m.deleted) Text("Edited  ", color = Color(0xB3FFFFFF), fontSize = 10.sp, fontStyle = FontStyle.Italic)
-                Text(hhmm(m.sentAt), color = Color(0xB3FFFFFF), fontSize = 10.sp)
+                if (edited && !m.deleted) Text("Edited  ", color = MT.c(0xB3FFFFFF), fontSize = 10.sp, fontStyle = FontStyle.Italic)
+                Text(hhmm(m.sentAt), color = MT.c(0xB3FFFFFF), fontSize = 10.sp)
                 if (mine) {
                     Spacer(Modifier.width(4.dp))
-                    if (m.pending) MIcon(Icons.Rounded.Schedule, contentDescription = "Sending", tint = Color(0xB3FFFFFF), modifier = Modifier.size(12.dp))
-                    else if (m.readAt.isNotEmpty()) MIcon(Icons.Rounded.DoneAll, contentDescription = "Read", tint = Color(0xFF67E8F9), modifier = Modifier.size(14.dp))
-                    else MIcon(Icons.Rounded.Done, contentDescription = "Sent", tint = Color(0xB3FFFFFF), modifier = Modifier.size(14.dp))
+                    if (m.pending) MIcon(Icons.Rounded.Schedule, contentDescription = "Sending", tint = MT.c(0xB3FFFFFF), modifier = Modifier.size(12.dp))
+                    else if (m.readAt.isNotEmpty()) MIcon(Icons.Rounded.DoneAll, contentDescription = "Read", tint = MT.c(0xFF67E8F9), modifier = Modifier.size(14.dp))
+                    else MIcon(Icons.Rounded.Done, contentDescription = "Sent", tint = MT.c(0xB3FFFFFF), modifier = Modifier.size(14.dp))
                 }
             }
             if (reacts.isNotEmpty() && !m.deleted) ReactChips(reacts)
@@ -361,13 +361,13 @@ fun ChatAura() {
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width; val h = size.height
         fun orb(x: Float, y: Float, r: Float, col: Color) { drawCircle(Brush.radialGradient(listOf(col, Color.Transparent), center = Offset(x, y), radius = r), radius = r, center = Offset(x, y)) }
-        orb(w * (0.15f + 0.5f * a), h * (0.22f + 0.12f * sin(c)), w * 0.75f, Color(0x557C3AED))
-        orb(w * (0.85f - 0.5f * b), h * (0.62f + 0.1f * cos(c)), w * 0.8f, Color(0x4406B6D4))
-        orb(w * (0.5f + 0.3f * cos(c)), h * (0.95f - 0.2f * a), w * 0.65f, Color(0x33EC4899))
+        orb(w * (0.15f + 0.5f * a), h * (0.22f + 0.12f * sin(c)), w * 0.75f, MT.c(0x557C3AED))
+        orb(w * (0.85f - 0.5f * b), h * (0.62f + 0.1f * cos(c)), w * 0.8f, MT.c(0x4406B6D4))
+        orb(w * (0.5f + 0.3f * cos(c)), h * (0.95f - 0.2f * a), w * 0.65f, MT.c(0x33EC4899))
         for (i in 0 until 22) {
             val px = ((i * 37) % 100) / 100f; val py = ((i * 61) % 100) / 100f; val k = 1 + i % 2
             val y = ((py - t * k) % 1f + 1f) % 1f
-            drawCircle(Color.White.copy(alpha = 0.06f + (i % 3) * 0.05f), radius = 1.5f + (i % 3), center = Offset(px * w, y * h))
+            drawCircle(MT.fg.copy(alpha = 0.06f + (i % 3) * 0.05f), radius = 1.5f + (i % 3), center = Offset(px * w, y * h))
         }
     }
 }

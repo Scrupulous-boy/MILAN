@@ -31,8 +31,8 @@ fun ArchiveRow(p: Post, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember(p.id) { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0x267C3AED), Color(0x1A06B6D4))))
-        .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(18.dp)).clickable(enabled = !busy) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(MT.c(0x267C3AED), MT.c(0x1A06B6D4))))
+        .border(1.dp, MT.c(0x2EFFFFFF), RoundedCornerShape(18.dp)).clickable(enabled = !busy) {
             busy = true
             scope.launch {
                 try {
@@ -43,12 +43,12 @@ fun ArchiveRow(p: Post, onDone: () -> Unit) {
                 busy = false
             }
         }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        MIcon(if (p.archived) Icons.Outlined.Unarchive else Icons.Outlined.Inventory2, contentDescription = null, tint = Color.White)
+        MIcon(if (p.archived) Icons.Outlined.Unarchive else Icons.Outlined.Inventory2, contentDescription = null, tint = MT.fg)
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
-            Text(if (p.archived) "Unarchive" else "Archive", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(if (p.archived) "Unarchive" else "Archive", color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text(if (p.archived) "Show it on your profile again" else "Hide it from your profile. Only you can see it.", color = Muted, fontSize = 12.sp)
         }
-        if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+        if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MT.fg, strokeWidth = 2.dp)
     }
 }
 
@@ -62,5 +62,5 @@ fun ArchiveIcon(p: Post, onDone: () -> Unit) {
             try { val on = Api.archive(p.id, !p.archived); Toast.makeText(ctx, if (on) "Archived" else "Back on your profile", Toast.LENGTH_SHORT).show(); onDone() }
             catch (e: Exception) { Toast.makeText(ctx, niceErr(e, "Could not archive."), Toast.LENGTH_SHORT).show() }
             busy = false } }
-    }) { MIcon(if (p.archived) Icons.Outlined.Unarchive else Icons.Outlined.Inventory2, contentDescription = if (p.archived) "Unarchive" else "Archive", tint = Color.White) }
+    }) { MIcon(if (p.archived) Icons.Outlined.Unarchive else Icons.Outlined.Inventory2, contentDescription = if (p.archived) "Unarchive" else "Archive", tint = MT.fg) }
 }

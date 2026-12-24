@@ -30,11 +30,11 @@ import androidx.compose.ui.unit.dp
 fun VanishToggle(on: Boolean, onChange: (Boolean) -> Unit) {
     val ctx = LocalContext.current
     val spin by animateFloatAsState(if (on) 180f else 0f, spring(dampingRatio = 0.6f, stiffness = 300f), label = "vanish")
-    val bg by animateColorAsState(if (on) Color(0xFF7C3AED) else Color(0x1FFFFFFF), tween(400), label = "vanishBg")
+    val bg by animateColorAsState(if (on) MT.c(0xFF7C3AED) else MT.c(0x1FFFFFFF), tween(400), label = "vanishBg")
     Box(Modifier.padding(end = 8.dp).size(38.dp).clip(CircleShape).background(bg).clickable {
         onChange(!on)
         Toast.makeText(ctx, if (!on) "Vanish mode on. Seen messages disappear." else "Vanish mode off", Toast.LENGTH_SHORT).show()
     }, contentAlignment = Alignment.Center) {
-        MIcon(if (on) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = "Vanish mode", tint = Color.White, modifier = Modifier.size(20.dp).graphicsLayer { rotationY = spin })
+        MIcon(if (on) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = "Vanish mode", tint = MT.fg, modifier = Modifier.size(20.dp).graphicsLayer { rotationY = spin })
     }
 }

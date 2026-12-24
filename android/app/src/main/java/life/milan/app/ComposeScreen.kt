@@ -67,9 +67,9 @@ private fun SegItem(label: String, icon: ImageVector, modifier: Modifier, onClic
         modifier.fillMaxHeight().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() },
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
     ) {
-        MIcon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        MIcon(icon, contentDescription = null, tint = MT.fg, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -77,14 +77,14 @@ private fun SegItem(label: String, icon: ImageVector, modifier: Modifier, onClic
 private fun PostedBurst() {
     val s = remember { Animatable(0.3f) }
     LaunchedEffect(Unit) { s.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 300f)) }
-    Box(Modifier.fillMaxSize().background(Color(0xCC050816)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(MT.c(0xCC050816)), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 Modifier.size(96.dp).graphicsLayer { scaleX = s.value; scaleY = s.value }.clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)))),
+                    .background(Brush.linearGradient(listOf(MT.c(0xFF7C3AED), MT.c(0xFF06B6D4)))),
                 contentAlignment = Alignment.Center
-            ) { MIcon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp)) }
-            Text("Posted", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
+            ) { MIcon(Icons.Rounded.Check, contentDescription = null, tint = MT.fg, modifier = Modifier.size(48.dp)) }
+            Text("Posted", color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
         }
     }
 }
@@ -179,7 +179,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
         }
     }
 
-    val purple = Color(0xFF7C3AED); val cyan = Color(0xFF06B6D4); val pink = Color(0xFFDB2777)
+    val purple = MT.c(0xFF7C3AED); val cyan = MT.c(0xFF06B6D4); val pink = MT.c(0xFFDB2777)
     val inf = rememberInfiniteTransition(label = "composer")
     val flow by inf.animateFloat(0f, 600f, infiniteRepeatable(tween(2800, easing = LinearEasing), RepeatMode.Restart), label = "flow")
     val pulse by inf.animateFloat(0.92f, 1.08f, infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
@@ -209,34 +209,34 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
             Column(Modifier.fillMaxSize().imePadding().graphicsLayer { alpha = sheet.value.coerceIn(0f, 1f); translationY = (1f - sheet.value) * 500f }) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape).background(Color(0x1AFFFFFF)).border(1.dp, Color(0x22FFFFFF), CircleShape).clickable(enabled = !busy) { if (uri != null || text.isNotBlank()) askDraft = true else onClose() },
+                        Modifier.size(40.dp).clip(CircleShape).background(MT.c(0x1AFFFFFF)).border(1.dp, MT.c(0x22FFFFFF), CircleShape).clickable(enabled = !busy) { if (uri != null || text.isNotBlank()) askDraft = true else onClose() },
                         contentAlignment = Alignment.Center
-                    ) { MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
+                    ) { MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = MT.fg) }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text("New post", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("New post", color = MT.fg, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         Text("Share a moment on MILAN", color = Muted, fontSize = 12.sp)
                     }
                     Box(
                         Modifier.graphicsLayer { scaleX = pubScale; scaleY = pubScale }.clip(RoundedCornerShape(22.dp))
                             .background(
                                 if (can || busy) Brush.linearGradient(listOf(purple, pink, cyan), start = Offset(flow, 0f), end = Offset(flow + 320f, 140f), tileMode = TileMode.Mirror)
-                                else Brush.linearGradient(listOf(Color(0x22FFFFFF), Color(0x22FFFFFF)))
+                                else Brush.linearGradient(listOf(MT.c(0x22FFFFFF), MT.c(0x22FFFFFF)))
                             )
                             .clickable(interactionSource = pubSrc, indication = null, enabled = can) { publish() }
                             .padding(horizontal = 20.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         if (busy) Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(modifier = Modifier.size(14.dp), color = Color.White, strokeWidth = 2.dp)
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), color = MT.fg, strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
-                            Text("Posting", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("Posting", color = MT.fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         } else Text("Publish", color = if (can) Color.White else Muted, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
                         Modifier.composeRise(0).fillMaxWidth().height(mediaH).clip(RoundedCornerShape(22.dp))
-                            .background(Brush.verticalGradient(listOf(Color(0x1A7C3AED), Color(0x0D06B6D4))))
+                            .background(Brush.verticalGradient(listOf(MT.c(0x1A7C3AED), MT.c(0x0D06B6D4))))
                             .border(1.5.dp, Brush.linearGradient(listOf(purple, cyan, pink), start = Offset(flow, 0f), end = Offset(flow + 520f, 520f), tileMode = TileMode.Mirror), RoundedCornerShape(22.dp))
                             .clickable(enabled = !busy && uri == null) { pick.launch(arrayOf("image/*", "video/*")) },
                         contentAlignment = Alignment.Center
@@ -246,46 +246,46 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                                 Box(
                                     Modifier.size(48.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }.clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(purple, cyan))),
                                     contentAlignment = Alignment.Center
-                                ) { MIcon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp)) }
+                                ) { MIcon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = MT.fg, modifier = Modifier.size(24.dp)) }
                                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                                    Text("Add photos or videos", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text("Add photos or videos", color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                     Text("Up to 10 from your gallery \u00b7 500 MB each", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
                                 }
-                                Box(Modifier.size(32.dp).clip(CircleShape).background(Color(0x1FFFFFFF)).border(1.dp, Color(0x22FFFFFF), CircleShape), contentAlignment = Alignment.Center) {
-                                    MIcon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Box(Modifier.size(32.dp).clip(CircleShape).background(MT.c(0x1FFFFFFF)).border(1.dp, MT.c(0x22FFFFFF), CircleShape), contentAlignment = Alignment.Center) {
+                                    MIcon(Icons.Rounded.Add, contentDescription = null, tint = MT.fg, modifier = Modifier.size(18.dp))
                                 }
                             } else if (mime.startsWith("image/")) AsyncImage(model = cu, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             else VideoPreview(cu)
                         }
                         if (uri != null) {
                             Row(
-                                Modifier.align(Alignment.TopStart).padding(12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 5.dp),
+                                Modifier.align(Alignment.TopStart).padding(12.dp).clip(RoundedCornerShape(14.dp)).background(MT.c(0x99000000)).padding(horizontal = 10.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                MIcon(if (mime.startsWith("video/")) Icons.Rounded.Videocam else Icons.Rounded.Image, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                MIcon(if (mime.startsWith("video/")) Icons.Rounded.Videocam else Icons.Rounded.Image, contentDescription = null, tint = MT.fg, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text((if (mime.startsWith("video/")) "Video" else "Photo") + (if (extras.isNotEmpty()) " + ${extras.size} more (${extras.size + 1} posts)" else ""), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text((if (mime.startsWith("video/")) "Video" else "Photo") + (if (extras.isNotEmpty()) " + ${extras.size} more (${extras.size + 1} posts)" else ""), color = MT.fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(
-                                    Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x99000000)).clickable(enabled = !busy) { pick.launch(arrayOf("image/*", "video/*")) }
+                                    Modifier.clip(RoundedCornerShape(14.dp)).background(MT.c(0x99000000)).clickable(enabled = !busy) { pick.launch(arrayOf("image/*", "video/*")) }
                                         .padding(horizontal = 12.dp, vertical = 6.dp)
-                                ) { Text("Change", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                                ) { Text("Change", color = MT.fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                                 Box(
-                                    Modifier.size(30.dp).clip(CircleShape).background(Color(0x99000000)).clickable(enabled = !busy) { uri = null; mime = ""; size = 0L; story = false; extras = emptyList() },
+                                    Modifier.size(30.dp).clip(CircleShape).background(MT.c(0x99000000)).clickable(enabled = !busy) { uri = null; mime = ""; size = 0L; story = false; extras = emptyList() },
                                     contentAlignment = Alignment.Center
-                                ) { MIcon(Icons.Rounded.Close, contentDescription = "Remove", tint = Color.White, modifier = Modifier.size(16.dp)) }
+                                ) { MIcon(Icons.Rounded.Close, contentDescription = "Remove", tint = MT.fg, modifier = Modifier.size(16.dp)) }
                             }
                         }
                     }
                     Column(
-                        Modifier.composeRise(1).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0x12FFFFFF))
-                            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp)).padding(6.dp)
+                        Modifier.composeRise(1).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MT.c(0x12FFFFFF))
+                            .border(1.dp, MT.c(0x1FFFFFFF), RoundedCornerShape(22.dp)).padding(6.dp)
                     ) {
                         OutlinedTextField(
                             text, { text = it.take(5000) }, placeholder = { Text("Write a caption...") }, minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Color(0xFFC4B5FD),
+                                focusedTextColor = MT.fg, unfocusedTextColor = MT.fg, cursorColor = MT.c(0xFFC4B5FD),
                                 focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent,
                                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                                 focusedPlaceholderColor = Muted, unfocusedPlaceholderColor = Muted
@@ -304,8 +304,8 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                         Text("Who can see this", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
                         val seg by animateFloatAsState(if (isPublic) 0f else 1f, spring(dampingRatio = 0.75f, stiffness = 380f), label = "seg")
                         BoxWithConstraints(
-                            Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x14FFFFFF))
-                                .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp)).padding(4.dp)
+                            Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(22.dp)).background(MT.c(0x14FFFFFF))
+                                .border(1.dp, MT.c(0x1FFFFFFF), RoundedCornerShape(22.dp)).padding(4.dp)
                         ) {
                             val w = maxWidth / 2
                             Box(Modifier.offset(x = w * seg).width(w).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(purple, pink))))
@@ -317,15 +317,15 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                     }
                     AnimatedVisibility(visible = uri != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0x12FFFFFF)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(20.dp))
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MT.c(0x12FFFFFF)).border(1.dp, MT.c(0x1FFFFFFF), RoundedCornerShape(20.dp))
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(Modifier.size(36.dp).clip(CircleShape).background(Brush.linearGradient(listOf(pink, purple))), contentAlignment = Alignment.Center) {
-                                MIcon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                MIcon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MT.fg, modifier = Modifier.size(18.dp))
                             }
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                Text("Share as story", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Share as story", color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 Text("Shows on your story circle for 24 hours", color = Muted, fontSize = 11.sp)
                             }
                             Switch(checked = story, onCheckedChange = { story = it }, colors = SwitchDefaults.colors(checkedTrackColor = Purple))
@@ -333,20 +333,20 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                         }
                     }
                     AnimatedVisibility(visible = story && uri != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0x1422C55E)).border(1.dp, Color(0x4422C55E), RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF22C55E)), contentAlignment = Alignment.Center) { MIcon(Icons.Rounded.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) }
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MT.c(0x1422C55E)).border(1.dp, MT.c(0x4422C55E), RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(36.dp).clip(CircleShape).background(MT.c(0xFF22C55E)), contentAlignment = Alignment.Center) { MIcon(Icons.Rounded.Star, contentDescription = null, tint = MT.fg, modifier = Modifier.size(18.dp)) }
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                Text("Close Friends only", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Close Friends only", color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 Text("Only your Close Friends list sees this story", color = Muted, fontSize = 11.sp)
                             }
-                            TextButton(onClick = { editClose = true }) { Text("Edit list", color = Color(0xFF22C55E), fontSize = 12.sp) }
-                            Switch(checked = closeOnly, onCheckedChange = { closeOnly = it }, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF22C55E)))
+                            TextButton(onClick = { editClose = true }) { Text("Edit list", color = MT.c(0xFF22C55E), fontSize = 12.sp) }
+                            Switch(checked = closeOnly, onCheckedChange = { closeOnly = it }, colors = SwitchDefaults.colors(checkedTrackColor = MT.c(0xFF22C55E)))
                         }
                     }
                     if (editClose) CloseFriendsSheet { editClose = false }
                     AnimatedVisibility(visible = busy && uri != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                         Column(Modifier.fillMaxWidth()) {
-                            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x1FFFFFFF))) {
+                            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(MT.c(0x1FFFFFFF))) {
                                 Box(
                                     Modifier.fillMaxWidth(shownProgress.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp))
                                         .background(Brush.linearGradient(listOf(purple, cyan, pink), start = Offset(flow, 0f), end = Offset(flow + 300f, 0f), tileMode = TileMode.Mirror))
@@ -355,7 +355,7 @@ fun Composer(onClose: () -> Unit, onPosted: () -> Unit) {
                             Text("Uploading " + (shownProgress * 100).toInt() + "%", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                         }
                     }
-                    if (msg.isNotEmpty()) Text(msg, color = Color(0xFFF87171))
+                    if (msg.isNotEmpty()) Text(msg, color = MT.c(0xFFF87171))
                     Spacer(Modifier.height(24.dp))
                 }
             }

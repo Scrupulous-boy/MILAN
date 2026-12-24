@@ -46,24 +46,24 @@ private fun PrivCard(modifier: Modifier = Modifier, content: @Composable ColumnS
     val a = remember { Animatable(0f) }
     LaunchedEffect(Unit) { a.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 320f)) }
     Column(modifier.fillMaxWidth().graphicsLayer { alpha = a.value.coerceIn(0f, 1f); translationY = (1f - a.value) * 30.dp.toPx() }
-        .clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF1A1530), Color(0xFF0D1020))))
-        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(24.dp)).padding(18.dp), content = content)
+        .clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(MT.c(0xFF1A1530), MT.c(0xFF0D1020))))
+        .border(1.dp, MT.c(0x33FFFFFF), RoundedCornerShape(24.dp)).padding(18.dp), content = content)
 }
 
 @Composable
 private fun PrivPill(label: String, danger: Boolean = false, onClick: () -> Unit) {
-    Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(12.dp))
-        .background(if (danger) Brush.linearGradient(listOf(Color(0xFFDC2626), Color(0xFFDB2777))) else Brush.linearGradient(listOf(Purple, Color(0xFF06B6D4))))
+    Text(label, color = MT.fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(12.dp))
+        .background(if (danger) Brush.linearGradient(listOf(MT.c(0xFFDC2626), MT.c(0xFFDB2777))) else Brush.linearGradient(listOf(Purple, MT.c(0xFF06B6D4))))
         .clickable { onClick() }.padding(horizontal = 14.dp, vertical = 8.dp))
 }
 
 @Composable
 private fun PrivActionRow(icon: ImageVector, title: String, desc: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x0FFFFFFF)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(18.dp))
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(18.dp)).background(MT.c(0x0FFFFFFF)).border(1.dp, MT.c(0x1FFFFFFF), RoundedCornerShape(18.dp))
         .clickable { onClick() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        MIcon(icon, contentDescription = null, tint = Color(0xFFC4B5FD))
+        MIcon(icon, contentDescription = null, tint = MT.c(0xFFC4B5FD))
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
-            Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text(desc, color = Muted, fontSize = 12.sp)
         }
     }
@@ -72,7 +72,7 @@ private fun PrivActionRow(icon: ImageVector, title: String, desc: String, onClic
 @Composable
 fun ProfileMoreButton(did: String, name: String) {
     var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }) { MIcon(Icons.Rounded.MoreVert, contentDescription = "More", tint = Color.White) }
+    IconButton(onClick = { open = true }) { MIcon(Icons.Rounded.MoreVert, contentDescription = "More", tint = MT.fg) }
     if (open) PersonControlsDialog(did, name) { open = false }
 }
 
@@ -99,7 +99,7 @@ private fun PersonControlsDialog(did: String, name: String, onClose: () -> Unit)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RealDp(did, name, 44.dp)
                 Column(Modifier.padding(start = 12.dp)) {
-                    Text(name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(name, color = MT.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text("Only you can see these choices.", color = Muted, fontSize = 12.sp)
                 }
             }
@@ -121,7 +121,7 @@ private fun PersonControlsDialog(did: String, name: String, onClose: () -> Unit)
 @Composable
 private fun PrivSection(title: String, desc: String, content: @Composable ColumnScope.() -> Unit) {
     PrivCard(Modifier.padding(top = 14.dp)) {
-        Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Text(desc, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
         content()
     }
@@ -131,7 +131,7 @@ private fun PrivSection(title: String, desc: String, content: @Composable Column
 private fun PrivPersonRow(did: String, name: String, action: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         RealDp(did, name, 38.dp)
-        Text(name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp).weight(1f))
+        Text(name, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp).weight(1f))
         PrivPill(action) { onClick() }
     }
 }
@@ -149,8 +149,8 @@ fun PrivacyControlsDialog(onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().milanBg().verticalScroll(rememberScrollState()).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-                Text("Privacy controls", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                IconButton(onClick = onClose) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
+                Text("Privacy controls", color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
             val p = pc
             if (p == null) Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Purple) }
@@ -163,8 +163,8 @@ fun PrivacyControlsDialog(onClose: () -> Unit) {
                     }
                     if (p.words.isEmpty()) Text("No hidden words yet.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
                     p.words.forEach { w ->
-                        Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x14FFFFFF)).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(w, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(MT.c(0x14FFFFFF)).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(w, color = MT.fg, fontSize = 14.sp, modifier = Modifier.weight(1f))
                             IconButton(onClick = { save { Api.hiddenWords(p.words - w) } }) { MIcon(Icons.Rounded.Close, contentDescription = "Remove $w", tint = Muted) }
                         }
                     }

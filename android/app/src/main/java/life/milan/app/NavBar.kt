@@ -64,18 +64,18 @@ fun MilanNavBar(tab: Int, me: Me?, onTab: (Int) -> Unit) {
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).height(66.dp)
             .shadow(18.dp, shape, ambientColor = Purple, spotColor = Purple)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xF51A1F3D), Color(0xF50A0D1C))))
-            .border(1.dp, Brush.horizontalGradient(listOf(Color(0x667C3AED), Color(0x26FFFFFF), Color(0x6606B6D4))), shape)
+            .background(Brush.verticalGradient(listOf(MT.c(0xF51A1F3D), MT.c(0xF50A0D1C))))
+            .border(1.dp, Brush.horizontalGradient(listOf(MT.c(0x667C3AED), MT.c(0x26FFFFFF), MT.c(0x6606B6D4))), shape)
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0x14FFFFFF), Color.Transparent), endY = size.height * 0.45f))
+                drawRect(Brush.verticalGradient(listOf(MT.c(0x14FFFFFF), Color.Transparent), endY = size.height * 0.45f))
                 val slot = size.width / 5f; val cx = slot * (pos + 0.5f); val cy = size.height / 2f
                 val pw = slot * 0.82f; val ph = size.height * 0.80f
                 drawCircle(Brush.radialGradient(listOf(Purple.copy(alpha = 0.20f + 0.14f * breath), Color.Transparent), center = Offset(cx, cy), radius = slot), radius = slot, center = Offset(cx, cy))
                 val tl = Offset(cx - pw / 2, cy - ph / 2); val cr = CornerRadius(ph / 2)
-                drawRoundRect(Brush.linearGradient(listOf(Color(0x667C3AED), Color(0x4406B6D4)), start = tl, end = Offset(cx + pw / 2, cy + ph / 2)), topLeft = tl, size = Size(pw, ph), cornerRadius = cr)
+                drawRoundRect(Brush.linearGradient(listOf(MT.c(0x667C3AED), MT.c(0x4406B6D4)), start = tl, end = Offset(cx + pw / 2, cy + ph / 2)), topLeft = tl, size = Size(pw, ph), cornerRadius = cr)
                 val sx = tl.x + pw * sheen
-                drawRoundRect(Brush.horizontalGradient(listOf(Color.Transparent, Color(0x33FFFFFF), Color.Transparent), startX = sx - pw * 0.25f, endX = sx + pw * 0.25f), topLeft = tl, size = Size(pw, ph), cornerRadius = cr)
-                drawRoundRect(Color(0x33FFFFFF), topLeft = tl, size = Size(pw, ph), cornerRadius = cr, style = Stroke(1.dp.toPx()))
+                drawRoundRect(Brush.horizontalGradient(listOf(Color.Transparent, MT.c(0x33FFFFFF), Color.Transparent), startX = sx - pw * 0.25f, endX = sx + pw * 0.25f), topLeft = tl, size = Size(pw, ph), cornerRadius = cr)
+                drawRoundRect(MT.c(0x33FFFFFF), topLeft = tl, size = Size(pw, ph), cornerRadius = cr, style = Stroke(1.dp.toPx()))
                 val dw = 16.dp.toPx()
                 drawRoundRect(Brush.horizontalGradient(listOf(Purple, Cyan), startX = cx - dw / 2, endX = cx + dw / 2), topLeft = Offset(cx - dw / 2, 0f), size = Size(dw, 3.dp.toPx()), cornerRadius = CornerRadius(2.dp.toPx()))
             }
@@ -89,7 +89,7 @@ fun MilanNavBar(tab: Int, me: Me?, onTab: (Int) -> Unit) {
 
 @Composable
 private fun NavLabel(text: String, lift: Float) {
-    Text(text, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1,
+    Text(text, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = MT.fg, maxLines = 1,
         modifier = Modifier.padding(top = 1.dp).graphicsLayer { alpha = lift; val s = 0.7f + 0.3f * lift; scaleX = s; scaleY = s })
 }
 
@@ -101,7 +101,7 @@ private fun NavIcon(i: Int, selected: Boolean, item: NavItem, modifier: Modifier
     LaunchedEffect(selected) { if (selected) { kick.snapTo(0f); kick.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) } }
     val sc by animateFloatAsState(if (pressed) 0.8f else if (selected) 1.08f else 1f, spring(dampingRatio = 0.4f, stiffness = 420f), label = "sc")
     val lift by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.62f, stiffness = 340f), label = "lift")
-    val tint by animateColorAsState(if (selected) Color.White else Color(0xFF8E94B3), tween(240), label = "t")
+    val tint by animateColorAsState(if (selected) Color.White else MT.c(0xFF8E94B3), tween(240), label = "t")
     Box(modifier.fillMaxHeight().clickable(interactionSource = src, indication = null) { onClick() }, contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { translationY = (1f - lift) * 7.dp.toPx() }) {
             Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
@@ -118,7 +118,7 @@ private fun NavIcon(i: Int, selected: Boolean, item: NavItem, modifier: Modifier
                         }
                     }.then(
                         if (selected) Modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
-                            drawContent(); drawRect(Brush.linearGradient(listOf(Color(0xFFF5EEFF), Color(0xFFB79CFF), Cyan)), blendMode = BlendMode.SrcAtop)
+                            drawContent(); drawRect(Brush.linearGradient(listOf(MT.c(0xFFF5EEFF), MT.c(0xFFB79CFF), Cyan)), blendMode = BlendMode.SrcAtop)
                         } else Modifier
                     )
                 )
@@ -138,8 +138,8 @@ private fun NavAvatar(selected: Boolean, me: Me?, spin: Float, modifier: Modifie
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { translationY = (1f - lift) * 7.dp.toPx() }) {
             Box(
                 Modifier.size(30.dp).graphicsLayer { scaleX = sc; scaleY = sc }.drawBehind {
-                    if (selected) rotate(spin) { drawCircle(Brush.sweepGradient(listOf(Purple, Cyan, Color(0xFFF472B6), Purple)), radius = size.minDimension / 2f, style = Stroke(2.dp.toPx())) }
-                    else drawCircle(Color(0x55FFFFFF), radius = size.minDimension / 2f, style = Stroke(1.dp.toPx()))
+                    if (selected) rotate(spin) { drawCircle(Brush.sweepGradient(listOf(Purple, Cyan, MT.c(0xFFF472B6), Purple)), radius = size.minDimension / 2f, style = Stroke(2.dp.toPx())) }
+                    else drawCircle(MT.c(0x55FFFFFF), radius = size.minDimension / 2f, style = Stroke(1.dp.toPx()))
                 }.padding(3.dp),
                 contentAlignment = Alignment.Center
             ) { Avatar(me?.did, me?.name ?: "", 24.dp) }

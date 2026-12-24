@@ -55,13 +55,13 @@ fun MsgSearch(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
         OutlinedTextField(
             value = q, onValueChange = { q = it }, singleLine = true,
             placeholder = { Text("Search by name", color = Muted) },
-            leadingIcon = { MIcon(Icons.Rounded.Search, null, tint = Color(0xFFA78BFA)) },
+            leadingIcon = { MIcon(Icons.Rounded.Search, null, tint = MT.c(0xFFA78BFA)) },
             trailingIcon = { if (q.isNotEmpty()) IconButton(onClick = { q = "" }) { MIcon(Icons.Rounded.Close, "Clear", tint = Muted) } },
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Purple,
-                focusedBorderColor = Purple, unfocusedBorderColor = Color(0x33FFFFFF),
-                focusedContainerColor = Color(0x14FFFFFF), unfocusedContainerColor = Color(0x0FFFFFFF)
+                focusedTextColor = MT.fg, unfocusedTextColor = MT.fg, cursorColor = Purple,
+                focusedBorderColor = Purple, unfocusedBorderColor = MT.c(0x33FFFFFF),
+                focusedContainerColor = MT.c(0x14FFFFFF), unfocusedContainerColor = MT.c(0x0FFFFFFF)
             ),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp).focusRequester(focus)
         )
@@ -83,11 +83,11 @@ fun MsgSearch(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
                     ) {
                         Avatar(p.did, p.name, 48.dp)
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                            Text(p.name.ifEmpty { "MILAN member" }, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(p.name.ifEmpty { "MILAN member" }, color = MT.fg, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text(when (s) { "friends" -> "Tap to chat"; "sent" -> "Request sent"; "received" -> "Wants to connect with you"; else -> "Not connected yet" }, color = Muted, fontSize = 13.sp)
                         }
                         when (s) {
-                            "friends" -> MIcon(Icons.Rounded.ChatBubble, "Chat", tint = Color(0xFF22D3EE))
+                            "friends" -> MIcon(Icons.Rounded.ChatBubble, "Chat", tint = MT.c(0xFF22D3EE))
                             "sent" -> Text("Requested", color = Muted, fontSize = 13.sp)
                             else -> Button(
                                 onClick = { request(p) }, enabled = busy == null, shape = RoundedCornerShape(20.dp),

@@ -43,7 +43,7 @@ fun ProfileTile(p: Post, onClick: () -> Unit) {
         Modifier.aspectRatio(1f).padding(1.5.dp)
             .graphicsLayer { val v = shown.value; alpha = v; val s = press * (0.9f + 0.1f * v); scaleX = s; scaleY = s }
             .clip(RoundedCornerShape(14.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF2A1F5C), Color(0xFF0E1A33))))
+            .background(Brush.linearGradient(listOf(MT.c(0xFF2A1F5C), MT.c(0xFF0E1A33))))
             .clickable(interactionSource = src, indication = null) { onClick() }
     ) {
         when {
@@ -61,16 +61,16 @@ fun ProfileTile(p: Post, onClick: () -> Unit) {
                     contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
                 )
             }
-            else -> Text(p.text, color = Color.White, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp))
+            else -> Text(p.text, color = MT.fg, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp))
         }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0x99000000))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to MT.c(0x99000000))))
         if (p.carousel.isNotEmpty()) CarouselBadge(Modifier.align(Alignment.TopEnd).padding(6.dp)) else if (p.isVideo || isYt) Box(
-            Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(CircleShape).background(Color(0x66000000)),
+            Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(CircleShape).background(MT.c(0x66000000)),
             contentAlignment = Alignment.Center
-        ) { MIcon(Icons.Rounded.PlayArrow, contentDescription = "Video", tint = Color.White, modifier = Modifier.size(16.dp)) }
+        ) { MIcon(Icons.Rounded.PlayArrow, contentDescription = "Video", tint = MT.fg, modifier = Modifier.size(16.dp)) }
         if (p.likes > 0) Row(Modifier.align(Alignment.BottomStart).padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
-            MIcon(Icons.Rounded.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
-            Text(compact(p.likes), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 3.dp))
+            MIcon(Icons.Rounded.Favorite, contentDescription = null, tint = MT.fg, modifier = Modifier.size(12.dp))
+            Text(compact(p.likes), color = MT.fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 3.dp))
         }
     }
 }

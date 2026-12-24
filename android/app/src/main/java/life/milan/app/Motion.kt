@@ -53,7 +53,7 @@ fun Modifier.milanHalo(key: Int): Modifier = composed {
     graphicsLayer { scaleX = pop.value; scaleY = pop.value }.drawBehind {
         val r = size.minDimension / 2f
         drawCircle(Brush.radialGradient(listOf(Purple.copy(alpha = glow * 0.55f), Color.Transparent), center = center, radius = r * 1.6f), radius = r * 1.6f)
-        rotate(rot) { drawCircle(Brush.sweepGradient(listOf(Purple, Cyan, Color(0x0006B6D4), Purple)), radius = r + 4.dp.toPx(), style = Stroke(2.5.dp.toPx())) }
+        rotate(rot) { drawCircle(Brush.sweepGradient(listOf(Purple, Cyan, MT.c(0x0006B6D4), Purple)), radius = r + 4.dp.toPx(), style = Stroke(2.5.dp.toPx())) }
     }
 }
 
@@ -64,14 +64,14 @@ fun Modifier.milanTabPop(selected: Boolean): Modifier = composed {
 }
 
 @Composable
-fun milanTabColor(selected: Boolean): Color = animateColorAsState(if (selected) Color(0xFF272A4A) else Color.Transparent, spring(stiffness = 400f), label = "tc").value
+fun milanTabColor(selected: Boolean): Color = animateColorAsState(if (selected) MT.c(0xFF272A4A) else Color.Transparent, spring(stiffness = 400f), label = "tc").value
 
 @Composable
 fun milanShimmerBrush(): Brush {
     val sweep = remember { Animatable(-300f) }
     LaunchedEffect(Unit) { sweep.animateTo(900f, tween(3200, easing = LinearEasing)) }
     val x = sweep.value
-    return Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFC4B5FD), Color(0xFFFFFFFF), Color(0xFFA78BFA), Color(0xFFF5D0A9)), start = Offset(x, 0f), end = Offset(x + 300f, 60f), tileMode = TileMode.Mirror)
+    return Brush.linearGradient(listOf(MT.c(0xFFF5D0A9), MT.c(0xFFC4B5FD), MT.c(0xFFFFFFFF), MT.c(0xFFA78BFA), MT.c(0xFFF5D0A9)), start = Offset(x, 0f), end = Offset(x + 300f, 60f), tileMode = TileMode.Mirror)
 }
 
 fun Modifier.milanLogoIn(): Modifier = composed {
@@ -95,10 +95,10 @@ fun Modifier.milanLikeBurst(liked: Boolean): Modifier = composed {
         val t = b.value
         if (t < 1f) {
             val r = size.minDimension
-            drawCircle(Color(0xFFEF4444).copy(alpha = (1f - t) * 0.6f), radius = r * (0.4f + 0.9f * t), style = Stroke((1f - t) * 3.dp.toPx() + 0.5f))
+            drawCircle(MT.c(0xFFEF4444).copy(alpha = (1f - t) * 0.6f), radius = r * (0.4f + 0.9f * t), style = Stroke((1f - t) * 3.dp.toPx() + 0.5f))
             for (k in 0 until 8) {
                 val ang = (k * PI / 4).toFloat(); val d = r * (0.5f + 0.8f * t)
-                drawCircle(if (k % 2 == 0) Color(0xFFF472B6) else Color(0xFFA78BFA), radius = (1f - t) * 2.6.dp.toPx(), center = Offset(center.x + cos(ang) * d, center.y + sin(ang) * d))
+                drawCircle(if (k % 2 == 0) MT.c(0xFFF472B6) else MT.c(0xFFA78BFA), radius = (1f - t) * 2.6.dp.toPx(), center = Offset(center.x + cos(ang) * d, center.y + sin(ang) * d))
             }
         }
     }.graphicsLayer { scaleX = s.value; scaleY = s.value }

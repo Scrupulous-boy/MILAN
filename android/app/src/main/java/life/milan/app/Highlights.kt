@@ -35,7 +35,7 @@ object HlNav { val refresh = mutableIntStateOf(0) }
 
 @Composable
 private fun HlCover(p: Post?, size: Dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF2A1F5C), Color(0xFF0E1A33)))), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(MT.c(0xFF2A1F5C), MT.c(0xFF0E1A33)))), contentAlignment = Alignment.Center) {
         if (p != null) AsyncImage(model = if (p.isImage) Api.mediaUrl(p) else "https://milanlife.in/api/thumb/${p.id}.jpg", contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
 }
@@ -56,16 +56,16 @@ fun HighlightsRow(did: String, isMe: Boolean, onAuthFail: () -> Unit) {
     LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         if (isMe) item {
             Column(Modifier.width(68.dp).clickable { hint = true }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(64.dp).clip(CircleShape).border(1.dp, Color(0x33FFFFFF), CircleShape), contentAlignment = Alignment.Center) {
-                    MIcon(Icons.Rounded.Add, contentDescription = "New highlight", tint = Color.White, modifier = Modifier.size(26.dp))
+                Box(Modifier.size(64.dp).clip(CircleShape).border(1.dp, MT.c(0x33FFFFFF), CircleShape), contentAlignment = Alignment.Center) {
+                    MIcon(Icons.Rounded.Add, contentDescription = "New highlight", tint = MT.fg, modifier = Modifier.size(26.dp))
                 }
-                Text("New", color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
+                Text("New", color = MT.fg, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
             }
         }
         items(list, key = { it.id }) { h ->
             Column(Modifier.width(68.dp).combinedClickable(onClick = { open = h }, onLongClick = { if (isMe) manage = h }), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(68.dp).clip(CircleShape).border(2.dp, Color(0x55FFFFFF), CircleShape).padding(3.dp)) { HlCover(h.items.firstOrNull(), 62.dp) }
-                Text(h.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+                Box(Modifier.size(68.dp).clip(CircleShape).border(2.dp, MT.c(0x55FFFFFF), CircleShape).padding(3.dp)) { HlCover(h.items.firstOrNull(), 62.dp) }
+                Text(h.title, color = MT.fg, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
             }
         }
     }
@@ -86,7 +86,7 @@ fun HighlightsRow(did: String, isMe: Boolean, onAuthFail: () -> Unit) {
                 busy = false; manage = null } }) { Text("Save") } },
             dismissButton = { TextButton(enabled = !busy, onClick = { busy = true; scope.launch {
                 try { Api.editHighlight(h.id, h.title, true); HlNav.refresh.intValue++ } catch (e: Exception) { Toast.makeText(ctx, niceErr(e, "Could not delete it."), Toast.LENGTH_SHORT).show() }
-                busy = false; manage = null } }) { Text("Delete", color = Color(0xFFF87171)) } })
+                busy = false; manage = null } }) { Text("Delete", color = MT.c(0xFFF87171)) } })
     }
 }
 
@@ -108,28 +108,28 @@ fun AddToHighlightSheet(item: Post, onDone: () -> Unit) {
             busy = false
         }
     }
-    ModalBottomSheet(onDismissRequest = onDone, containerColor = Color(0xFF16181F), dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0x66FFFFFF)) }) {
-        Text("Add to Highlight", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, bottom = 6.dp))
+    ModalBottomSheet(onDismissRequest = onDone, containerColor = MT.c(0xFF16181F), dragHandle = { BottomSheetDefaults.DragHandle(color = MT.c(0x66FFFFFF)) }) {
+        Text("Add to Highlight", color = MT.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, bottom = 6.dp))
         Text("Stories in a highlight stay on your profile after 24 hours.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp))
         val l = list
         if (l == null) CircularProgressIndicator(color = Purple, modifier = Modifier.padding(20.dp).size(24.dp))
         else if (l.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(l, key = { it.id }) { h ->
                 Column(Modifier.width(68.dp).clickable(enabled = !busy && h.id != item.hlId) { add(h.id, h.title, h.at) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(62.dp).clip(CircleShape).border(2.dp, if (h.id == item.hlId) Color(0xFF22D3EE) else Color(0x55FFFFFF), CircleShape).padding(3.dp)) { HlCover(h.items.firstOrNull(), 56.dp) }
-                    Text(h.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+                    Box(Modifier.size(62.dp).clip(CircleShape).border(2.dp, if (h.id == item.hlId) MT.c(0xFF22D3EE) else MT.c(0x55FFFFFF), CircleShape).padding(3.dp)) { HlCover(h.items.firstOrNull(), 56.dp) }
+                    Text(h.title, color = MT.fg, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
                 }
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(value = name, onValueChange = { name = it.take(30) }, placeholder = { Text("New highlight name") }, singleLine = true, modifier = Modifier.weight(1f),
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White))
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = MT.fg, unfocusedTextColor = MT.fg))
             Spacer(Modifier.width(10.dp))
             Button(enabled = !busy && name.isNotBlank(), onClick = { add("", name.trim(), 0L) }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("Add") }
         }
         if (item.hlId.isNotEmpty()) TextButton(enabled = !busy, onClick = { busy = true; scope.launch {
             try { Api.removeFromHighlight(item.id); HlNav.refresh.intValue++; Toast.makeText(ctx, "Removed from highlight", Toast.LENGTH_SHORT).show(); onDone() } catch (e: Exception) { Toast.makeText(ctx, niceErr(e, "Could not remove it."), Toast.LENGTH_SHORT).show() }
-            busy = false } }, modifier = Modifier.padding(start = 8.dp)) { Text("Remove from highlight", color = Color(0xFFF87171)) }
+            busy = false } }, modifier = Modifier.padding(start = 8.dp)) { Text("Remove from highlight", color = MT.c(0xFFF87171)) }
         Box(Modifier.navigationBarsPadding().padding(bottom = 12.dp))
     }
 }

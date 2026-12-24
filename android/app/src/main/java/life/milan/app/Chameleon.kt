@@ -86,11 +86,11 @@ object ChameleonNav {
     fun openUrl(u: String) { pending.value = u; open.value = true }
 }
 
-private val CAccent = Color(0xFF34D399)
-private val CDim = Color(0x99FFFFFF)
-private val CBg = Color(0xFF0B0D1A)
-private val CBar = Color(0xFF101326)
-private val CPriv = Color(0xFFA78BFA)
+private val CAccent = MT.c(0xFF34D399)
+private val CDim = MT.c(0x99FFFFFF)
+private val CBg = MT.c(0xFF0B0D1A)
+private val CBar = MT.c(0xFF101326)
+private val CPriv = MT.c(0xFFA78BFA)
 private const val DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
 private class ChamTab(val id: Int, val incognito: Boolean, startUrl: String) {
@@ -231,7 +231,7 @@ private fun makeWeb(ctx: Context, tab: ChamTab, cfg: ChamCfg, onSave: (ChamTab, 
 @Composable
 private fun MItem(label: String, icon: ImageVector, checked: Boolean = false, onClick: () -> Unit) {
     val trail: (@Composable () -> Unit)? = if (checked) { { Icon(Icons.Rounded.Check, contentDescription = null, tint = CAccent, modifier = Modifier.size(18.dp)) } } else null
-    DropdownMenuItem(text = { Text(label, color = Color.White, fontSize = 14.sp) }, onClick = onClick,
+    DropdownMenuItem(text = { Text(label, color = MT.fg, fontSize = 14.sp) }, onClick = onClick,
         leadingIcon = { Icon(icon, contentDescription = null, tint = CDim, modifier = Modifier.size(20.dp)) }, trailingIcon = trail)
 }
 
@@ -348,13 +348,13 @@ fun ChameleonScreen(onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().then(if (full) Modifier else Modifier.statusBarsPadding())) {
             if (!full) {
                 Row(Modifier.fillMaxWidth().background(CBar).padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
+                    IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = "Close", tint = MT.fg) }
                     val secure = !active.showHome && active.url.startsWith("https://")
-                    Row(Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(Color(0x1AFFFFFF)).border(1.dp, if (active.incognito) Color(0x66A78BFA) else Color(0x3334D399), RoundedCornerShape(22.dp)).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(MT.c(0x1AFFFFFF)).border(1.dp, if (active.incognito) MT.c(0x66A78BFA) else MT.c(0x3334D399), RoundedCornerShape(22.dp)).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (active.incognito) Icons.Rounded.VisibilityOff else if (secure) Icons.Rounded.Lock else Icons.Rounded.Search, contentDescription = null, tint = if (active.incognito) CPriv else if (secure) CAccent else CDim, modifier = Modifier.size(16.dp))
                         Box(Modifier.weight(1f).padding(start = 8.dp)) {
-                            if (input.isEmpty()) Text(if (active.incognito) "Private: search or type an address" else "Search or type a web address", color = Color(0x66FFFFFF), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            BasicTextField(value = input, onValueChange = { input = it }, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 14.sp), cursorBrush = SolidColor(CAccent),
+                            if (input.isEmpty()) Text(if (active.incognito) "Private: search or type an address" else "Search or type a web address", color = MT.c(0x66FFFFFF), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            BasicTextField(value = input, onValueChange = { input = it }, singleLine = true, textStyle = TextStyle(color = MT.fg, fontSize = 14.sp), cursorBrush = SolidColor(CAccent),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { open(input) }),
                                 modifier = Modifier.fillMaxWidth().onFocusChanged { editing = it.isFocused })
                         }
@@ -362,12 +362,12 @@ fun ChameleonScreen(onClose: () -> Unit) {
                     }
                     Box(Modifier.padding(start = 4.dp).size(40.dp).clip(RoundedCornerShape(10.dp)).clickable { focus.clearFocus(); showTabs = true }, contentAlignment = Alignment.Center) {
                         Box(Modifier.size(24.dp).border(1.5.dp, Color.White, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-                            Text(if (tabs.size > 99) "99+" else tabs.size.toString(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(if (tabs.size > 99) "99+" else tabs.size.toString(), color = MT.fg, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Box {
-                        IconButton(onClick = { focus.clearFocus(); menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = Color.White) }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(Color(0xFF1A1F3A))) {
+                        IconButton(onClick = { focus.clearFocus(); menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = MT.fg) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(MT.c(0xFF1A1F3A))) {
                             MItem("New tab", Icons.Rounded.Add) { menu = false; newTab(false) }
                             MItem("New private tab", Icons.Rounded.VisibilityOff) { menu = false; newTab(true) }
                             MItem("History", Icons.Rounded.History) { menu = false; showHist = true }
@@ -382,20 +382,20 @@ fun ChameleonScreen(onClose: () -> Unit) {
                         }
                     }
                 }
-                if (!active.showHome && active.prog in 1..99) LinearProgressIndicator(progress = { active.prog / 100f }, color = CAccent, trackColor = Color(0x22FFFFFF), modifier = Modifier.fillMaxWidth().height(2.dp))
+                if (!active.showHome && active.prog in 1..99) LinearProgressIndicator(progress = { active.prog / 100f }, color = CAccent, trackColor = MT.c(0x22FFFFFF), modifier = Modifier.fillMaxWidth().height(2.dp))
                 if (findOpen && !active.showHome) Row(Modifier.fillMaxWidth().background(CBar).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x1AFFFFFF)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        if (findQ.isEmpty()) Text("Find in page", color = Color(0x66FFFFFF), fontSize = 14.sp)
+                    Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(MT.c(0x1AFFFFFF)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        if (findQ.isEmpty()) Text("Find in page", color = MT.c(0x66FFFFFF), fontSize = 14.sp)
                         BasicTextField(value = findQ, onValueChange = { q ->
                             findQ = q
                             val w = active.web
                             if (w != null) { w.setFindListener { a, n, _ -> findI = a; findN = n }; if (q.isEmpty()) { w.clearMatches(); findN = 0 } else w.findAllAsync(q) }
-                        }, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 14.sp), cursorBrush = SolidColor(CAccent), modifier = Modifier.fillMaxWidth())
+                        }, singleLine = true, textStyle = TextStyle(color = MT.fg, fontSize = 14.sp), cursorBrush = SolidColor(CAccent), modifier = Modifier.fillMaxWidth())
                     }
                     Text(if (findN > 0) "${findI + 1}/$findN" else "0/0", color = CDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
-                    IconButton(onClick = { active.web?.findNext(false) }) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Previous match", tint = Color.White) }
-                    IconButton(onClick = { active.web?.findNext(true) }) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Next match", tint = Color.White) }
-                    IconButton(onClick = { closeFind() }) { Icon(Icons.Rounded.Close, contentDescription = "Close find", tint = Color.White) }
+                    IconButton(onClick = { active.web?.findNext(false) }) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Previous match", tint = MT.fg) }
+                    IconButton(onClick = { active.web?.findNext(true) }) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Next match", tint = MT.fg) }
+                    IconButton(onClick = { closeFind() }) { Icon(Icons.Rounded.Close, contentDescription = "Close find", tint = MT.fg) }
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -408,19 +408,19 @@ fun ChameleonScreen(onClose: () -> Unit) {
                         w
                     }, onRelease = { w -> (w.parent as? ViewGroup)?.removeView(w) }, modifier = Modifier.fillMaxSize())
                 }
-                if (full) Box(Modifier.align(Alignment.TopEnd).padding(12.dp).size(38.dp).clip(CircleShape).background(Color(0x88000000)).clickable { full = false }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.FullscreenExit, contentDescription = "Exit full screen", tint = Color.White, modifier = Modifier.size(22.dp))
+                if (full) Box(Modifier.align(Alignment.TopEnd).padding(12.dp).size(38.dp).clip(CircleShape).background(MT.c(0x88000000)).clickable { full = false }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.FullscreenExit, contentDescription = "Exit full screen", tint = MT.fg, modifier = Modifier.size(22.dp))
                 }
             }
             if (!full) Row(Modifier.fillMaxWidth().background(CBar).navigationBarsPadding(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 val w = active.web
                 val onPage = !active.showHome
                 val loading = onPage && active.prog in 1..99
-                IconButton(onClick = { w?.goBack() }, enabled = onPage && active.canBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = if (onPage && active.canBack) Color.White else Color(0x44FFFFFF)) }
-                IconButton(onClick = { w?.goForward() }, enabled = onPage && active.canFwd) { Icon(Icons.Rounded.ArrowForward, contentDescription = "Forward", tint = if (onPage && active.canFwd) Color.White else Color(0x44FFFFFF)) }
-                IconButton(onClick = { if (loading) w?.stopLoading() else w?.reload() }, enabled = onPage) { Icon(if (loading) Icons.Rounded.Close else Icons.Rounded.Refresh, contentDescription = if (loading) "Stop" else "Refresh", tint = if (onPage) Color.White else Color(0x44FFFFFF)) }
-                IconButton(onClick = { active.showHome = true; findOpen = false }) { Icon(Icons.Rounded.Home, contentDescription = "Home", tint = Color.White) }
-                IconButton(onClick = { newTab(false) }) { Icon(Icons.Rounded.Add, contentDescription = "New tab", tint = Color.White) }
+                IconButton(onClick = { w?.goBack() }, enabled = onPage && active.canBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = if (onPage && active.canBack) Color.White else MT.c(0x44FFFFFF)) }
+                IconButton(onClick = { w?.goForward() }, enabled = onPage && active.canFwd) { Icon(Icons.Rounded.ArrowForward, contentDescription = "Forward", tint = if (onPage && active.canFwd) Color.White else MT.c(0x44FFFFFF)) }
+                IconButton(onClick = { if (loading) w?.stopLoading() else w?.reload() }, enabled = onPage) { Icon(if (loading) Icons.Rounded.Close else Icons.Rounded.Refresh, contentDescription = if (loading) "Stop" else "Refresh", tint = if (onPage) Color.White else MT.c(0x44FFFFFF)) }
+                IconButton(onClick = { active.showHome = true; findOpen = false }) { Icon(Icons.Rounded.Home, contentDescription = "Home", tint = MT.fg) }
+                IconButton(onClick = { newTab(false) }) { Icon(Icons.Rounded.Add, contentDescription = "New tab", tint = MT.fg) }
             }
         }
         if (showTabs) TabSwitcher(tabs, activeId, onPick = { t -> activeId = t.id; showTabs = false; findOpen = false }, onCloseTab = { t -> closeTab(t) }, onNew = { inc -> newTab(inc) }, onCloseAll = { tabs.toList().forEach { t -> closeTab(t) } }, onDone = { showTabs = false })
@@ -435,37 +435,37 @@ private fun TabSwitcher(tabs: List<ChamTab>, activeId: Int, onPick: (ChamTab) ->
     Box(Modifier.fillMaxSize().background(CBg).clickable(enabled = false) {}) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(tabs.size.toString() + (if (tabs.size == 1) " tab" else " tabs"), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 10.dp))
-                TextButton(onClick = onCloseAll) { Text("Close all", color = Color(0xFFFF8FA3)) }
+                Text(tabs.size.toString() + (if (tabs.size == 1) " tab" else " tabs"), color = MT.fg, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                TextButton(onClick = onCloseAll) { Text("Close all", color = MT.c(0xFFFF8FA3)) }
                 TextButton(onClick = onDone) { Text("Done", color = CAccent, fontWeight = FontWeight.Bold) }
             }
             LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                 gridItems(tabs, key = { it.id }) { t ->
                     val on = t.id == activeId
                     val host = if (t.url.isEmpty()) "" else chamHost(t.url)
-                    Column(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(16.dp)).background(if (t.incognito) Color(0xFF1E1838) else Color(0xFF151A33)).border(if (on) 2.dp else 1.dp, if (on) CAccent else Color(0x22FFFFFF), RoundedCornerShape(16.dp)).clickable { onPick(t) }.padding(12.dp)) {
+                    Column(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(16.dp)).background(if (t.incognito) MT.c(0xFF1E1838) else MT.c(0xFF151A33)).border(if (on) 2.dp else 1.dp, if (on) CAccent else MT.c(0x22FFFFFF), RoundedCornerShape(16.dp)).clickable { onPick(t) }.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(26.dp).clip(CircleShape).background(if (t.incognito) Color(0x55A78BFA) else Color(0x3334D399)), contentAlignment = Alignment.Center) {
-                                Text(if (host.isEmpty()) "+" else host.take(1).uppercase(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Box(Modifier.size(26.dp).clip(CircleShape).background(if (t.incognito) MT.c(0x55A78BFA) else MT.c(0x3334D399)), contentAlignment = Alignment.Center) {
+                                Text(if (host.isEmpty()) "+" else host.take(1).uppercase(), color = MT.fg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.weight(1f))
                             Box(Modifier.size(28.dp).clip(CircleShape).clickable { onCloseTab(t) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, contentDescription = "Close tab", tint = CDim, modifier = Modifier.size(18.dp)) }
                         }
                         Spacer(Modifier.height(10.dp))
-                        Text(if (t.showHome || t.url.isEmpty()) "New tab" else t.title.ifBlank { host }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        Text(if (t.showHome || t.url.isEmpty()) "New tab" else t.title.ifBlank { host }, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.weight(1f))
                         Text(if (t.incognito) "Private" else if (host.isEmpty()) "Chameleon" else host, color = if (t.incognito) CPriv else CDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF10B981), Color(0xFF34D399)))).clickable { onNew(false) }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White)
-                    Text("New tab", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
+                Row(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(MT.c(0xFF10B981), MT.c(0xFF34D399)))).clickable { onNew(false) }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, tint = MT.fg)
+                    Text("New tab", color = MT.fg, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
                 }
-                Row(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x33A78BFA)).border(1.dp, Color(0x66A78BFA), RoundedCornerShape(14.dp)).clickable { onNew(true) }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.VisibilityOff, contentDescription = null, tint = Color(0xFFC4B5FD))
-                    Text("Private tab", color = Color(0xFFC4B5FD), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
+                Row(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).background(MT.c(0x33A78BFA)).border(1.dp, MT.c(0x66A78BFA), RoundedCornerShape(14.dp)).clickable { onNew(true) }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.VisibilityOff, contentDescription = null, tint = MT.c(0xFFC4B5FD))
+                    Text("Private tab", color = MT.c(0xFFC4B5FD), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
                 }
             }
         }
@@ -479,10 +479,10 @@ private fun SetHead(t: String) { Text(t, color = CAccent, fontSize = 13.sp, font
 private fun SetSwitch(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, color = Color.White, fontSize = 15.sp)
+            Text(title, color = MT.fg, fontSize = 15.sp)
             Text(sub, color = CDim, fontSize = 12.sp)
         }
-        Switch(checked = on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = CAccent))
+        Switch(checked = on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedThumbColor = MT.fg, checkedTrackColor = CAccent))
     }
 }
 
@@ -494,32 +494,32 @@ private fun ChamSettings(cfg: ChamCfg, tabs: List<ChamTab>, onClose: () -> Unit,
     Box(Modifier.fillMaxSize().background(CBg).clickable(enabled = false) {}) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-                Text("Browser settings", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
+                Text("Browser settings", color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
                 SetHead("Search engine")
                 listOf("ddg" to "DuckDuckGo (private)", "google" to "Google", "bing" to "Bing").forEach { (k, n) ->
                     Row(Modifier.fillMaxWidth().clickable { cfg.engine = k; cfg.persist() }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = cfg.engine == k, onClick = { cfg.engine = k; cfg.persist() }, colors = RadioButtonDefaults.colors(selectedColor = CAccent, unselectedColor = CDim))
-                        Text(n, color = Color.White, fontSize = 15.sp)
+                        Text(n, color = MT.fg, fontSize = 15.sp)
                     }
                 }
                 SetHead("Privacy")
                 SetSwitch("Save history in my DWN space", "Pages you open are saved only in your own DWN. Private tabs never save history.", cfg.save) { v -> cfg.save = v; cfg.persist() }
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onHistory() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.History, contentDescription = null, tint = CDim, modifier = Modifier.size(20.dp))
-                    Text("Open my history", color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp))
+                    Text("Open my history", color = MT.fg, fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp))
                 }
                 SetSwitch("JavaScript", "Many websites need it. Turn it off to make pages lighter.", cfg.js) { v -> cfg.js = v; cfg.persist(); tabs.forEach { t -> t.web?.settings?.javaScriptEnabled = v; t.web?.reload() } }
                 Text("Pop-ups are blocked automatically.", color = CDim, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                 SetHead("Text size: " + cfg.zoom + "%")
                 Slider(value = cfg.zoom.toFloat(), onValueChange = { v -> cfg.zoom = ((v / 10f).toInt() * 10).coerceIn(80, 160) }, onValueChangeFinished = { cfg.persist(); tabs.forEach { t -> t.web?.settings?.textZoom = cfg.zoom } },
-                    valueRange = 80f..160f, steps = 7, colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = CAccent, inactiveTrackColor = Color(0x33FFFFFF)))
+                    valueRange = 80f..160f, steps = 7, colors = SliderDefaults.colors(thumbColor = MT.fg, activeTrackColor = CAccent, inactiveTrackColor = MT.c(0x33FFFFFF)))
                 SetHead("Clear data")
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x1AFF8FA3)).border(1.dp, Color(0x44FF8FA3), RoundedCornerShape(14.dp)).clickable { confirm = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = Color(0xFFFF8FA3))
-                    Text("Clear cookies, cache and site data", color = Color(0xFFFF8FA3), fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MT.c(0x1AFF8FA3)).border(1.dp, MT.c(0x44FF8FA3), RoundedCornerShape(14.dp)).clickable { confirm = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = MT.c(0xFFFF8FA3))
+                    Text("Clear cookies, cache and site data", color = MT.c(0xFFFF8FA3), fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp))
                 }
                 Spacer(Modifier.height(28.dp))
             }
@@ -550,41 +550,41 @@ private fun ChamHome(saveOn: Boolean, onToggle: (Boolean) -> Unit, onOpen: (Stri
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp)) {
-                Text(if (incognito) "Private tab" else "Chameleon", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text(if (incognito) "Private tab" else "Chameleon", color = MT.fg, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 Text(if (incognito) "Pages you open in this tab are not saved to your history." else "The MILAN browser. Your history lives in your own space.", color = CDim, fontSize = 13.sp)
             }
         }
         item {
-            if (incognito) Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x22A78BFA)).border(1.dp, Color(0x55A78BFA), RoundedCornerShape(18.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0x33A78BFA)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.VisibilityOff, contentDescription = null, tint = CPriv, modifier = Modifier.size(20.dp)) }
-                Text("History is not saved in private tabs. Websites can still see your visit.", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-            } else Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.horizontalGradient(listOf(Color(0x2234D399), Color(0x227C3AED)))).border(1.dp, Color(0x3334D399), RoundedCornerShape(18.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0x3334D399)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Lock, contentDescription = null, tint = CAccent, modifier = Modifier.size(20.dp)) }
+            if (incognito) Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MT.c(0x22A78BFA)).border(1.dp, MT.c(0x55A78BFA), RoundedCornerShape(18.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(38.dp).clip(CircleShape).background(MT.c(0x33A78BFA)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.VisibilityOff, contentDescription = null, tint = CPriv, modifier = Modifier.size(20.dp)) }
+                Text("History is not saved in private tabs. Websites can still see your visit.", color = MT.fg, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+            } else Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.horizontalGradient(listOf(MT.c(0x2234D399), MT.c(0x227C3AED)))).border(1.dp, MT.c(0x3334D399), RoundedCornerShape(18.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(38.dp).clip(CircleShape).background(MT.c(0x3334D399)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Lock, contentDescription = null, tint = CAccent, modifier = Modifier.size(20.dp)) }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text("Saved in your own DWN space", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Saved in your own DWN space", color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(if (saveOn) "Every page you open is stored only in your personal DWN, linked to your MILAN identity. Delete it any time." else "History is off. Pages you open now are not saved anywhere.", color = CDim, fontSize = 12.sp)
                 }
-                Switch(checked = saveOn, onCheckedChange = onToggle, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = CAccent))
+                Switch(checked = saveOn, onCheckedChange = onToggle, colors = SwitchDefaults.colors(checkedThumbColor = MT.fg, checkedTrackColor = CAccent))
             }
         }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 sites.forEach { (u, n) ->
-                    Text(n, color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 1,
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).clickable { onOpen(u) }.padding(vertical = 12.dp))
+                    Text(n, color = MT.fg, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 1,
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(MT.c(0x14FFFFFF)).clickable { onOpen(u) }.padding(vertical = 12.dp))
                 }
             }
         }
-        item { Text("Live news", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp)) }
+        item { Text("Live news", color = MT.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp)) }
         if (loading) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = CAccent) } }
         else if (news.isEmpty()) item { Text("News is not available right now.", color = CDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp)) }
         items(news, key = { it.id }) { n ->
             Row(Modifier.fillMaxWidth().clickable { onOpen(n.link) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(n.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(n.title, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Text(n.source, color = CAccent, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 }
-                if (n.img) AsyncImage(model = Api.chamNewsImg(n.id), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.padding(start = 12.dp).size(width = 92.dp, height = 68.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x22FFFFFF)))
+                if (n.img) AsyncImage(model = Api.chamNewsImg(n.id), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.padding(start = 12.dp).size(width = 92.dp, height = 68.dp).clip(RoundedCornerShape(10.dp)).background(MT.c(0x22FFFFFF)))
             }
         }
     }
@@ -607,9 +607,9 @@ private fun ChamHistory(onOpen: (String) -> Unit, onClose: () -> Unit) {
     Box(Modifier.fillMaxSize().background(CBg).clickable(enabled = false) {}) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-                Text("History", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                if (visits.isNotEmpty()) TextButton(onClick = { confirm = true }) { Text("Clear all", color = Color(0xFFFF8FA3)) }
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
+                Text("History", color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (visits.isNotEmpty()) TextButton(onClick = { confirm = true }) { Text("Clear all", color = MT.c(0xFFFF8FA3)) }
             }
             Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Lock, contentDescription = null, tint = CAccent, modifier = Modifier.size(14.dp))
@@ -624,7 +624,7 @@ private fun ChamHistory(onOpen: (String) -> Unit, onClose: () -> Unit) {
                         items(visits, key = { it.id }) { v ->
                             Row(Modifier.fillMaxWidth().clickable { onOpen(v.url) }.padding(start = 20.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(v.title.ifBlank { chamHost(v.url) }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(v.title.ifBlank { chamHost(v.url) }, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(chamHost(v.url) + "   " + chamTime(v.ms), color = CDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 IconButton(onClick = { scope.launch { val ok = runCatching { withContext(Dispatchers.IO) { Api.chamDelete(v.id) } }.isSuccess; if (ok) visits = visits.filter { it.id != v.id } } }) {

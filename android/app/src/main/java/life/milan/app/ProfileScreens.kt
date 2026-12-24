@@ -52,7 +52,7 @@ fun compact(n: Int): String = when {
 @Composable
 fun StatBox(n: Int?, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(n?.let { compact(it) } ?: "-", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(n?.let { compact(it) } ?: "-", color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Text(label, color = Muted, fontSize = 11.sp)
     }
 }
@@ -60,9 +60,9 @@ fun StatBox(n: Int?, label: String) {
 @Composable
 fun ProfileButton(text: String, modifier: Modifier, primary: Boolean = false, onClick: () -> Unit) {
     Box(
-        modifier.height(38.dp).clip(RoundedCornerShape(10.dp)).background(if (primary) Purple else Color(0x1AFFFFFF)).clickable { onClick() },
+        modifier.height(38.dp).clip(RoundedCornerShape(10.dp)).background(if (primary) Purple else MT.c(0x1AFFFFFF)).clickable { onClick() },
         contentAlignment = Alignment.Center
-    ) { Text(text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+    ) { Text(text, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
 }
 
 @Composable
@@ -117,8 +117,8 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.fillMaxWidth()) {
                 if (onBack != null) Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-                    Text(ext?.username?.takeIf { it.isNotEmpty() } ?: displayName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
+                    Text(ext?.username?.takeIf { it.isNotEmpty() } ?: displayName, color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
                     if (!isMe) ProfileMoreButton(did, displayName)
                 }
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -126,7 +126,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                         Box(Modifier.fillMaxSize().clip(CircleShape).milanBg().padding(2.dp)) { Avatar(did, displayName, 80.dp) }
                     }
                     Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                        Text(displayName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(displayName, color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             StatBox(stats?.posts, "Posts"); StatBox(stats?.followers, "Followers")
                             StatBox(stats?.following, "Following"); StatBox(stats?.friends, "Friends")
@@ -168,7 +168,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                         else (listOf(0 to Icons.Outlined.GridOn, 1 to MilanIcons.Reels, 3 to Icons.Outlined.AssignmentInd, 4 to Icons.Rounded.Repeat) + (if (isMe) listOf(5 to Icons.Outlined.Inventory2) else emptyList()))
                     tabs.forEach { (r, ic) ->
                         Box(
-                            Modifier.weight(1f).height(46.dp).clickable { ptab = r }.background(if (ptab == r) Color(0x14FFFFFF) else Color.Transparent),
+                            Modifier.weight(1f).height(46.dp).clickable { ptab = r }.background(if (ptab == r) MT.c(0x14FFFFFF) else Color.Transparent),
                             contentAlignment = Alignment.Center
                         ) {
                             MIcon(ic, contentDescription = null, tint = if (ptab == r) Color.White else Muted)
@@ -218,10 +218,10 @@ fun PostViewer(p: Post, canDelete: Boolean, onClose: () -> Unit, onDeleted: () -
                     )
                 }
                 p.isImage -> AsyncImage(model = Api.mediaUrl(p), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                else -> Text(p.text, color = Color.White, fontSize = 20.sp, modifier = Modifier.align(Alignment.Center).padding(24.dp))
+                else -> Text(p.text, color = MT.fg, fontSize = 20.sp, modifier = Modifier.align(Alignment.Center).padding(24.dp))
             }
             if (p.text.isNotEmpty() && (p.isImage || p.isVideo)) RichText(p.text, p.mentions, Color.White, 14.sp, Int.MAX_VALUE,
-                Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0x99000000)).padding(16.dp))
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().background(MT.c(0x99000000)).padding(16.dp))
             if (p.songId.isNotEmpty() && !p.isVideo && p.ytId.isEmpty()) Column(Modifier.align(Alignment.TopStart).padding(start = 60.dp, end = 60.dp, top = 12.dp)) {
                 SongTopStrip(p.songTitle, p.songArtist, Modifier)
                 SongAutoPlayer(p.id, p.songId)
@@ -230,12 +230,12 @@ fun PostViewer(p: Post, canDelete: Boolean, onClose: () -> Unit, onDeleted: () -
                 if (p.mine) ArchiveIcon(p) { onClose() }
                 if (!p.mine && p.accessMode == "public") RepostButton(p, small = true)
                 ReelSaveButton(p.id)
-                IconButton(onClick = { colFor = true }) { MIcon(Icons.Outlined.CreateNewFolder, contentDescription = "Save to collection", tint = Color.White) }
+                IconButton(onClick = { colFor = true }) { MIcon(Icons.Outlined.CreateNewFolder, contentDescription = "Save to collection", tint = MT.fg) }
             }
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) { MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
-            if (!p.mine && p.name.isNotEmpty()) Text(p.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.TopStart).padding(start = 56.dp, top = 20.dp).clickable { TagNav.user.value = p.did to p.name })
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) { MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = MT.fg) }
+            if (!p.mine && p.name.isNotEmpty()) Text(p.name, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.TopStart).padding(start = 56.dp, top = 20.dp).clickable { TagNav.user.value = p.did to p.name })
             if (canDelete) IconButton(onClick = { confirm = true }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                MIcon(Icons.Outlined.Delete, contentDescription = "Delete", tint = Color.White)
+                MIcon(Icons.Outlined.Delete, contentDescription = "Delete", tint = MT.fg)
             }
         }
     }
@@ -244,7 +244,7 @@ fun PostViewer(p: Post, canDelete: Boolean, onClose: () -> Unit, onDeleted: () -
         onDismissRequest = { confirm = false },
         title = { Text("Delete this post?") },
         text = { Text("It will be removed from MILAN. This cannot be undone.") },
-        confirmButton = { TextButton(onClick = { confirm = false; scope.launch { try { Api.deletePost(p.id); onDeleted() } catch (e: Exception) { } } }) { Text("Delete", color = Color(0xFFEF4444)) } },
+        confirmButton = { TextButton(onClick = { confirm = false; scope.launch { try { Api.deletePost(p.id); onDeleted() } catch (e: Exception) { } } }) { Text("Delete", color = MT.c(0xFFEF4444)) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
     )
 }
@@ -279,7 +279,7 @@ fun PeopleScreen2(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
                 ) {
                     Avatar(p.did, p.name, 50.dp)
                     Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                        Text(p.name.ifEmpty { "MILAN member" }, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(p.name.ifEmpty { "MILAN member" }, color = MT.fg, fontWeight = FontWeight.SemiBold)
                         Text("MILAN member", color = Muted, fontSize = 12.sp)
                     }
                     ProfileButton(if (f) "Following" else "Follow", Modifier.width(104.dp), primary = !f) {

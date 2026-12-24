@@ -62,9 +62,9 @@ fun chatEpoch(iso: String): Long {
 @Composable
 private fun SharePill(label: String, main: Boolean, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp))
-        .background(if (main) Brush.linearGradient(listOf(Purple, Color(0xFF06B6D4))) else Brush.linearGradient(listOf(Color(0x14FFFFFF), Color(0x14FFFFFF))))
+        .background(if (main) Brush.linearGradient(listOf(Purple, MT.c(0xFF06B6D4))) else Brush.linearGradient(listOf(MT.c(0x14FFFFFF), MT.c(0x14FFFFFF))))
         .clickable { onClick() }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -81,10 +81,10 @@ fun ShareHost() {
     LaunchedEffect(pick) { if (pick && friends == null) friends = try { Api.chatFriends().map { it.did to it.name } } catch (e: Exception) { emptyList() } }
     Dialog(onDismissRequest = { ShareNav.text.value = "" }) {
         Column(Modifier.fillMaxWidth().graphicsLayer { scaleX = 0.9f + 0.1f * pop.value; scaleY = 0.9f + 0.1f * pop.value; alpha = pop.value.coerceIn(0f, 1f) }
-            .clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFF1A1530), Color(0xFF0D1020))))
-            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(26.dp)).padding(20.dp)) {
-            Text("Share to MILAN", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text(t, color = Color(0xFFC4B5FD), fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x14FFFFFF)).padding(10.dp))
+            .clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(MT.c(0xFF1A1530), MT.c(0xFF0D1020))))
+            .border(1.dp, MT.c(0x33FFFFFF), RoundedCornerShape(26.dp)).padding(20.dp)) {
+            Text("Share to MILAN", color = MT.fg, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(t, color = MT.c(0xFFC4B5FD), fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(MT.c(0x14FFFFFF)).padding(10.dp))
             if (!pick) {
                 if (SHARE_COMPOSE) SharePill("Post on MILAN", true) { ShareNav.toComposer() }
                 SharePill("Send to a friend", !SHARE_COMPOSE) { pick = true }
@@ -97,9 +97,9 @@ fun ShareHost() {
                     f.forEach { (d, n) ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             RealDp(d, n, 40.dp)
-                            Text(n, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp).weight(1f))
-                            Text("Send", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                                .background(Brush.linearGradient(listOf(Purple, Color(0xFF06B6D4)))).clickable {
+                            Text(n, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp).weight(1f))
+                            Text("Send", color = MT.fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                                .background(Brush.linearGradient(listOf(Purple, MT.c(0xFF06B6D4)))).clickable {
                                     scope.launch {
                                         try {
                                             Api.sendChat(d, t, "s" + System.currentTimeMillis().toString(36) + (1000..9999).random())

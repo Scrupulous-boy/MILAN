@@ -31,16 +31,16 @@ fun InviteCard() {
     }
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp).clip(RoundedCornerShape(16.dp))
-            .background(Brush.linearGradient(listOf(Color(0x337C3AED), Color(0x2206B6D4)))).border(1.dp, Color(0x33A78BFA), RoundedCornerShape(16.dp))
+            .background(Brush.linearGradient(listOf(MT.c(0x337C3AED), MT.c(0x2206B6D4)))).border(1.dp, MT.c(0x33A78BFA), RoundedCornerShape(16.dp))
             .clickable { share() }.padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Invite friends to MILAN Life", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text(if (invited > 0) invited.toString() + (if (invited == 1) " friend joined with your link" else " friends joined with your link") else "Share your link. Friends who join are counted here.", color = Color(0xFFA5B4FC), fontSize = 12.sp)
+            Text("Invite friends to MILAN Life", color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(if (invited > 0) invited.toString() + (if (invited == 1) " friend joined with your link" else " friends joined with your link") else "Share your link. Friends who join are counted here.", color = MT.c(0xFFA5B4FC), fontSize = 12.sp)
         }
-        Box(Modifier.padding(start = 10.dp).clip(RoundedCornerShape(12.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)))).clickable { share() }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-            Text("Invite", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.padding(start = 10.dp).clip(RoundedCornerShape(12.dp)).background(Brush.horizontalGradient(listOf(MT.c(0xFF7C3AED), MT.c(0xFF06B6D4)))).clickable { share() }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Text("Invite", color = MT.fg, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

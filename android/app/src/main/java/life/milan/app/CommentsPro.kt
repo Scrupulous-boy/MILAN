@@ -70,12 +70,12 @@ private fun CommentRow(postId: String, c: Comment, reply: Boolean, onReply: () -
         Avatar(c.did, c.name, if (reply) 30.dp else 40.dp)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(c.name.ifEmpty { "MILAN member" }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(c.name.ifEmpty { "MILAN member" }, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 val a = ago(c.createdAt)
                 if (a.isNotEmpty()) Text("  $a", color = Muted, fontSize = 13.sp)
             }
-            RichText(c.text, emptyList(), Color(0xFFE8EAF0), 15.sp, Int.MAX_VALUE, Modifier.padding(top = 2.dp))
-            if (tr.isNotEmpty()) Text(tr, color = Color(0xFFC4B5FD), fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+            RichText(c.text, emptyList(), MT.c(0xFFE8EAF0), 15.sp, Int.MAX_VALUE, Modifier.padding(top = 2.dp))
+            if (tr.isNotEmpty()) Text(tr, color = MT.c(0xFFC4B5FD), fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
             Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 Text("Reply", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { onReply() })
                 if (c.text.any { it.isLetter() }) Text(
@@ -92,7 +92,7 @@ private fun CommentRow(postId: String, c: Comment, reply: Boolean, onReply: () -
                         }
                     }
                 )
-                if (c.canDelete) Text("Delete", color = Color(0xFFFF7C8A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { ask = true })
+                if (c.canDelete) Text("Delete", color = MT.c(0xFFFF7C8A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { ask = true })
             }
         }
         Column(
@@ -106,15 +106,15 @@ private fun CommentRow(postId: String, c: Comment, reply: Boolean, onReply: () -
             }
         ) {
             MIcon(if (liked) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = "Like",
-                tint = if (liked) Color(0xFFEF4444) else Color(0xCCFFFFFF), modifier = Modifier.size(22.dp).graphicsLayer { scaleX = sc; scaleY = sc })
-            if (likes > 0) Text("$likes", color = Color(0xCCFFFFFF), fontSize = 12.sp)
+                tint = if (liked) MT.c(0xFFEF4444) else MT.c(0xCCFFFFFF), modifier = Modifier.size(22.dp).graphicsLayer { scaleX = sc; scaleY = sc })
+            if (likes > 0) Text("$likes", color = MT.c(0xCCFFFFFF), fontSize = 12.sp)
         }
     }
     if (ask) AlertDialog(
         onDismissRequest = { ask = false },
         title = { Text("Delete this comment?") },
         text = { Text(if (reply) "It will be removed for everyone." else "It and its replies will be removed for everyone.") },
-        confirmButton = { TextButton(onClick = { ask = false; scope.launch { try { Api.deleteComment(postId, c.id); onDeleted() } catch (e: Exception) { } } }) { Text("Delete", color = Color(0xFFF87171)) } },
+        confirmButton = { TextButton(onClick = { ask = false; scope.launch { try { Api.deleteComment(postId, c.id); onDeleted() } catch (e: Exception) { } } }) { Text("Delete", color = MT.c(0xFFF87171)) } },
         dismissButton = { TextButton(onClick = { ask = false }) { Text("Cancel") } }
     )
 }
@@ -143,15 +143,15 @@ fun CommentsSheetV2(postId: String, onClose: () -> Unit) {
         }
     }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = Color(0xFF16181F), dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0x66FFFFFF)) }) {
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MT.c(0xFF16181F), dragHandle = { BottomSheetDefaults.DragHandle(color = MT.c(0x66FFFFFF)) }) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.82f).imePadding()) {
-            Text("Comments", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp))
+            Text("Comments", color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val l = list
                 when {
                     l == null -> CircularProgressIndicator(color = Purple, modifier = Modifier.align(Alignment.Center))
                     l.isEmpty() -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("No comments yet", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("No comments yet", color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text("Start the conversation.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                     else -> {
@@ -169,24 +169,24 @@ fun CommentsSheetV2(postId: String, onClose: () -> Unit) {
                 COMMENT_EMOJIS.forEach { e -> Text(e, fontSize = 26.sp, modifier = Modifier.clip(CircleShape).clickable(enabled = !sending) { text = (text + e).take(1000) }.padding(4.dp)) }
             }
             replyTo?.let { r ->
-                Row(Modifier.fillMaxWidth().background(Color(0x14FFFFFF)).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().background(MT.c(0x14FFFFFF)).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Replying to " + r.name.ifEmpty { "MILAN member" }, color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    Text("\u2715", color = Color.White, fontSize = 14.sp, modifier = Modifier.clickable { replyTo = null }.padding(4.dp))
+                    Text("\u2715", color = MT.fg, fontSize = 14.sp, modifier = Modifier.clickable { replyTo = null }.padding(4.dp))
                 }
             }
-            if (err.isNotEmpty()) Text(err, color = Color(0xFFFF7C8A), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
+            if (err.isNotEmpty()) Text(err, color = MT.c(0xFFFF7C8A), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).navigationBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(me.first.ifEmpty { null }, me.second, 40.dp)
                 Row(
-                    Modifier.weight(1f).padding(start = 10.dp).clip(RoundedCornerShape(26.dp)).border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(26.dp)).padding(start = 16.dp, end = 6.dp),
+                    Modifier.weight(1f).padding(start = 10.dp).clip(RoundedCornerShape(26.dp)).border(1.dp, MT.c(0x55FFFFFF), RoundedCornerShape(26.dp)).padding(start = 16.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     BasicTextField(
-                        text, { text = it.take(1000) }, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(Color(0xFFC4B5FD)),
+                        text, { text = it.take(1000) }, textStyle = TextStyle(color = MT.fg, fontSize = 15.sp), cursorBrush = SolidColor(MT.c(0xFFC4B5FD)),
                         modifier = Modifier.weight(1f).padding(vertical = 14.dp),
                         decorationBox = { inner -> if (text.isEmpty()) Text(if (replyTo != null) "Add a reply..." else "Join the conversation...", color = Muted, fontSize = 15.sp); inner() }
                     )
-                    if (text.isNotBlank()) Text(if (sending) "..." else "Post", color = Color(0xFF8AB4FF), fontWeight = FontWeight.Bold,
+                    if (text.isNotBlank()) Text(if (sending) "..." else "Post", color = MT.c(0xFF8AB4FF), fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable(enabled = !sending) { send(text) }.padding(horizontal = 10.dp, vertical = 8.dp))
                 }
             }

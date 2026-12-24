@@ -27,7 +27,7 @@ fun Modifier.milanBg(): Modifier = this.drawWithCache {
         Offset(w * (0.85f + 0.1f * cos(t * 0.19f)), h * (0.55f + 0.1f * sin(t * 0.13f))),
         Offset(w * (0.4f + 0.2f * sin(t * 0.11f + 2f)), h * (0.95f + 0.05f * cos(t * 0.23f))))
     val blobR = listOf(m * 0.6f, m * 0.55f, m * 0.6f)
-    val blobCol = listOf(Color(0x2E7C3AED), Color(0x2406B6D4), Color(0x1CEC4899))
+    val blobCol = listOf(MT.c(0x2E7C3AED), MT.c(0x2406B6D4), MT.c(0x1CEC4899))
     val brushes = blobC.indices.map { i -> Brush.radialGradient(listOf(blobCol[i], Color.Transparent), center = blobC[i], radius = blobR[i]) }
     val net = ok && h > 380.dp.toPx() && w > 240.dp.toPx()
     val n = 22; val px = FloatArray(n); val py = FloatArray(n)
@@ -44,7 +44,7 @@ fun Modifier.milanBg(): Modifier = this.drawWithCache {
     }
     val dR = FloatArray(n); val dA = FloatArray(n)
     if (net) for (k in 0 until n) { val tw = 0.5f + 0.5f * sin(t * 1.3f + k); dR[k] = (1.2f + 1.4f * tw).dp.toPx(); dA[k] = 0.25f + 0.35f * tw }
-    val lineC = Color(0xFFA78BFA); val dotC = Color(0xFFC4B5FD)
+    val lineC = MT.c(0xFFA78BFA); val dotC = MT.c(0xFFC4B5FD)
     onDrawBehind {
         drawRect(Bg)
         for (i in brushes.indices) drawCircle(brushes[i], radius = blobR[i], center = blobC[i])

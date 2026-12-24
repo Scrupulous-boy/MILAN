@@ -66,14 +66,14 @@ private fun draftAgo(ms: Long): String {
 
 @Composable
 private fun DraftCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFF1A1530), Color(0xFF0D1020))))
-        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(26.dp)).padding(20.dp), content = content)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(MT.c(0xFF1A1530), MT.c(0xFF0D1020))))
+        .border(1.dp, MT.c(0x33FFFFFF), RoundedCornerShape(26.dp)).padding(20.dp), content = content)
 }
 
 @Composable
-private fun DraftButton(label: String, main: Boolean, color: Color = Color.White, onClick: () -> Unit) {
+private fun DraftButton(label: String, main: Boolean, color: Color = MT.fg, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp))
-        .background(if (main) Brush.linearGradient(listOf(Purple, Color(0xFF06B6D4))) else Brush.linearGradient(listOf(Color(0x14FFFFFF), Color(0x14FFFFFF))))
+        .background(if (main) Brush.linearGradient(listOf(Purple, MT.c(0xFF06B6D4))) else Brush.linearGradient(listOf(MT.c(0x14FFFFFF), MT.c(0x14FFFFFF))))
         .clickable { onClick() }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
         Text(label, color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
@@ -83,11 +83,11 @@ private fun DraftButton(label: String, main: Boolean, color: Color = Color.White
 fun SaveDraftDialog(onSave: () -> Unit, onDiscard: () -> Unit, onKeep: () -> Unit) {
     Dialog(onDismissRequest = onKeep) {
         DraftCard {
-            MIcon(Icons.Outlined.EditNote, contentDescription = null, tint = Color(0xFFC4B5FD), modifier = Modifier.size(34.dp))
-            Text("Save this post as a draft?", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+            MIcon(Icons.Outlined.EditNote, contentDescription = null, tint = MT.c(0xFFC4B5FD), modifier = Modifier.size(34.dp))
+            Text("Save this post as a draft?", color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
             Text("Your caption, photos and videos stay on this phone, so you can finish it later.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
             DraftButton("Save draft", true, onClick = onSave)
-            DraftButton("Discard", false, Color(0xFFF87171), onDiscard)
+            DraftButton("Discard", false, MT.c(0xFFF87171), onDiscard)
             DraftButton("Keep editing", false, onClick = onKeep)
         }
     }
@@ -97,20 +97,20 @@ fun SaveDraftDialog(onSave: () -> Unit, onDiscard: () -> Unit, onKeep: () -> Uni
 fun DraftsDialog(list: List<Draft>, onPick: (Draft) -> Unit, onDelete: (Draft) -> Unit, onNew: () -> Unit) {
     Dialog(onDismissRequest = onNew) {
         DraftCard {
-            Text("Drafts (${list.size})", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Drafts (${list.size})", color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text("Pick up where you left off.", color = Muted, fontSize = 13.sp)
             Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(top = 10.dp)) {
                 list.forEach { d ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x0FFFFFFF)).clickable { onPick(d) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF151827)), contentAlignment = Alignment.Center) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(16.dp)).background(MT.c(0x0FFFFFFF)).clickable { onPick(d) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(MT.c(0xFF151827)), contentAlignment = Alignment.Center) {
                             MIcon(Icons.Outlined.EditNote, contentDescription = null, tint = Muted)
                             if (d.uris.isNotEmpty()) AsyncImage(model = Uri.parse(d.uris[0]), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         }
                         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                            Text(d.text.ifBlank { if (d.story) "Story draft" else "Post draft" }, color = Color.White, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(d.text.ifBlank { if (d.story) "Story draft" else "Post draft" }, color = MT.fg, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text((if (d.uris.size > 1) "${d.uris.size} items · " else "") + draftAgo(d.at), color = Muted, fontSize = 12.sp)
                         }
-                        IconButton(onClick = { onDelete(d) }) { MIcon(Icons.Outlined.Delete, contentDescription = "Delete draft", tint = Color(0xFFF87171)) }
+                        IconButton(onClick = { onDelete(d) }) { MIcon(Icons.Outlined.Delete, contentDescription = "Delete draft", tint = MT.c(0xFFF87171)) }
                     }
                 }
             }

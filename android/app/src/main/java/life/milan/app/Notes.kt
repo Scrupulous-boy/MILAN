@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 
 data class NoteItem(val did: String, val name: String, val text: String, val at: Long)
 
-private val NoteRing = Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))
+private val NoteRing = Brush.linearGradient(listOf(MT.c(0xFFF5D0A9), MT.c(0xFFA78BFA), MT.c(0xFF22D3EE)))
 
 @Composable
 fun NotesRow() {
@@ -73,10 +73,10 @@ private fun NoteBubble(did: String, label: String, text: String, empty: Boolean,
     val pop = remember { Animatable(0f) }
     LaunchedEffect(Unit) { delay(index * 60L); pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 300f)) }
     Column(Modifier.width(80.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = pop.value.coerceIn(0f, 1f) }.clickable { onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text, color = if (empty) Color(0xFFC4B5FD) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        Text(text, color = if (empty) MT.c(0xFFC4B5FD) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             modifier = Modifier.graphicsLayer { translationY = (if (index % 2 == 0) bob else -bob) * density }.clip(RoundedCornerShape(14.dp))
-                .background(if (empty) Brush.linearGradient(listOf(Color(0x14FFFFFF), Color(0x14FFFFFF))) else Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF0891B2))))
-                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(14.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
+                .background(if (empty) Brush.linearGradient(listOf(MT.c(0x14FFFFFF), MT.c(0x14FFFFFF))) else Brush.linearGradient(listOf(MT.c(0xFF7C3AED), MT.c(0xFF0891B2))))
+                .border(1.dp, MT.c(0x33FFFFFF), RoundedCornerShape(14.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
         Spacer(Modifier.height(4.dp))
         Box(Modifier.size(58.dp).clip(CircleShape).background(NoteRing).padding(2.dp)) { RealDp(did, label, 54.dp) }
         Text(label, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
@@ -86,9 +86,9 @@ private fun NoteBubble(did: String, label: String, text: String, empty: Boolean,
 @Composable
 private fun NoteButton(label: String, main: Boolean, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp))
-        .background(if (main) Brush.linearGradient(listOf(Purple, Color(0xFF06B6D4))) else Brush.linearGradient(listOf(Color(0x14FFFFFF), Color(0x14FFFFFF))))
+        .background(if (main) Brush.linearGradient(listOf(Purple, MT.c(0xFF06B6D4))) else Brush.linearGradient(listOf(MT.c(0x14FFFFFF), MT.c(0x14FFFFFF))))
         .clickable { onClick() }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = if (main) Color.White else Color(0xFFF87171), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = if (main) Color.White else MT.c(0xFFF87171), fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -96,9 +96,9 @@ private fun NoteButton(label: String, main: Boolean, onClick: () -> Unit) {
 private fun NoteEditor(start: String, onSave: (String) -> Unit, onClose: () -> Unit) {
     var t by remember { mutableStateOf(start) }
     Dialog(onDismissRequest = onClose) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFF1A1530), Color(0xFF0D1020))))
-            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(26.dp)).padding(20.dp)) {
-            Text("Share a note", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(MT.c(0xFF1A1530), MT.c(0xFF0D1020))))
+            .border(1.dp, MT.c(0x33FFFFFF), RoundedCornerShape(26.dp)).padding(20.dp)) {
+            Text("Share a note", color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text("Your friends see it above your photo in Messages for 24 hours.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
             OutlinedTextField(value = t, onValueChange = { t = it.take(60) }, placeholder = { Text("What's on your mind?") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
             Text("${t.length}/60", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
@@ -114,11 +114,11 @@ private fun NoteView(n: NoteItem, onClose: () -> Unit) {
     LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 320f)) }
     Dialog(onDismissRequest = onClose) {
         Column(Modifier.fillMaxWidth().graphicsLayer { scaleX = 0.85f + 0.15f * pop.value; scaleY = 0.85f + 0.15f * pop.value; alpha = pop.value.coerceIn(0f, 1f) }
-            .clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF2A1B5E), Color(0xFF0F3A52))))
-            .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(28.dp)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            .clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(MT.c(0xFF2A1B5E), MT.c(0xFF0F3A52))))
+            .border(1.dp, MT.c(0x44FFFFFF), RoundedCornerShape(28.dp)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(86.dp).clip(CircleShape).background(NoteRing).padding(3.dp)) { RealDp(n.did, n.name, 80.dp) }
-            Text(n.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-            Text(n.text, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+            Text(n.name, color = MT.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+            Text(n.text, color = MT.fg, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
             NoteButton("Reply in chat", true) { onClose(); ChatNav.open(n.did, n.name) }
         }
     }

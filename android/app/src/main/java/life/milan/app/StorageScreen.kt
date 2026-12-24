@@ -97,32 +97,32 @@ private fun Modifier.sreveal(i: Int): Modifier = composed {
 
 @Composable
 private fun Tag(t: String) {
-    Text(t, color = Color(0xFFC4B5FD), fontSize = 10.sp, fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(Color(0x297C3AED)).padding(horizontal = 8.dp, vertical = 2.dp))
+    Text(t, color = MT.c(0xFFC4B5FD), fontSize = 10.sp, fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(MT.c(0x297C3AED)).padding(horizontal = 8.dp, vertical = 2.dp))
 }
 
 @Composable
 private fun PlanCard(p: SPlan, i: Int, selected: Boolean, current: Boolean, best: Boolean, onClick: () -> Unit) {
     val sc by animateFloatAsState(if (selected) 1.03f else 1f, spring(dampingRatio = 0.5f, stiffness = 300f), label = "pc")
-    val bc by animateColorAsState(if (selected) Color(0xFFA78BFA) else Color(0x1FFFFFFF), tween(250), label = "bc")
+    val bc by animateColorAsState(if (selected) MT.c(0xFFA78BFA) else MT.c(0x1FFFFFFF), tween(250), label = "bc")
     Row(
         Modifier.fillMaxWidth().sreveal(i).graphicsLayer { scaleX = sc; scaleY = sc }.clip(RoundedCornerShape(20.dp))
-            .background(if (selected) Brush.linearGradient(listOf(Color(0x337C3AED), Color(0x2206B6D4))) else Brush.linearGradient(listOf(Color(0x0DFFFFFF), Color(0x0DFFFFFF))))
+            .background(if (selected) Brush.linearGradient(listOf(MT.c(0x337C3AED), MT.c(0x2206B6D4))) else Brush.linearGradient(listOf(MT.c(0x0DFFFFFF), MT.c(0x0DFFFFFF))))
             .border(if (selected) 1.5.dp else 1.dp, bc, RoundedCornerShape(20.dp)).clickable { onClick() }.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Purple, Cyan))), contentAlignment = Alignment.Center) {
-            Text(stGb(p.gb), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+            Text(stGb(p.gb), color = MT.fg, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
         }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(p.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(p.name, color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 if (best) Tag("BEST VALUE")
                 if (current) Tag("CURRENT")
             }
             Text(if (p.price == 0) "Included with every account" else "Valid for " + stValidity(p.days), color = Muted, fontSize = 13.sp)
         }
-        Text(if (p.price == 0) "Free" else stRupees(p.price), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(if (p.price == 0) "Free" else stRupees(p.price), color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -207,33 +207,33 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().milanBg()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-                Text("Upgrade storage", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
+                Text("Upgrade storage", color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
             Box(Modifier.fillMaxWidth().sreveal(0), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.size(200.dp)) {
                     val st = Stroke(13.dp.toPx(), cap = StrokeCap.Round); val pad = 12.dp.toPx(); val tl = Offset(pad, pad); val sz = Size(size.width - 2 * pad, size.height - 2 * pad)
-                    drawCircle(Brush.radialGradient(listOf(if (warn) Color(0x44F59E0B) else Color(0x447C3AED), Color.Transparent)), radius = size.minDimension / 2f)
-                    drawArc(Color(0x22FFFFFF), 135f, 270f, false, topLeft = tl, size = sz, style = st)
-                    drawArc(Brush.sweepGradient(if (warn) listOf(Color(0xFFF59E0B), Color(0xFFEF4444), Color(0xFFF59E0B)) else listOf(Purple, Cyan, Purple)), 135f, 270f * fillA.value, false, topLeft = tl, size = sz, style = st)
+                    drawCircle(Brush.radialGradient(listOf(if (warn) MT.c(0x44F59E0B) else MT.c(0x447C3AED), Color.Transparent)), radius = size.minDimension / 2f)
+                    drawArc(MT.c(0x22FFFFFF), 135f, 270f, false, topLeft = tl, size = sz, style = st)
+                    drawArc(Brush.sweepGradient(if (warn) listOf(MT.c(0xFFF59E0B), MT.c(0xFFEF4444), MT.c(0xFFF59E0B)) else listOf(Purple, Cyan, Purple)), 135f, 270f * fillA.value, false, topLeft = tl, size = sz, style = st)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stGb(gb), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(stGb(gb), color = MT.fg, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                     Text(if (plan == "free") "Free" else "Active until " + stDate(i?.expires ?: ""), color = if (plan == "free") Color.White else Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     if (i != null && i.used >= 0) Text(stBytes(i.used) + " used \u00b7 " + (frac * 100).toInt() + "%", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
                 }
             }
             if (plan != "free") Text("Your ${stGb(gb)} plan is active" + (if (planDays > 0) " for ${stValidity(planDays)}" else "") + ". Renew before ${stDate(i?.expires ?: "")} to keep it, otherwise your space goes back to the free 1.5 GB.",
-                color = Color(0xFFCBD5E1), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).sreveal(1))
-            if (plan == "free" && i != null && i.endedPlan.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x26F59E0B)).border(1.dp, Color(0x66F59E0B), RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                MIcon(Icons.Rounded.Schedule, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(18.dp))
-                Text("Your ${stGb(i.endedGb)} plan ended on ${stDate(i.endedAt)}. You are back on the free 1.5 GB. Renew to get ${stGb(i.endedGb)} again for 3 months.", color = Color(0xFFFDE68A), fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+                color = MT.c(0xFFCBD5E1), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).sreveal(1))
+            if (plan == "free" && i != null && i.endedPlan.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(MT.c(0x26F59E0B)).border(1.dp, MT.c(0x66F59E0B), RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                MIcon(Icons.Rounded.Schedule, contentDescription = null, tint = MT.c(0xFFFBBF24), modifier = Modifier.size(18.dp))
+                Text("Your ${stGb(i.endedGb)} plan ended on ${stDate(i.endedAt)}. You are back on the free 1.5 GB. Renew to get ${stGb(i.endedGb)} again for 3 months.", color = MT.c(0xFFFDE68A), fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
             }
-            if (warn) Row(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x26F59E0B)).border(1.dp, Color(0x66F59E0B), RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                MIcon(Icons.Rounded.Warning, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(18.dp))
-                Text("Your storage is ${(frac * 100).toInt().coerceAtMost(100)}% full. Upgrade or renew to keep uploading.", color = Color(0xFFFDE68A), fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+            if (warn) Row(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(MT.c(0x26F59E0B)).border(1.dp, MT.c(0x66F59E0B), RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                MIcon(Icons.Rounded.Warning, contentDescription = null, tint = MT.c(0xFFFBBF24), modifier = Modifier.size(18.dp))
+                Text("Your storage is ${(frac * 100).toInt().coerceAtMost(100)}% full. Upgrade or renew to keep uploading.", color = MT.c(0xFFFDE68A), fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
             }
-            Text("Choose your space", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 12.dp).sreveal(1))
+            Text("Choose your space", color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 12.dp).sreveal(1))
             val list = i?.plans
             if (!loaded) Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Purple) }
             else if (list != null) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -243,11 +243,11 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
                 listOf("Paid plans stay active for $vd from the day you pay", "Renew any time to keep your extra space", "If you don't renew, you go back to the free 1.5 GB").forEach {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         MIcon(Icons.Rounded.Check, contentDescription = null, tint = Cyan, modifier = Modifier.size(16.dp))
-                        Text(it, color = Color(0xFFCBD5E1), fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
+                        Text(it, color = MT.c(0xFFCBD5E1), fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
             }
-            if (err.isNotEmpty()) Text(err, color = Color(0xFFF87171), fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
+            if (err.isNotEmpty()) Text(err, color = MT.c(0xFFF87171), fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
             val sp = list?.firstOrNull { it.id == sel }
             val payOn = i?.enabled ?: true
             val can = payOn && sp != null && sp.price > 0 && !busy && !checking
@@ -260,28 +260,28 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
             }
             Box(
                 Modifier.padding(top = 20.dp).fillMaxWidth().height(56.dp).sreveal(6).clip(RoundedCornerShape(16.dp))
-                    .background(if (can) Brush.horizontalGradient(listOf(Purple, Color(0xFF6366F1), Cyan)) else Brush.horizontalGradient(listOf(Color(0x33FFFFFF), Color(0x33FFFFFF))))
-                    .drawWithContent { drawContent(); if (can) { val x = shine * size.width * 2.2f - size.width * 0.6f; drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x55FFFFFF), Color.Transparent), start = Offset(x - 90f, 0f), end = Offset(x + 90f, size.height))) } }
+                    .background(if (can) Brush.horizontalGradient(listOf(Purple, MT.c(0xFF6366F1), Cyan)) else Brush.horizontalGradient(listOf(MT.c(0x33FFFFFF), MT.c(0x33FFFFFF))))
+                    .drawWithContent { drawContent(); if (can) { val x = shine * size.width * 2.2f - size.width * 0.6f; drawRect(Brush.linearGradient(listOf(Color.Transparent, MT.c(0x55FFFFFF), Color.Transparent), start = Offset(x - 90f, 0f), end = Offset(x + 90f, size.height))) } }
                     .clickable(enabled = can) { checkout() },
                 contentAlignment = Alignment.Center
-            ) { if (busy) CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp)) else Text(label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            ) { if (busy) CircularProgressIndicator(color = MT.fg, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp)) else Text(label, color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 30.dp).sreveal(7), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 MIcon(Icons.Outlined.Lock, contentDescription = null, tint = Muted, modifier = Modifier.size(14.dp))
                 Text("Secure PayU checkout inside MILAN \u00b7 UPI, Google Pay, cards", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
             }
         }
         if (checking) {
-            Box(Modifier.fillMaxSize().background(Color(0xEB050E2B)).pointerInput(Unit) {}, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().background(MT.c(0xEB050E2B)).pointerInput(Unit) {}, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(28.dp)) {
                     Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxSize()) {
                             val w = 6.dp.toPx(); val st = Stroke(w, cap = StrokeCap.Round); val tl = Offset(w, w); val sz = Size(size.width - 2 * w, size.height - 2 * w)
-                            drawArc(Color(0x22FFFFFF), 0f, 360f, false, topLeft = tl, size = sz, style = st)
+                            drawArc(MT.c(0x22FFFFFF), 0f, 360f, false, topLeft = tl, size = sz, style = st)
                             drawArc(Brush.sweepGradient(listOf(Purple, Cyan, Purple)), ring * 360f, 110f, false, topLeft = tl, size = sz, style = st)
                         }
-                        MIcon(Icons.Outlined.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
+                        MIcon(Icons.Outlined.Lock, contentDescription = null, tint = MT.fg, modifier = Modifier.size(34.dp))
                     }
-                    Text("Confirming your payment", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                    Text("Confirming your payment", color = MT.fg, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
                     Text("This takes a few seconds.", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
                     Text("Cancel", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 18.dp).clip(RoundedCornerShape(12.dp)).clickable { job?.cancel(); checking = false }.padding(12.dp))
                 }
@@ -289,8 +289,8 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
         }
         if (done.isNotEmpty()) {
             val kind = done
-            val accent = when (kind) { "success" -> Cyan; "pending" -> Color(0xFFFBBF24); else -> Color(0xFFF87171) }
-            val grad = when (kind) { "success" -> listOf(Purple, Cyan); "pending" -> listOf(Color(0xFFF59E0B), Color(0xFFFBBF24)); else -> listOf(Color(0xFFEF4444), Color(0xFFF87171)) }
+            val accent = when (kind) { "success" -> Cyan; "pending" -> MT.c(0xFFFBBF24); else -> MT.c(0xFFF87171) }
+            val grad = when (kind) { "success" -> listOf(Purple, Cyan); "pending" -> listOf(MT.c(0xFFF59E0B), MT.c(0xFFFBBF24)); else -> listOf(MT.c(0xFFEF4444), MT.c(0xFFF87171)) }
             val icon = when (kind) { "success" -> Icons.Rounded.Check; "pending" -> Icons.Rounded.Schedule; else -> Icons.Rounded.Close }
             val title = when (kind) { "success" -> if (plan == "free") "Payment received" else "${stGb(gb)} storage is active"; "pending" -> "Payment not confirmed yet"; else -> "Payment not completed" }
             val msg = when (kind) {
@@ -300,20 +300,20 @@ fun StorageScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
             }
             val pop = remember(kind) { Animatable(0f) }
             LaunchedEffect(kind) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 200f)) }
-            Box(Modifier.fillMaxSize().background(Color(0xEB050E2B)).pointerInput(Unit) {}, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().background(MT.c(0xEB050E2B)).pointerInput(Unit) {}, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(28.dp)) {
                     Box(Modifier.size(180.dp), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxSize()) {
                             for (k in 0..2) { val t = (ring + k / 3f) % 1f; drawCircle(accent.copy(alpha = (1f - t) * 0.5f), radius = size.minDimension / 2f * (0.35f + 0.65f * t), style = Stroke(2.dp.toPx())) }
                         }
                         Box(Modifier.size(88.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(CircleShape).background(Brush.linearGradient(grad)), contentAlignment = Alignment.Center) {
-                            MIcon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(46.dp))
+                            MIcon(icon, contentDescription = null, tint = MT.fg, modifier = Modifier.size(46.dp))
                         }
                     }
-                    Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                    Text(title, color = MT.fg, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
                     Text(msg, color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-                    Box(Modifier.padding(top = 22.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(Purple, Color(0xFF6366F1), Cyan))).clickable { done = ""; picked = false; scope.launch { load() } }, contentAlignment = Alignment.Center) {
-                        Text("Done", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Box(Modifier.padding(top = 22.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(Purple, MT.c(0xFF6366F1), Cyan))).clickable { done = ""; picked = false; scope.launch { load() } }, contentAlignment = Alignment.Center) {
+                        Text("Done", color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

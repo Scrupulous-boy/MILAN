@@ -69,7 +69,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 
-val StoryRing = Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF06B6D4), Color(0xFFF472B6)))
+val StoryRing = Brush.linearGradient(listOf(MT.c(0xFF7C3AED), MT.c(0xFF06B6D4), MT.c(0xFFF472B6)))
 
 @Composable
 fun Avatar(did: String?, name: String, size: Dp) {
@@ -77,7 +77,7 @@ fun Avatar(did: String?, name: String, size: Dp) {
     var st by remember(did, DpNav.key()) { mutableStateOf(if (did.isNullOrEmpty()) 2 else 0) }
     Box(Modifier.size(size)) {
     Box(Modifier.size(size).clip(CircleShape).background(Card), contentAlignment = Alignment.Center) {
-        if (st == 2) Text(name.trim().take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
+        if (st == 2) Text(name.trim().take(1).uppercase(), color = MT.fg, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
         if (!did.isNullOrEmpty()) AsyncImage(
             model = Api.avatarUrl(did), contentDescription = null, imageLoader = AvatarImages.loader(actx), contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().clip(CircleShape), onSuccess = { st = 1 }, onError = { st = 2 }
@@ -104,15 +104,15 @@ fun ago(s: String): String {
 fun StoryCircle(did: String?, label: String, ring: Boolean, plus: Boolean, close: Boolean = false, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp).clickable { onClick() }) {
         Box(Modifier.size(68.dp)) {
-            Box(Modifier.fillMaxSize().clip(CircleShape).background(if (ring && close) SolidColor(Color(0xFF22C55E)) else if (ring) StoryRing else SolidColor(Color(0x33FFFFFF))).padding(3.dp)) {
+            Box(Modifier.fillMaxSize().clip(CircleShape).background(if (ring && close) SolidColor(MT.c(0xFF22C55E)) else if (ring) StoryRing else SolidColor(MT.c(0x33FFFFFF))).padding(3.dp)) {
                 Box(Modifier.fillMaxSize().clip(CircleShape).milanBg().padding(2.dp)) { Avatar(did, label, 58.dp) }
             }
             if (plus) Box(
                 Modifier.align(Alignment.BottomEnd).size(22.dp).clip(CircleShape).background(Purple).border(2.dp, Bg, CircleShape),
                 contentAlignment = Alignment.Center
-            ) { Text("+", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            ) { Text("+", color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
         }
-        Text(label, color = Color.White, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+        Text(label, color = MT.fg, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -168,23 +168,23 @@ fun StoryViewer(u: StoryUser, onClose: () -> Unit) {
             } else if (item.isImage) {
                 AsyncImage(model = Api.mediaUrl(item), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             } else {
-                Text(item.text, color = Color.White, fontSize = 22.sp, modifier = Modifier.align(Alignment.Center).padding(24.dp))
+                Text(item.text, color = MT.fg, fontSize = 22.sp, modifier = Modifier.align(Alignment.Center).padding(24.dp))
             }
             Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 u.items.forEachIndexed { k, _ ->
-                    Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (k <= i) Color.White else Color(0x55FFFFFF)))
+                    Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (k <= i) Color.White else MT.c(0x55FFFFFF)))
                 }
             }
             Row(Modifier.padding(top = 22.dp, start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(u.did, u.name, 32.dp)
-                Text(u.name, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
-                if (item.accessMode == "close") Text("Close Friends", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF22C55E)).padding(horizontal = 8.dp, vertical = 2.dp))
+                Text(u.name, color = MT.fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+                if (item.accessMode == "close") Text("Close Friends", color = MT.fg, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp)).background(MT.c(0xFF22C55E)).padding(horizontal = 8.dp, vertical = 2.dp))
             }
             StoryStickerView(item, Modifier.align(Alignment.Center).padding(horizontal = 28.dp))
             StoryDelete(item, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 48.dp)) { onClose() }
             if (item.mine) StoryOwnerBar(item, Modifier.align(Alignment.BottomCenter)) { onClose() }
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(top = 14.dp)) {
-                MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
+                MIcon(Icons.Rounded.Close, contentDescription = "Close", tint = MT.fg)
             }
         }
     }
@@ -220,9 +220,9 @@ fun NotificationsScreen(onAuthFail: () -> Unit, onClose: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().milanBg()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
+            IconButton(onClick = onClose) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
             Column {
-                Text("Notifications", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Notifications", color = MT.fg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text("Follows, likes, comments and friends", color = Muted, fontSize = 12.sp)
             }
         }
@@ -230,8 +230,8 @@ fun NotificationsScreen(onAuthFail: () -> Unit, onClose: () -> Unit) {
         when {
             l == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Purple) }
             l.isEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Box(Modifier.size(84.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))), contentAlignment = Alignment.Center) { MIcon(Icons.Outlined.Notifications, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp)) }
-                Text("No notifications yet.", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp))
+                Box(Modifier.size(84.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))), contentAlignment = Alignment.Center) { MIcon(Icons.Outlined.Notifications, contentDescription = null, tint = MT.fg, modifier = Modifier.size(40.dp)) }
+                Text("No notifications yet.", color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp))
                 Text("When someone follows you, it shows here.", color = Muted, fontSize = 13.sp)
             }
             else -> LazyColumn(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -256,32 +256,32 @@ private fun NotifCard(n: Notif, index: Int, status: String, onFriends: () -> Uni
     LaunchedEffect(n.id) { delay((index.coerceAtMost(12) * 45).toLong()); enter.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 260f)) }
     val badge = remember(n.id) { Animatable(0f) }
     LaunchedEffect(friends) { if (friends) badge.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 420f)) else badge.snapTo(0f) }
-    val glow by animateColorAsState(if (friends) Color(0x3322C55E) else if (!n.read) Color(0x267C3AED) else Color(0x0FFFFFFF), tween(500), label = "glow")
-    val edge by animateColorAsState(if (friends) Color(0x6622C55E) else Color(0x1FFFFFFF), tween(500), label = "edge")
+    val glow by animateColorAsState(if (friends) MT.c(0x3322C55E) else if (!n.read) MT.c(0x267C3AED) else MT.c(0x0FFFFFFF), tween(500), label = "glow")
+    val edge by animateColorAsState(if (friends) MT.c(0x6622C55E) else MT.c(0x1FFFFFFF), tween(500), label = "edge")
     val name = n.fromName.ifEmpty { "MILAN user" }
     Row(Modifier.fillMaxWidth().graphicsLayer { alpha = enter.value.coerceIn(0f, 1f); translationY = (1f - enter.value) * 36.dp.toPx() }
-        .clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(glow, Color(0x0AFFFFFF)))).border(1.dp, edge, RoundedCornerShape(20.dp))
+        .clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(glow, MT.c(0x0AFFFFFF)))).border(1.dp, edge, RoundedCornerShape(20.dp))
         .clickable { TagNav.user.value = n.fromDid to name }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
-            Box(Modifier.size(50.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp)) { Avatar(n.fromDid, name, 46.dp) }
-            if (badge.value > 0.01f) Box(Modifier.align(Alignment.BottomEnd).size(20.dp).graphicsLayer { scaleX = badge.value; scaleY = badge.value }.clip(CircleShape).background(Color(0xFF22C55E)).border(2.dp, Color(0xFF0D1020), CircleShape), contentAlignment = Alignment.Center) {
-                MIcon(Icons.Rounded.Check, contentDescription = "Friends", tint = Color.White, modifier = Modifier.size(12.dp))
+            Box(Modifier.size(50.dp).clip(CircleShape).background(Brush.linearGradient(listOf(MT.c(0xFFF5D0A9), MT.c(0xFFA78BFA), MT.c(0xFF22D3EE)))).padding(2.dp)) { Avatar(n.fromDid, name, 46.dp) }
+            if (badge.value > 0.01f) Box(Modifier.align(Alignment.BottomEnd).size(20.dp).graphicsLayer { scaleX = badge.value; scaleY = badge.value }.clip(CircleShape).background(MT.c(0xFF22C55E)).border(2.dp, MT.c(0xFF0D1020), CircleShape), contentAlignment = Alignment.Center) {
+                MIcon(Icons.Rounded.Check, contentDescription = "Friends", tint = MT.fg, modifier = Modifier.size(12.dp))
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             AnimatedContent(targetState = friends, transitionSpec = { (fadeIn(tween(300)) + slideInVertically { it / 2 }) togetherWith fadeOut(tween(200)) }, label = "notif") { fr ->
                 Column {
                     if (follow) {
-                        Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(name) }; append(if (fr) " and you are now friends" else " started following you") }, color = Color.White, fontSize = 14.sp)
-                        if (fr) Text("Now you both are friends. You can share and message each other.", color = Color(0xFF86EFAC), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
-                    } else Text(notifText(n), color = Color.White, fontSize = 14.sp)
+                        Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(name) }; append(if (fr) " and you are now friends" else " started following you") }, color = MT.fg, fontSize = 14.sp)
+                        if (fr) Text("Now you both are friends. You can share and message each other.", color = MT.c(0xFF86EFAC), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                    } else Text(notifText(n), color = MT.fg, fontSize = 14.sp)
                 }
             }
             val tm = feedAgo(n.createdAt)
             if (tm.isNotEmpty()) Text(tm, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
         }
         if (follow && !friends) {
-            Box(Modifier.clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(Purple, Color(0xFF06B6D4)))).clickable(enabled = !busy) {
+            Box(Modifier.clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(Purple, MT.c(0xFF06B6D4)))).clickable(enabled = !busy) {
                 busy = true
                 scope.launch {
                     try { if (Api.acceptFollow(n.fromDid) == "friends") onFriends() }
@@ -289,15 +289,15 @@ private fun NotifCard(n: Notif, index: Int, status: String, onFriends: () -> Uni
                     busy = false
                 }
             }.padding(horizontal = 14.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = MT.fg, strokeWidth = 2.dp)
                 else Row(verticalAlignment = Alignment.CenterVertically) {
-                    MIcon(Icons.Rounded.Check, contentDescription = "Accept", tint = Color.White, modifier = Modifier.size(18.dp))
-                    Text(" Accept", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    MIcon(Icons.Rounded.Check, contentDescription = "Accept", tint = MT.fg, modifier = Modifier.size(18.dp))
+                    Text(" Accept", color = MT.fg, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         } else if (friends) {
-            Box(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x2622C55E)).border(1.dp, Color(0x6622C55E), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text("Friends", color = Color(0xFF86EFAC), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.clip(RoundedCornerShape(14.dp)).background(MT.c(0x2622C55E)).border(1.dp, MT.c(0x6622C55E), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Text("Friends", color = MT.c(0xFF86EFAC), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         } else if (!n.read) Box(Modifier.size(9.dp).clip(CircleShape).background(Cyan))
     }
@@ -309,7 +309,7 @@ fun CommentsSheet(postId: String, onClose: () -> Unit) { CommentsSheetV2(postId,
 
 @Composable
 fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
-    ModalDrawerSheet(drawerContainerColor = Color(0xFF0D1020)) {
+    ModalDrawerSheet(drawerContainerColor = MT.c(0xFF0D1020)) {
         /* MILAN-DRAWER-SCROLL: the whole menu scrolls, so every item is reachable on short or tall screens */
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         Column(Modifier.padding(20.dp)) {
@@ -317,16 +317,16 @@ fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
                 Box(Modifier.size(84.dp).milanHalo(MotionNav.drawerPulse.intValue).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))))
                 Box(Modifier.padding(3.dp)) { DpAvatar(me?.did, me?.name ?: "", 78.dp) }
             }
-            Text(me?.name ?: "", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+            Text(me?.name ?: "", color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
             Text(me?.email ?: "", color = Muted, fontSize = 13.sp)
         }
-        HorizontalDivider(color = Color(0x22FFFFFF))
+        HorizontalDivider(color = MT.c(0x22FFFFFF))
         val rows = listOf(
             Triple("home", Icons.Outlined.Home, "Home Feed"), Triple("reels", MilanIcons.Reels, "Reels"),
             Triple("people", Icons.Outlined.People, "People"), Triple("notifs", Icons.Outlined.Notifications, "Notifications"), Triple("verify", Icons.Outlined.Verified, "MILAN Verification"),
-            Triple("profile", Icons.Outlined.Person, "My Profile"), Triple("storage", Icons.Outlined.Cloud, "Upgrade storage"), Triple("ai", Icons.Outlined.AutoAwesome, "MILAN AI"), Triple("markets", Icons.Outlined.ShowChart, "Markets"), Triple("games", Icons.Outlined.SportsEsports, "MILAN Games"), Triple("travel", Icons.Outlined.Explore, "Travel Agent"), Triple("music", Icons.Outlined.LibraryMusic, "MILAN Music"), Triple("chameleon", Icons.Outlined.Public, "Chameleon Browser"), Triple("settings", Icons.Outlined.Settings, "Settings")
+            Triple("profile", Icons.Outlined.Person, "My Profile"), Triple("storage", Icons.Outlined.Cloud, "Upgrade storage"), Triple("ai", Icons.Outlined.AutoAwesome, "MILAN AI"), Triple("markets", Icons.Outlined.ShowChart, "Markets"), Triple("games", Icons.Outlined.SportsEsports, "MILAN Games"), Triple("travel", Icons.Outlined.Explore, "Travel Agent"), Triple("music", Icons.Outlined.LibraryMusic, "MILAN Music"), Triple("chameleon", Icons.Outlined.Public, "Chameleon Browser"), Triple("themes", Icons.Outlined.Palette, "Themes"), Triple("settings", Icons.Outlined.Settings, "Settings")
         )
-        val colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent, unselectedTextColor = Color.White, unselectedIconColor = Color.White)
+        val colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent, unselectedTextColor = MT.fg, unselectedIconColor = MT.fg)
         val pulse = MotionNav.drawerPulse.intValue
         rows.forEachIndexed { idx, (k, ic, label) ->
             Box(Modifier.milanStagger(idx, pulse)) { NavigationDrawerItem(label = { Text(label) }, selected = false, onClick = { onPick(k) }, icon = { MIcon(ic, contentDescription = null) }, colors = colors, modifier = Modifier.padding(horizontal = 12.dp)) }

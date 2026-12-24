@@ -52,11 +52,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import kotlinx.coroutines.delay
 
-private val IBg = Color(0xFF161B3D)
-private val IPurple = Color(0xFF8B5CF6)
-private val ICyan = Color(0xFF22D3EE)
-private val IMuted = Color(0xFF9CA3AF)
-private val IRed = Color(0xFFF87171)
+private val IBg = MT.c(0xFF161B3D)
+private val IPurple = MT.c(0xFF8B5CF6)
+private val ICyan = MT.c(0xFF22D3EE)
+private val IMuted = MT.c(0xFF9CA3AF)
+private val IRed = MT.c(0xFFF87171)
 
 @Composable
 fun InsightSheet(label: String, onClose: () -> Unit) {
@@ -72,7 +72,7 @@ fun InsightSheet(label: String, onClose: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(IPurple, ICyan))))
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                    Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(label, color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(if (best) "When your viewers are most active" else "Who follows and watches you", color = IMuted, fontSize = 12.sp)
                 }
                 TextButton(onClick = onClose) { Text("Close", color = ICyan) }
@@ -104,7 +104,7 @@ private fun BestTimeBody(d: JSONObject) {
     }
     val total = byHour.sum()
     if (total < 10) {
-        Text("Not enough views yet", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text("Not enough views yet", color = MT.fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Text("MILAN needs at least 10 views on your posts to find your best time. You have $total so far. Keep posting and check again in a few days.", color = IMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         return
     }
@@ -115,7 +115,7 @@ private fun BestTimeBody(d: JSONObject) {
     var bestDay = 0
     for (x in 0 until 7) if (byDay[x] > byDay[bestDay]) bestDay = x
     Text("Best time to post", color = IMuted, fontSize = 12.sp)
-    Text(fmtHour(bestStart) + " to " + fmtHour((bestStart + 2) % 24), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    Text(fmtHour(bestStart) + " to " + fmtHour((bestStart + 2) % 24), color = MT.fg, fontSize = 24.sp, fontWeight = FontWeight.Bold)
     Text("Best day: " + days[bestDay], color = ICyan, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
     Spacer(Modifier.height(16.dp))
     val max = (byHour.maxOrNull() ?: 1).coerceAtLeast(1)
@@ -134,8 +134,8 @@ private fun BestTimeBody(d: JSONObject) {
 
 @Composable
 private fun InStat(n: Int, label: String, m: Modifier) {
-    Column(m.clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(14.dp)) {
-        Text(n.toString(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    Column(m.clip(RoundedCornerShape(14.dp)).background(MT.c(0x14FFFFFF)).padding(14.dp)) {
+        Text(n.toString(), color = MT.fg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Text(label, color = IMuted, fontSize = 12.sp)
     }
 }
@@ -154,15 +154,15 @@ private fun AudienceBody(d: JSONObject) {
     val v = d.optInt("viewers30")
     val fv = d.optInt("followerViewers30")
     if (v > 0) Text("${(fv * 100) / v}% of the people who viewed your posts in the last 30 days follow you.", color = IMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp))
-    Text("New followers in the last 7 days: " + d.optInt("new7"), color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+    Text("New followers in the last 7 days: " + d.optInt("new7"), color = MT.fg, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
     val top = d.optJSONArray("top")
     if (top != null && top.length() > 0) {
-        Text("Your most engaged viewers", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
+        Text("Your most engaged viewers", color = MT.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
         for (i in 0 until top.length()) {
             val o = top.optJSONObject(i) ?: continue
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${i + 1}", color = ICyan, fontWeight = FontWeight.Bold, modifier = Modifier.width(26.dp))
-                Text(o.optString("name", "MILAN user"), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(o.optString("name", "MILAN user"), color = MT.fg, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 Text("${o.optInt("n")} views", color = IMuted, fontSize = 12.sp)
             }
         }
@@ -298,42 +298,42 @@ fun FilterSheet(onClose: () -> Unit) {
     val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     val song = SongPick.pending.value
     Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color(0x8C000000)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { close() }, contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize().background(MT.c(0x8C000000)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { close() }, contentAlignment = Alignment.BottomCenter) {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = maxH)
                     .graphicsLayer { translationY = (1f - enter.value) * 900f; alpha = enter.value.coerceIn(0f, 1f) }
                     .clip(sheetShape)
-                    .background(Brush.verticalGradient(listOf(Color(0xFF1B1340), Color(0xFF0C1028))))
-                    .border(1.dp, Brush.verticalGradient(listOf(Color(0x66A78BFA), Color(0x00000000))), sheetShape)
+                    .background(Brush.verticalGradient(listOf(MT.c(0xFF1B1340), MT.c(0xFF0C1028))))
+                    .border(1.dp, Brush.verticalGradient(listOf(MT.c(0x66A78BFA), MT.c(0x00000000))), sheetShape)
                     .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { }
                     .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 16.dp)
             ) {
-                Box(Modifier.align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(50)).background(Color(0x40FFFFFF)))
+                Box(Modifier.align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(50)).background(MT.c(0x40FFFFFF)))
                 Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(34.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), IPurple, ICyan))))
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(Brush.linearGradient(listOf(MT.c(0xFFF5D0A9), IPurple, ICyan))))
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text("Style Filter", fontSize = 20.sp, fontWeight = FontWeight.Black, style = TextStyle(brush = Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFC4B5FD), Color(0xFF22D3EE)))))
+                        Text("Style Filter", fontSize = 20.sp, fontWeight = FontWeight.Black, style = TextStyle(brush = Brush.linearGradient(listOf(MT.c(0xFFF5D0A9), MT.c(0xFFC4B5FD), MT.c(0xFF22D3EE)))))
                         Text("A look, a song, one perfect moment", color = IMuted, fontSize = 12.sp)
                     }
-                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0x1AFFFFFF)).clickable { close() }, contentAlignment = Alignment.Center) {
-                        Text("\u2715", color = Color.White, fontSize = 14.sp)
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(MT.c(0x1AFFFFFF)).clickable { close() }, contentAlignment = Alignment.Center) {
+                        Text("\u2715", color = MT.fg, fontSize = 14.sp)
                     }
                 }
                 Box(Modifier.padding(top = 14.dp).fillMaxWidth().height(if (src == null) 190.dp else 260.dp).clip(RoundedCornerShape(22.dp))
-                    .background(Brush.linearGradient(listOf(Color(0x1AFFFFFF), Color(0x08FFFFFF)))).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(22.dp))
+                    .background(Brush.linearGradient(listOf(MT.c(0x1AFFFFFF), MT.c(0x08FFFFFF)))).border(1.dp, MT.c(0x22FFFFFF), RoundedCornerShape(22.dp))
                     .clickable(enabled = src == null && !loading) { pick.launch("image/*") }, contentAlignment = Alignment.Center) {
                     val b = shown
                     if (loading) CircularProgressIndicator(color = ICyan)
                     else if (b != null) {
                         Image(b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                        Box(Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(50)).background(Color(0x99000000)).clickable(enabled = !posting) { pick.launch("image/*") }.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                            Text("Change", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Box(Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(50)).background(MT.c(0x99000000)).clickable(enabled = !posting) { pick.launch("image/*") }.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                            Text("Change", color = MT.fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(56.dp).clip(CircleShape).background(Brush.linearGradient(listOf(IPurple, ICyan))), contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
-                        Text("Choose a photo", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                        Box(Modifier.size(56.dp).clip(CircleShape).background(Brush.linearGradient(listOf(IPurple, ICyan))), contentAlignment = Alignment.Center) { Text("+", color = MT.fg, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
+                        Text("Choose a photo", color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
                         Text("8 looks, any song, any moment", color = IMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
                     }
                 }
@@ -341,7 +341,7 @@ fun FilterSheet(onClose: () -> Unit) {
                 if (ts != null) Row(Modifier.padding(top = 12.dp).fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ts.forEachIndexed { i, tb ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(enabled = !posting) { sel = i }) {
-                            Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(if (i == sel) Brush.linearGradient(listOf(IPurple, ICyan)) else Brush.linearGradient(listOf(Color(0x14FFFFFF), Color(0x14FFFFFF)))).padding(2.dp)) {
+                            Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(if (i == sel) Brush.linearGradient(listOf(IPurple, ICyan)) else Brush.linearGradient(listOf(MT.c(0x14FFFFFF), MT.c(0x14FFFFFF)))).padding(2.dp)) {
                                 Image(tb.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
                             }
                             Text(FILTERS[i].first, color = if (i == sel) Color.White else IMuted, fontSize = 10.sp, fontWeight = if (i == sel) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(top = 4.dp))
@@ -351,26 +351,26 @@ fun FilterSheet(onClose: () -> Unit) {
                 if (src != null) {
                     ComposerSongRow()
                     if (song != null) SongClipEditor(song, !posting, posting) { post() }
-                    Box(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x12FFFFFF)).padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Box(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(MT.c(0x12FFFFFF)).padding(horizontal = 14.dp, vertical = 12.dp)) {
                         if (caption.isEmpty()) Text("Write a caption", color = IMuted, fontSize = 13.sp)
-                        BasicTextField(value = caption, onValueChange = { if (it.length <= 2000) caption = it }, enabled = !posting, textStyle = TextStyle(color = Color.White, fontSize = 13.sp), cursorBrush = SolidColor(ICyan), maxLines = 3, modifier = Modifier.fillMaxWidth())
+                        BasicTextField(value = caption, onValueChange = { if (it.length <= 2000) caption = it }, enabled = !posting, textStyle = TextStyle(color = MT.fg, fontSize = 13.sp), cursorBrush = SolidColor(ICyan), maxLines = 3, modifier = Modifier.fillMaxWidth())
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (isPublic) "Public, everyone can see it" else "Private, only you", color = IMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
                         Switch(checked = isPublic, onCheckedChange = { isPublic = it }, enabled = !posting)
                     }
                 }
-                if (posting) Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x22FFFFFF))) {
+                if (posting) Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MT.c(0x22FFFFFF))) {
                     Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).fillMaxHeight().background(Brush.horizontalGradient(listOf(IPurple, ICyan))))
                 }
                 if (note.isNotEmpty()) Text(note, color = if (good) ICyan else IRed, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (src == null) {
                         Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(IPurple, ICyan))).clickable(enabled = !loading) { pick.launch("image/*") }, contentAlignment = Alignment.Center) {
-                            Text("Choose photo", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Choose photo", color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                     } else {
-                        Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x14FFFFFF)).border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(16.dp)).clickable(enabled = shown != null && !saving && !posting) {
+                        Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(16.dp)).background(MT.c(0x14FFFFFF)).border(1.dp, MT.c(0x26FFFFFF), RoundedCornerShape(16.dp)).clickable(enabled = shown != null && !saving && !posting) {
                             val b = shown
                             if (b != null) {
                                 saving = true
@@ -381,10 +381,10 @@ fun FilterSheet(onClose: () -> Unit) {
                                 }
                             }
                         }, contentAlignment = Alignment.Center) {
-                            if (saving) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp)) else Text("Save", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            if (saving) CircularProgressIndicator(color = MT.fg, strokeWidth = 2.dp, modifier = Modifier.size(18.dp)) else Text("Save", color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        if (song == null) Box(Modifier.weight(2f).height(50.dp).clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFFF0033), IPurple, ICyan))).clickable(enabled = shown != null && !posting) { post() }, contentAlignment = Alignment.Center) {
-                            if (posting) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp)) else Text("Publish", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        if (song == null) Box(Modifier.weight(2f).height(50.dp).clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(MT.c(0xFFFF0033), IPurple, ICyan))).clickable(enabled = shown != null && !posting) { post() }, contentAlignment = Alignment.Center) {
+                            if (posting) CircularProgressIndicator(color = MT.fg, strokeWidth = 2.dp, modifier = Modifier.size(18.dp)) else Text("Publish", color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -397,8 +397,8 @@ private fun mmss(s: Int): String = "%d:%02d".format(s / 60, s % 60)
 
 @Composable
 private fun ClipChip(label: String, on: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(50)).background(if (on) Brush.linearGradient(listOf(IPurple, ICyan)) else Brush.linearGradient(listOf(Color(0x22FFFFFF), Color(0x22FFFFFF)))).clickable(enabled = enabled) { onClick() }.padding(horizontal = 12.dp, vertical = 6.dp)) {
-        Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(50)).background(if (on) Brush.linearGradient(listOf(IPurple, ICyan)) else Brush.linearGradient(listOf(MT.c(0x22FFFFFF), MT.c(0x22FFFFFF)))).clickable(enabled = enabled) { onClick() }.padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Text(label, color = MT.fg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -406,7 +406,7 @@ private fun ClipChip(label: String, on: Boolean, enabled: Boolean, onClick: () -
 private fun ClipRow(label: String, sec: Int, enabled: Boolean, minus: () -> Unit, plus: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = IMuted, fontSize = 12.sp, modifier = Modifier.width(44.dp))
-        Text(mmss(sec), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text(mmss(sec), color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         ClipChip("-1s", false, enabled, minus)
         ClipChip("+1s", false, enabled, plus)
     }
@@ -437,12 +437,12 @@ private fun SongClipEditor(song: YtSong, enabled: Boolean, posting: Boolean, onP
         commit()
     }
     val st = a.toInt(); val en = b.toInt()
-    val sc = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = ICyan, inactiveTrackColor = Color(0x33FFFFFF))
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0x332A1B5C), Color(0x2206B6D4)))).border(1.dp, Color(0x33A78BFA), RoundedCornerShape(18.dp)).padding(12.dp)) {
+    val sc = SliderDefaults.colors(thumbColor = MT.fg, activeTrackColor = ICyan, inactiveTrackColor = MT.c(0x33FFFFFF))
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(MT.c(0x332A1B5C), MT.c(0x2206B6D4)))).border(1.dp, MT.c(0x33A78BFA), RoundedCornerShape(18.dp)).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SongDisc(34.dp)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(song.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(song.title, color = MT.fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("Plays " + mmss(st) + " to " + mmss(en) + "  (" + (en - st) + "s)", color = ICyan, fontSize = 12.sp)
             }
         }
@@ -457,9 +457,9 @@ private fun SongClipEditor(song: YtSong, enabled: Boolean, posting: Boolean, onP
         Text(if (len > 0) "Song length " + mmss(len) else if (len < 0) "Reading song length..." else "Song length unknown, up to 10:00", color = IMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
         if (playing && playTo > playFrom) { if (song.src == "au") AuClipPreview(song.id, playFrom, playTo) else YtPlayer(song.id, Modifier.padding(top = 8.dp).fillMaxWidth().height(64.dp).clip(RoundedCornerShape(12.dp)), playFrom, playTo) }
         TextButton(onClick = { playing = !playing }, enabled = enabled) { Text(if (playing) "Stop preview" else "Play preview", color = ICyan, fontSize = 12.sp) }
-        Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFFF0033), IPurple, ICyan))).clickable(enabled = enabled) { onPublish() }, contentAlignment = Alignment.Center) {
-            if (posting) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-            else Text("Publish   " + mmss(st) + " - " + mmss(en), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(MT.c(0xFFFF0033), IPurple, ICyan))).clickable(enabled = enabled) { onPublish() }, contentAlignment = Alignment.Center) {
+            if (posting) CircularProgressIndicator(color = MT.fg, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+            else Text("Publish   " + mmss(st) + " - " + mmss(en), color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

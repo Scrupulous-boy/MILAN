@@ -99,13 +99,13 @@ private fun travelAgo(ms: Long): String { val s = ms / 1000; return when { s < 1
 private fun TravelPulse(on: Boolean) {
     val inf = rememberInfiniteTransition(label = "live")
     val a by inf.animateFloat(0.25f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "a")
-    Box(Modifier.size(10.dp).clip(CircleShape).background(if (on) Color(0xFF39E58C).copy(alpha = a) else Color(0x66FFFFFF)))
+    Box(Modifier.size(10.dp).clip(CircleShape).background(if (on) MT.c(0xFF39E58C).copy(alpha = a) else MT.c(0x66FFFFFF)))
 }
 
 @Composable
 private fun RowScope.TravelStat(label: String, value: String) {
-    Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(18.dp)).padding(vertical = 14.dp, horizontal = 12.dp)) {
-        Text(value, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(MT.c(0x14FFFFFF)).border(1.dp, MT.c(0x1FFFFFFF), RoundedCornerShape(18.dp)).padding(vertical = 14.dp, horizontal = 12.dp)) {
+        Text(value, color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(label, color = Muted, fontSize = 11.sp)
     }
 }
@@ -229,56 +229,56 @@ fun TravelAgentScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().milanBg().pointerInput(Unit) {}) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
+                IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
                 Column(Modifier.padding(start = 6.dp)) {
-                    Text("Travel Agent", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Travel Agent", color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text("Live \u00b7 saved only in your DWN", color = Muted, fontSize = 12.sp)
                 }
             }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF2B1D63), Color(0xFF123F55))))
-                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(26.dp)).padding(20.dp)) {
+                .background(Brush.linearGradient(listOf(MT.c(0xFF2B1D63), MT.c(0xFF123F55))))
+                .border(1.dp, MT.c(0x33FFFFFF), RoundedCornerShape(26.dp)).padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TravelPulse(tracking)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (tracking) "LIVE" else "PAUSED", color = if (tracking) Color(0xFF39E58C) else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(if (tracking) "LIVE" else "PAUSED", color = if (tracking) MT.c(0xFF39E58C) else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
                     if (updated > 0) Text("Updated " + travelAgo(now - updated), color = Muted, fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(14.dp))
-                Text("You are in", color = Color(0xB3FFFFFF), fontSize = 13.sp)
-                Text(place?.title ?: if (c != null) "Your current spot" else "Not located yet", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                if (sub.isNotEmpty()) Text(sub, color = Color(0xCCFFFFFF), fontSize = 15.sp)
+                Text("You are in", color = MT.c(0xB3FFFFFF), fontSize = 13.sp)
+                Text(place?.title ?: if (c != null) "Your current spot" else "Not located yet", color = MT.fg, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                if (sub.isNotEmpty()) Text(sub, color = MT.c(0xCCFFFFFF), fontSize = 15.sp)
                 if (c != null) Text(String.format(Locale.US, "%.5f, %.5f  \u00b7  \u00b1%d m", c.optDouble("lat", 0.0), c.optDouble("lng", 0.0), c.optDouble("accuracy", 0.0).toInt()), color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                if (status.isNotEmpty()) Text(status, color = Color(0xFFFFC46B), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                if (status.isNotEmpty()) Text(status, color = MT.c(0xFFFFC46B), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 Spacer(Modifier.height(16.dp))
-                Text(tf.format(Date(now)), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-                Text(df.format(Date(now)), color = Color(0xB3FFFFFF), fontSize = 13.sp)
+                Text(tf.format(Date(now)), color = MT.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                Text(df.format(Date(now)), color = MT.c(0xB3FFFFFF), fontSize = 13.sp)
             }
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TravelStat("Steps", stepText)
                 TravelStat("Distance", distText)
                 TravelStat("Journey", if (started > 0) travelDur(now - started) else "0m")
             }
-            if (err.isNotEmpty()) Text(err, color = Color(0xFFFF7C8A), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            if (err.isNotEmpty()) Text(err, color = MT.c(0xFFFF7C8A), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().height(54.dp).clip(RoundedCornerShape(27.dp))
-                .background(Brush.horizontalGradient(if (tracking) listOf(Color(0xFF3A3A4C), Color(0xFF2A2A38)) else listOf(Color(0xFF7B5CFF), Color(0xFFFF5C9A))))
+                .background(Brush.horizontalGradient(if (tracking) listOf(MT.c(0xFF3A3A4C), MT.c(0xFF2A2A38)) else listOf(MT.c(0xFF7B5CFF), MT.c(0xFFFF5C9A))))
                 .clickable { if (tracking) setOn(false) else start() }, contentAlignment = Alignment.Center) {
-                Text(if (tracking) "Pause live tracking" else "Start live tracking", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (tracking) "Pause live tracking" else "Start live tracking", color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
             if (trail.isNotEmpty()) {
-                Text("Places you passed", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 6.dp))
+                Text("Places you passed", color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 6.dp))
                 trail.forEach { p ->
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x10FFFFFF)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF7B5CFF)))
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MT.c(0x10FFFFFF)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(MT.c(0xFF7B5CFF)))
                         Spacer(Modifier.width(10.dp))
-                        Text(p, color = Color.White, fontSize = 14.sp)
+                        Text(p, color = MT.fg, fontSize = 14.sp)
                     }
                 }
             }
             Text("Your location is saved only in your own DWN. MILAN finds area names on its own offline map and never shares your location with anyone. Live tracking runs while this screen is open.",
                 color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp))
-            Text("Delete my location from DWN", color = Color(0xFFFF7C8A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            Text("Delete my location from DWN", color = MT.c(0xFFFF7C8A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(horizontal = 20.dp).clickable {
                     scope.launch {
                         try {

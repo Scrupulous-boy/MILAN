@@ -197,9 +197,9 @@ object MusicPlayer {
     }
 }
 
-private val MAccent = Color(0xFFA78BFA)
-private val MDim = Color(0x99FFFFFF)
-private val MYt = Color(0xFFFF4D6D)
+private val MAccent = MT.c(0xFFA78BFA)
+private val MDim = MT.c(0x99FFFFFF)
+private val MYt = MT.c(0xFFFF4D6D)
 private val YT_QUERIES = mapOf("All" to "trending songs", "Bollywood" to "latest bollywood songs", "Hollywood" to "top english songs", "Punjabi" to "latest punjabi songs")
 
 private fun fmt(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return "%d:%02d".format(s / 60, s % 60) }
@@ -262,38 +262,38 @@ fun MilanMusicScreen(onClose: () -> Unit) {
     val shown = when (srcF) { "YouTube" -> list.filter { it.src == "youtube" }; "Audius" -> list.filter { it.src != "youtube" }; else -> list }
     val both = list.any { it.src == "youtube" } && list.any { it.src != "youtube" }
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF151036), Color(0xFF0B0D1A), Color(0xFF07080F)))).clickable(enabled = false) {}) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(MT.c(0xFF151036), MT.c(0xFF0B0D1A), MT.c(0xFF07080F)))).clickable(enabled = false) {}) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-                Text("MILAN Music", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
+                Text("MILAN Music", color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text("YouTube + Audius", color = MAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 12.dp))
             }
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x1AFFFFFF)).border(1.dp, Color(0x33A78BFA), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MT.c(0x1AFFFFFF)).border(1.dp, MT.c(0x33A78BFA), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Search, contentDescription = null, tint = MDim, modifier = Modifier.size(20.dp))
                 Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    if (q.isEmpty()) Text("Search any song, Bollywood or Hollywood", color = Color(0x66FFFFFF), fontSize = 15.sp)
-                    BasicTextField(value = q, onValueChange = { q = it }, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(MAccent),
+                    if (q.isEmpty()) Text("Search any song, Bollywood or Hollywood", color = MT.c(0x66FFFFFF), fontSize = 15.sp)
+                    BasicTextField(value = q, onValueChange = { q = it }, singleLine = true, textStyle = TextStyle(color = MT.fg, fontSize = 15.sp), cursorBrush = SolidColor(MAccent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { searching = q.trim() }), modifier = Modifier.fillMaxWidth())
                 }
                 if (q.isNotEmpty()) Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = MDim, modifier = Modifier.size(20.dp).clip(CircleShape).clickable { q = ""; searching = "" })
             }
-            Text("YouTube songs play while MILAN is open. Audius songs keep playing even when the app is closed.", color = Color(0x77FFFFFF), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
+            Text("YouTube songs play while MILAN is open. Audius songs keep playing even when the app is closed.", color = MT.c(0x77FFFFFF), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
             if (searching.isEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
                 items(genres) { g ->
                     val on = g == genre
-                    Text(g, color = if (on) Color.White else Color(0xCCFFFFFF), fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) Color(0xFF7C3AED) else Color(0x1AFFFFFF)).clickable { genre = g }.padding(horizontal = 14.dp, vertical = 7.dp))
+                    Text(g, color = if (on) Color.White else MT.c(0xCCFFFFFF), fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) MT.c(0xFF7C3AED) else MT.c(0x1AFFFFFF)).clickable { genre = g }.padding(horizontal = 14.dp, vertical = 7.dp))
                 }
             }
             if (both) Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("All", "YouTube", "Audius").forEach { s ->
                     val on = s == srcF
                     Text(s, color = if (s == "YouTube") MYt else if (s == "Audius") MAccent else Color.White, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) Color(0x33FFFFFF) else Color.Transparent).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(20.dp)).clickable { srcF = s }.padding(horizontal = 12.dp, vertical = 5.dp))
+                        modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) MT.c(0x33FFFFFF) else Color.Transparent).border(1.dp, MT.c(0x33FFFFFF), RoundedCornerShape(20.dp)).clickable { srcF = s }.padding(horizontal = 12.dp, vertical = 5.dp))
                 }
             }
-            Text(if (searching.isNotEmpty()) "Results for \"" + searching + "\"" else if (genre == "All") "Trending now" else genre, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp))
+            Text(if (searching.isNotEmpty()) "Results for \"" + searching + "\"" else if (genre == "All") "Trending now" else genre, color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     loading -> CircularProgressIndicator(color = MAccent, modifier = Modifier.align(Alignment.Center))
@@ -316,19 +316,19 @@ fun MilanMusicScreen(onClose: () -> Unit) {
 @Composable
 private fun TrackRow(t: MTrack, current: Boolean, playing: Boolean, onClick: () -> Unit) {
     val yt = t.src == "youtube"
-    Row(Modifier.fillMaxWidth().background(if (current) Color(0x1FA78BFA) else Color.Transparent).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        AsyncImage(model = t.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(50.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)))
+    Row(Modifier.fillMaxWidth().background(if (current) MT.c(0x1FA78BFA) else Color.Transparent).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        AsyncImage(model = t.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(50.dp).clip(RoundedCornerShape(12.dp)).background(MT.c(0x22FFFFFF)))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(t.title.trim(), color = if (current) Color(0xFFC4B5FD) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(t.title.trim(), color = if (current) MT.c(0xFFC4B5FD) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (yt) "YouTube" else "Audius", color = if (yt) MYt else MAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 6.dp, vertical = 1.dp))
+                Text(if (yt) "YouTube" else "Audius", color = if (yt) MYt else MAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(MT.c(0x14FFFFFF)).padding(horizontal = 6.dp, vertical = 1.dp))
                 Text(t.artist, color = MDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
             }
         }
-        if (t.duration > 0) Text(fmt(t.duration * 1000L), color = Color(0x77FFFFFF), fontSize = 12.sp)
+        if (t.duration > 0) Text(fmt(t.duration * 1000L), color = MT.c(0x77FFFFFF), fontSize = 12.sp)
         Box(Modifier.padding(start = 10.dp).size(26.dp), contentAlignment = Alignment.Center) {
             if (playing) EqBars(true, if (yt) MYt else MAccent)
-            else Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+            else Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MT.fg, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -376,38 +376,38 @@ private fun NowBar(t: MTrack, list: List<MTrack>) {
     val sq = with(LocalDensity.current) { maxOf(64.dp, 201.toDp()) }
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)
         .clip(RoundedCornerShape(24.dp))
-        .background(Brush.linearGradient(listOf(Color(0xF2271B57), Color(0xF2141033))))
-        .border(1.dp, Brush.linearGradient(listOf(Color(0x66A78BFA), Color(0x22FFFFFF))), RoundedCornerShape(24.dp))
+        .background(Brush.linearGradient(listOf(MT.c(0xF2271B57), MT.c(0xF2141033))))
+        .border(1.dp, Brush.linearGradient(listOf(MT.c(0x66A78BFA), MT.c(0x22FFFFFF))), RoundedCornerShape(24.dp))
         .padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(if (yt) sq else 64.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x22FFFFFF))) {
+            Box(Modifier.size(if (yt) sq else 64.dp).clip(RoundedCornerShape(16.dp)).background(MT.c(0x22FFFFFF))) {
                 if (yt) MusicYt(t.id, Modifier.fillMaxSize())
                 else AsyncImage(model = t.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(t.title.trim(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.basicMarquee())
+                Text(t.title.trim(), color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.basicMarquee())
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     EqBars(on, if (yt) MYt else MAccent)
-                    Text(if (e.isNotEmpty() && !yt) e else t.artist, color = if (e.isNotEmpty() && !yt) Color(0xFFFF8FA3) else MDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
+                    Text(if (e.isNotEmpty() && !yt) e else t.artist, color = if (e.isNotEmpty() && !yt) MT.c(0xFFFF8FA3) else MDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
                 }
                 Text(if (yt) "YouTube" else "Audius", color = if (yt) MYt else MAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             if (yt) IconButton(onClick = { MusicPlayer.stopYt() }) { Icon(Icons.Rounded.Close, contentDescription = "Stop", tint = MDim) } else Spacer(Modifier.size(48.dp))
-            IconButton(onClick = { MusicPlayer.step(ctx, list, -1) }) { Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(30.dp)) }
-            Box(Modifier.padding(horizontal = 14.dp).size(56.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFC4B5FD), Color(0xFF7C3AED)))).clickable { MusicPlayer.toggle() }, contentAlignment = Alignment.Center) {
-                if (!yt && MusicPlayer.buffering.value && !on) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
-                else Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (on) "Pause" else "Play", tint = Color.White, modifier = Modifier.size(30.dp))
+            IconButton(onClick = { MusicPlayer.step(ctx, list, -1) }) { Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = MT.fg, modifier = Modifier.size(30.dp)) }
+            Box(Modifier.padding(horizontal = 14.dp).size(56.dp).clip(CircleShape).background(Brush.linearGradient(listOf(MT.c(0xFFC4B5FD), MT.c(0xFF7C3AED)))).clickable { MusicPlayer.toggle() }, contentAlignment = Alignment.Center) {
+                if (!yt && MusicPlayer.buffering.value && !on) CircularProgressIndicator(color = MT.fg, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                else Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (on) "Pause" else "Play", tint = MT.fg, modifier = Modifier.size(30.dp))
             }
-            IconButton(onClick = { MusicPlayer.step(ctx, list, 1) }) { Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(30.dp)) }
+            IconButton(onClick = { MusicPlayer.step(ctx, list, 1) }) { Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = MT.fg, modifier = Modifier.size(30.dp)) }
             Spacer(Modifier.size(48.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(fmt(drag?.let { (it * d).toLong() } ?: p), color = MDim, fontSize = 11.sp)
             Slider(value = drag ?: (if (d > 0) (p.toFloat() / d).coerceIn(0f, 1f) else 0f), enabled = d > 0,
                 onValueChange = { drag = it }, onValueChangeFinished = { drag?.let { MusicPlayer.seek(it) }; drag = null },
-                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = if (yt) MYt else MAccent, inactiveTrackColor = Color(0x33FFFFFF)), modifier = Modifier.weight(1f).padding(horizontal = 8.dp).height(24.dp))
+                colors = SliderDefaults.colors(thumbColor = MT.fg, activeTrackColor = if (yt) MYt else MAccent, inactiveTrackColor = MT.c(0x33FFFFFF)), modifier = Modifier.weight(1f).padding(horizontal = 8.dp).height(24.dp))
             Text(if (d > 0) fmt(d) else "--:--", color = MDim, fontSize = 11.sp)
         }
     }

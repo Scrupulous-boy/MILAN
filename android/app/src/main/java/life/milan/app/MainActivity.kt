@@ -77,11 +77,11 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-val Bg = Color(0xFF090B14)
-val Purple = Color(0xFF7C3AED)
-val Cyan = Color(0xFF06B6D4)
-val Muted = Color(0xFF94A3B8)
-val Card = Color(0xFF1A1D2E)
+val Bg = MT.c(0xFF090B14)
+val Purple = MT.c(0xFF7C3AED)
+val Cyan = MT.c(0xFF06B6D4)
+val Muted = MT.c(0xFF94A3B8)
+val Card = MT.c(0xFF1A1D2E)
 
 class MainActivity : ComponentActivity() {
     override fun onStart() { super.onStart(); AppFg.on = true; CallPush.visible = true; CallEngine.onAppVisible(true); CallPush.fromIntent(this, intent); ShareNav.from(intent) }
@@ -93,10 +93,10 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = 0xFF090B14.toInt()
         window.navigationBarColor = 0xFF090B14.toInt()
         Api.load(this)
-        setContent {
+        MT.bars(window); setContent {
             val milanD = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(milanD.density * 0.9f, milanD.fontScale * 0.92f)) {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Purple, background = Bg, surface = Bg)) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { Root(); MilanLaunchOverlay() } }
+            MaterialTheme(colorScheme = if (MT.cur.light) lightColorScheme(primary = Purple, background = Bg, surface = Bg, onBackground = MT.fg, onSurface = MT.fg) else darkColorScheme(primary = Purple, background = Bg, surface = Bg)) { ThemesHost();  androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { Root(); MilanLaunchOverlay() } }
         }
         }
     }
@@ -181,6 +181,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 "storage" -> { go(tab); StorageNav.open.value = true }
                 "ai" -> { go(tab); AiNav.open.value = true }
                 "markets" -> { go(tab); MarketsNav.open.value = true }
+                "themes" -> { go(tab); ThemeNav.open.value = true }
                 "travel" -> { go(tab); TravelNav.open.value = true }
                 "music" -> { go(tab); MusicNav.open.value = true }
                 "chameleon" -> { go(tab); ChameleonNav.open.value = true }
@@ -233,37 +234,37 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 MilanOverlay(notifOpen) { androidx.compose.runtime.key(RefreshNav.tick.intValue) { NotificationsScreen(onAuthFail) { notifOpen = false } } }
                 openUser?.let { (d, n) -> androidx.compose.runtime.key(RefreshNav.tick.intValue) { ProfileView(d, n, d == me?.did, onAuthFail) { openUser = null } } }
                 if (ChameleonNav.open.value) ChameleonScreen { ChameleonNav.open.value = false }
-                PullToRefreshDefaults.Indicator(state = globalPull, isRefreshing = globalBusy, modifier = Modifier.align(Alignment.TopCenter), containerColor = Color(0xFF1A1530), color = Color(0xFF22D3EE))
+                PullToRefreshDefaults.Indicator(state = globalPull, isRefreshing = globalBusy, modifier = Modifier.align(Alignment.TopCenter), containerColor = MT.c(0xFF1A1530), color = MT.c(0xFF22D3EE))
             }
             if (!ChameleonNav.open.value) MilanBottomBar(tab, me) { tab = it; clearOverlays() }
         }
     }
 }
 
-val MilanGradient = Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFC4B5FD), Color(0xFFA78BFA)))
+val MilanGradient = Brush.linearGradient(listOf(MT.c(0xFFF5D0A9), MT.c(0xFFC4B5FD), MT.c(0xFFA78BFA)))
 
 @Composable
 fun MilanTopBar(unread: Int, onHeart: () -> Unit, onMenu: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF111426)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(MT.c(0xFF111426)), contentAlignment = Alignment.Center) {
             Image(painterResource(R.drawable.milan_logo), contentDescription = null, modifier = Modifier.size(30.dp).milanLogoIn())
         }
         Text("MILAN", modifier = Modifier.padding(start = 10.dp).weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold, style = TextStyle(brush = milanShimmerBrush()))
         Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF151827)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(12.dp)).clickable { onHeart() },
+            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MT.c(0xFF151827)).border(1.dp, MT.c(0x22FFFFFF), RoundedCornerShape(12.dp)).clickable { onHeart() },
             contentAlignment = Alignment.Center
         ) {
-            MIcon(Icons.Outlined.FavoriteBorder, contentDescription = "Notifications", tint = Color.White)
+            MIcon(Icons.Outlined.FavoriteBorder, contentDescription = "Notifications", tint = MT.fg)
             if (unread > 0) Box(
-                Modifier.align(Alignment.TopEnd).padding(5.dp).size(17.dp).clip(CircleShape).background(Color(0xFFEF4444)),
+                Modifier.align(Alignment.TopEnd).padding(5.dp).size(17.dp).clip(CircleShape).background(MT.c(0xFFEF4444)),
                 contentAlignment = Alignment.Center
-            ) { Text(if (unread > 9) "9+" else "$unread", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+            ) { Text(if (unread > 9) "9+" else "$unread", color = MT.fg, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
         }
         Spacer(Modifier.width(8.dp))
         Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF151827)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(12.dp)).clickable { onMenu() },
+            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MT.c(0xFF151827)).border(1.dp, MT.c(0x22FFFFFF), RoundedCornerShape(12.dp)).clickable { onMenu() },
             contentAlignment = Alignment.Center
-        ) { MIcon(Icons.Rounded.Menu, contentDescription = "Menu", tint = Color.White) }
+        ) { MIcon(Icons.Rounded.Menu, contentDescription = "Menu", tint = MT.fg) }
     }
 }
 
@@ -334,7 +335,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
             Text(if (err.isNotEmpty()) err else "Loading reels...", color = Muted, modifier = Modifier.align(Alignment.Center))
         } else {
             PullToRefreshBox(isRefreshing = pullBusy, onRefresh = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); pullBusy = true }, modifier = Modifier.fillMaxSize(), state = pullState, indicator = {
-                PullToRefreshDefaults.Indicator(state = pullState, isRefreshing = pullBusy, modifier = Modifier.align(Alignment.TopCenter), containerColor = Color(0xFF1A1530), color = Color(0xFF22D3EE))
+                PullToRefreshDefaults.Indicator(state = pullState, isRefreshing = pullBusy, modifier = Modifier.align(Alignment.TopCenter), containerColor = MT.c(0xFF1A1530), color = MT.c(0xFF22D3EE))
             }) {
             VerticalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
                 val p = reels[page]
@@ -358,11 +359,11 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                         )
                     }
                     Row(Modifier.align(Alignment.TopStart).padding(start = 12.dp, end = 72.dp, top = if (showHeader) 64.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(40.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp)) {
-                            AsyncImage(model = Api.avatarUrl(p.did), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF151827)))
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MT.c(0xFFF5D0A9), MT.c(0xFFA78BFA), MT.c(0xFF22D3EE)))).padding(2.dp)) {
+                            AsyncImage(model = Api.avatarUrl(p.did), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape).background(MT.c(0xFF151827)))
                         }
                         Column(Modifier.padding(start = 10.dp)) {
-                            Text(p.name.ifEmpty { "MILAN" } + (if (p.collabName.isNotEmpty()) " & " + p.collabName else ""), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(color = Color(0x99000000), blurRadius = 8f)))
+                            Text(p.name.ifEmpty { "MILAN" } + (if (p.collabName.isNotEmpty()) " & " + p.collabName else ""), color = MT.fg, fontWeight = FontWeight.Bold, fontSize = 14.sp, style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(color = MT.c(0x99000000), blurRadius = 8f)))
                             if (p.songId.isNotEmpty()) SongHeaderLine(p.id, p.songId, p.songTitle, p.songArtist, !p.isVideo && p.ytId.isEmpty())
                             if (page == pager.currentPage && activeNow && p.songId.isNotEmpty() && !p.isVideo && p.ytId.isEmpty()) SongAutoPlayer(p.id, p.songId)
                         }
@@ -375,30 +376,30 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
                         IconButton(onClick = doLike) {
                             Box(Modifier.milanLikeBurst(liked), contentAlignment = Alignment.Center) { MIcon(
                                 if (liked) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = "Like",
-                                tint = if (liked) Color(0xFFEF4444) else Color.White, modifier = Modifier.size(30.dp)
+                                tint = if (liked) MT.c(0xFFEF4444) else Color.White, modifier = Modifier.size(30.dp)
                             ) }
                         }
-                        Text("$likes", color = Color.White, fontSize = 13.sp)
+                        Text("$likes", color = MT.fg, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
-                        if (!p.id.startsWith("cv_")) IconButton(onClick = { commentFor = p.id }) { MIcon(MilanIcons.Comment, contentDescription = "Comments", tint = Color.White, modifier = Modifier.size(28.dp)) }
-                        if (!p.id.startsWith("cv_")) Text("${p.comments}", color = Color.White, fontSize = 13.sp)
+                        if (!p.id.startsWith("cv_")) IconButton(onClick = { commentFor = p.id }) { MIcon(MilanIcons.Comment, contentDescription = "Comments", tint = MT.fg, modifier = Modifier.size(28.dp)) }
+                        if (!p.id.startsWith("cv_")) Text("${p.comments}", color = MT.fg, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
                         IconButton(onClick = {
                             val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Watch this MILAN Reel: https://milanlife.in/r/${p.id}")
                             ctx.startActivity(Intent.createChooser(i, "Share"))
-                        }) { MIcon(Icons.Outlined.Send, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(28.dp).rotate(-25f)) }
+                        }) { MIcon(Icons.Outlined.Send, contentDescription = "Share", tint = MT.fg, modifier = Modifier.size(28.dp).rotate(-25f)) }
                         if (!p.id.startsWith("cv_") && !p.mine && p.accessMode == "public") RepostButton(p, small = showHeader)
                         if (!p.id.startsWith("cv_")) { Spacer(Modifier.height(10.dp)); ReelSaveButton(p.id) }
                         Spacer(Modifier.height(10.dp))
                         ReelMoreButton { moreFor = p }
                         if (p.mine) { Spacer(Modifier.height(10.dp)); ReelDelete(p.id) { reels = reels.filter { x -> x.id != p.id } } }
-                        if (p.id.startsWith("cv_")) { Spacer(Modifier.height(14.dp)); Text("Coverr", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x80000000)).clickable { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://coverr.co/?utm_source=milan&utm_medium=app"))) } catch (e: Exception) { } }.padding(horizontal = 8.dp, vertical = 4.dp)) }
+                        if (p.id.startsWith("cv_")) { Spacer(Modifier.height(14.dp)); Text("Coverr", color = MT.fg, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(MT.c(0x80000000)).clickable { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://coverr.co/?utm_source=milan&utm_medium=app"))) } catch (e: Exception) { } }.padding(horizontal = 8.dp, vertical = 4.dp)) }
                         Spacer(Modifier.height(14.dp))
                         IconButton(onClick = { muted = !muted }) {
-                            MIcon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, contentDescription = "Sound", tint = Color.White)
+                            MIcon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, contentDescription = "Sound", tint = MT.fg)
                         }
                     }
-                    if (showHeader) Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))).padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) { acts() }
+                    if (showHeader) Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, MT.c(0x99000000)))).padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) { acts() }
                     else Column(Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) { acts() }
                 }
             }
@@ -407,7 +408,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
         commentFor?.let { id -> CommentsSheet(id) { commentFor = null } }
         moreFor?.let { mp -> ReelMoreSheet(mp, speed, mp.ytId.isEmpty(), onSpeed = { speed = it }, onHide = { reels = reels.filter { x -> x.id != mp.id } }) { moreFor = null } }
         if (showHeader) {
-            Text("MILAN", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart).padding(16.dp))
+            Text("MILAN", color = MT.fg, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart).padding(16.dp))
         }
     }
 }

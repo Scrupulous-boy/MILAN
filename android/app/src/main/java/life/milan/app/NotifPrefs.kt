@@ -73,35 +73,35 @@ fun NotifPrefsScreen(onOpenList: () -> Unit, onBack: () -> Unit) {
     val c1 = remember { Animatable(0f) }; val c2 = remember { Animatable(0f) }
     LaunchedEffect(Unit) { delay(120); c1.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 240f)) }
     LaunchedEffect(Unit) { delay(220); c2.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 240f)) }
-    val iconBg by animateColorAsState(if (on) Purple else Color(0xFF3A3F55), spring(stiffness = 300f), label = "ib")
+    val iconBg by animateColorAsState(if (on) Purple else MT.c(0xFF3A3F55), spring(stiffness = 300f), label = "ib")
     val bell by animateFloatAsState(if (on) 1f else 0.85f, spring(dampingRatio = 0.35f, stiffness = 400f), label = "bell")
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = a.value.coerceIn(0f, 1f); translationX = (1f - a.value) * 120.dp.toPx() }.milanBg().pointerInput(Unit) {}) {
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-                Text("Notifications", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
+                Text("Notifications", color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
             Row(
                 Modifier.padding(top = 10.dp).fillMaxWidth().graphicsLayer { alpha = c1.value.coerceIn(0f, 1f); translationY = (1f - c1.value) * 40.dp.toPx() }
-                    .clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Color(0x267C3AED), Color(0x1A06B6D4))))
-                    .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(20.dp)).clickable { toggle() }.padding(16.dp),
+                    .clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(MT.c(0x267C3AED), MT.c(0x1A06B6D4))))
+                    .border(1.dp, MT.c(0x2EFFFFFF), RoundedCornerShape(20.dp)).clickable { toggle() }.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(48.dp).graphicsLayer { scaleX = bell; scaleY = bell }.clip(CircleShape).background(iconBg), contentAlignment = Alignment.Center) {
-                    MIcon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, contentDescription = null, tint = Color.White)
+                    MIcon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, contentDescription = null, tint = MT.fg)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                    Text("Allow notifications", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Allow notifications", color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(if (on) "On. MILAN can notify you on this phone." else "Off. You won't get MILAN notifications on this phone.", color = Muted, fontSize = 13.sp)
                 }
-                Switch(checked = on, onCheckedChange = { toggle() }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Purple, uncheckedThumbColor = Color(0xFFCBD5E1), uncheckedTrackColor = Color(0xFF2A2E45)))
+                Switch(checked = on, onCheckedChange = { toggle() }, colors = SwitchDefaults.colors(checkedThumbColor = MT.fg, checkedTrackColor = Purple, uncheckedThumbColor = MT.c(0xFFCBD5E1), uncheckedTrackColor = MT.c(0xFF2A2E45)))
             }
             Row(
                 Modifier.padding(top = 12.dp).fillMaxWidth().graphicsLayer { alpha = c2.value.coerceIn(0f, 1f); translationY = (1f - c2.value) * 40.dp.toPx() }
-                    .clip(RoundedCornerShape(20.dp)).background(Color(0x0DFFFFFF)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(20.dp)).clickable { onOpenList() }.padding(16.dp),
+                    .clip(RoundedCornerShape(20.dp)).background(MT.c(0x0DFFFFFF)).border(1.dp, MT.c(0x1FFFFFFF), RoundedCornerShape(20.dp)).clickable { onOpenList() }.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("See all notifications", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("See all notifications", color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 MIcon(Icons.Outlined.ChevronRight, contentDescription = null, tint = Muted)
             }
             Text("Android keeps the final on or off switch for every app, so changing it may open your phone's settings.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp, start = 4.dp, end = 4.dp))

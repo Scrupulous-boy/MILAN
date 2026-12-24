@@ -62,11 +62,11 @@ fun SlidePager(p: Post, modifier: Modifier = Modifier, fit: ContentScale = Conte
             else AsyncImage(model = s.url, contentDescription = null, contentScale = fit, modifier = Modifier.fillMaxSize())
         }
         if (slides.size > 1) {
-            Text("${state.currentPage + 1}/${slides.size}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 12.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x99000000)).padding(horizontal = 9.dp, vertical = 4.dp))
+            Text("${state.currentPage + 1}/${slides.size}", color = MT.fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 12.dp).clip(RoundedCornerShape(12.dp)).background(MT.c(0x99000000)).padding(horizontal = 9.dp, vertical = 4.dp))
             Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 86.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(slides.size) { k ->
-                    Box(Modifier.size(if (k == state.currentPage) 7.dp else 6.dp).clip(CircleShape).background(if (k == state.currentPage) Color.White else Color(0x77FFFFFF)))
+                    Box(Modifier.size(if (k == state.currentPage) 7.dp else 6.dp).clip(CircleShape).background(if (k == state.currentPage) Color.White else MT.c(0x77FFFFFF)))
                 }
             }
         }
@@ -84,7 +84,7 @@ private fun SlideVideo(url: String, active: Boolean) {
 
 @Composable
 fun CarouselBadge(modifier: Modifier = Modifier) {
-    Box(modifier.size(22.dp).clip(CircleShape).background(Color(0x66000000)), contentAlignment = Alignment.Center) {
-        MIcon(Icons.Rounded.Collections, contentDescription = "Several photos", tint = Color.White, modifier = Modifier.size(14.dp))
+    Box(modifier.size(22.dp).clip(CircleShape).background(MT.c(0x66000000)), contentAlignment = Alignment.Center) {
+        MIcon(Icons.Rounded.Collections, contentDescription = "Several photos", tint = MT.fg, modifier = Modifier.size(14.dp))
     }
 }

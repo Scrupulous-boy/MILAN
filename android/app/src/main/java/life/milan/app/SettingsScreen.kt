@@ -26,8 +26,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-private val Ok = Color(0xFF34D399)
-private val Bad = Color(0xFFF87171)
+private val Ok = MT.c(0xFF34D399)
+private val Bad = MT.c(0xFFF87171)
 
 private fun JSONObject.pick(vararg keys: String): String {
     for (k in keys) if (has(k) && !isNull(k)) { val v = optString(k); if (v.isNotEmpty()) return v }
@@ -45,8 +45,8 @@ fun SettingsScreen(onAuthFail: () -> Unit, onLogout: () -> Unit, onBack: () -> U
     }
     Column(Modifier.fillMaxSize().milanBg()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { goBack() }) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-            Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            IconButton(onClick = { goBack() }) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
+            Text(title, color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         when (page) {
             "account" -> AccountSettings(onAuthFail)
@@ -66,7 +66,7 @@ private fun SettingRow(icon: ImageVector, label: String, danger: Boolean = false
         Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 18.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        MIcon(icon, contentDescription = null, tint = if (danger) Bad else Color(0xFFC4B5FD), modifier = Modifier.size(22.dp))
+        MIcon(icon, contentDescription = null, tint = if (danger) Bad else MT.c(0xFFC4B5FD), modifier = Modifier.size(22.dp))
         Text(label, color = if (danger) Bad else Color.White, fontSize = 16.sp, modifier = Modifier.padding(start = 16.dp).weight(1f))
         if (!danger) MIcon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Muted)
     }
@@ -86,7 +86,7 @@ private fun SettingsHome(onLogout: () -> Unit, open: (String) -> Unit) {
         SettingRow(Icons.Outlined.Download, "Your data") { open("data") }
         SettingRow(Icons.Outlined.DeleteForever, "Delete account") { open("delete") }
         SettingRow(Icons.Outlined.Info, "About MILAN") { open("about") }
-        HorizontalDivider(color = Color(0x22FFFFFF), modifier = Modifier.padding(vertical = 8.dp))
+        HorizontalDivider(color = MT.c(0x22FFFFFF), modifier = Modifier.padding(vertical = 8.dp))
         SettingRow(Icons.Outlined.Logout, "Log out", danger = true) { confirm = true }
     }
     if (confirm) AlertDialog(
@@ -208,10 +208,10 @@ private fun BlockedSettings(onAuthFail: () -> Unit) {
         if (list.isEmpty()) Text("You have not blocked anyone.", color = Muted)
         list.forEach { (id, label) ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(label.ifEmpty { id }, color = Color.White, modifier = Modifier.weight(1f))
+                Text(label.ifEmpty { id }, color = MT.fg, modifier = Modifier.weight(1f))
                 TextButton(onClick = {
                     scope.launch { try { Api.unblock(id); reload++ } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { msg = niceErr(e, "Could not unblock.") } }
-                }) { Text("Unblock", color = Color(0xFFC4B5FD)) }
+                }) { Text("Unblock", color = MT.c(0xFFC4B5FD)) }
             }
         }
     }
@@ -223,19 +223,19 @@ private fun InfoSettings(page: String) {
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (page) {
             "data" -> {
-                Text("You can download a copy of your MILAN data from Settings on the MILAN website.", color = Color.White, fontSize = 15.sp)
+                Text("You can download a copy of your MILAN data from Settings on the MILAN website.", color = MT.fg, fontSize = 15.sp)
                 MainButton("Open milanlife.in") { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://milanlife.in"))) }
             }
             "delete" -> {
-                Text("To delete your account, email MILAN support from your registered email address. Our team will delete your account and your data.", color = Color.White, fontSize = 15.sp)
+                Text("To delete your account, email MILAN support from your registered email address. Our team will delete your account and your data.", color = MT.fg, fontSize = 15.sp)
                 MainButton("Email support@milanlife.in") {
                     ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:support@milanlife.in?subject=" + Uri.encode("Delete my MILAN account"))))
                 }
             }
             else -> {
-                Text("MILAN", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("MILAN", color = MT.fg, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Text("Version " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")", color = Muted)
-                Text("milanlife.in", color = Color(0xFFC4B5FD))
+                Text("milanlife.in", color = MT.c(0xFFC4B5FD))
             }
         }
     }
@@ -244,7 +244,7 @@ private fun InfoSettings(page: String) {
 @Composable
 private fun ToggleRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Text(label, color = MT.fg, fontSize = 15.sp, modifier = Modifier.weight(1f))
         Switch(checked = on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = Purple))
     }
 }

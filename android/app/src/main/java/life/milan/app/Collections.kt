@@ -32,7 +32,7 @@ object ColNav { val refresh = mutableIntStateOf(0) }
 
 @Composable
 private fun ColChip(label: String, on: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier.clip(RoundedCornerShape(18.dp)).background(if (on) Color.White else Color(0x1AFFFFFF)).padding(horizontal = 14.dp, vertical = 8.dp)) {
+    Box(modifier.clip(RoundedCornerShape(18.dp)).background(if (on) Color.White else MT.c(0x1AFFFFFF)).padding(horizontal = 14.dp, vertical = 8.dp)) {
         Text(label, color = if (on) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
@@ -46,7 +46,7 @@ private fun ColNameDialog(title: String, start: String, onDismiss: () -> Unit, o
             if (onDelete != null) Text("Deleting a collection keeps its posts in All saved.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         } },
         confirmButton = { TextButton(enabled = v.isNotBlank(), onClick = { onSave(v.trim()) }) { Text("Save") } },
-        dismissButton = { if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete", color = Color(0xFFF87171)) } else TextButton(onClick = onDismiss) { Text("Cancel") } })
+        dismissButton = { if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete", color = MT.c(0xFFF87171)) } else TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -96,22 +96,22 @@ fun CollectionSheet(postId: String, onDone: () -> Unit) {
             busy = false
         }
     }
-    ModalBottomSheet(onDismissRequest = onDone, containerColor = Color(0xFF16181F), dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0x66FFFFFF)) }) {
-        Text("Save to collection", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, bottom = 8.dp))
+    ModalBottomSheet(onDismissRequest = onDone, containerColor = MT.c(0xFF16181F), dragHandle = { BottomSheetDefaults.DragHandle(color = MT.c(0x66FFFFFF)) }) {
+        Text("Save to collection", color = MT.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, bottom = 8.dp))
         val l = cols
         if (l == null) CircularProgressIndicator(color = Purple, modifier = Modifier.padding(20.dp).size(24.dp))
         else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
             items(l, key = { it.id }) { c ->
                 Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { toggle(c) }.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MIcon(Icons.Outlined.Folder, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-                    Text(c.name, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 14.dp))
-                    if (postId in c.ids) MIcon(Icons.Rounded.Check, contentDescription = "In this collection", tint = Color(0xFF22D3EE), modifier = Modifier.size(20.dp))
+                    MIcon(Icons.Outlined.Folder, contentDescription = null, tint = MT.fg, modifier = Modifier.size(22.dp))
+                    Text(c.name, color = MT.fg, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 14.dp))
+                    if (postId in c.ids) MIcon(Icons.Rounded.Check, contentDescription = "In this collection", tint = MT.c(0xFF22D3EE), modifier = Modifier.size(20.dp))
                 }
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, placeholder = { Text("New collection name") }, singleLine = true, modifier = Modifier.weight(1f),
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White))
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = MT.fg, unfocusedTextColor = MT.fg))
             Spacer(Modifier.width(10.dp))
             Button(enabled = !busy && name.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Purple), onClick = {
                 busy = true

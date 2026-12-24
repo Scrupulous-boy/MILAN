@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 /* MILAN-PROFILE-MINI-TOOLS: small premium round icons for the profile creator tools */
-private val MINI_ACCENTS = listOf(Color(0xFFA78BFA), Color(0xFFF472B6), Color(0xFFFBBF24), Color(0xFF22D3EE), Color(0xFF34D399), Color(0xFFFF4D6D))
+private val MINI_ACCENTS = listOf(MT.c(0xFFA78BFA), MT.c(0xFFF472B6), MT.c(0xFFFBBF24), MT.c(0xFF22D3EE), MT.c(0xFF34D399), MT.c(0xFFFF4D6D))
 private val MINI_SHORT = mapOf("Smart Caption" to "Caption", "Style Filter" to "Filter", "Best Time" to "Best time")
 
 @Composable
@@ -46,11 +46,11 @@ fun ProMiniTool(label: String, icon: ImageVector, index: Int, modifier: Modifier
     Column(modifier.graphicsLayer { alpha = a.value.coerceIn(0f, 1f); translationY = (1f - a.value) * 24f }, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(46.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(CircleShape)
-                .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.22f), Color(0x14FFFFFF))))
+                .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.22f), MT.c(0x14FFFFFF))))
                 .border(1.dp, Brush.linearGradient(listOf(accent.copy(alpha = 0.85f), accent.copy(alpha = 0.15f))), CircleShape)
                 .clickable(interactionSource = src, indication = null) { onClick() },
             contentAlignment = Alignment.Center
         ) { MIcon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(20.dp)) }
-        Text(MINI_SHORT[label] ?: label, color = Color(0xB3FFFFFF), fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        Text(MINI_SHORT[label] ?: label, color = MT.c(0xB3FFFFFF), fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
     }
 }

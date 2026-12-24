@@ -47,20 +47,20 @@ fun MilanLaunchOverlay() {
     }
     if (done) return
     Box(
-        Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.background(Color(0xFF090B14)).pointerInput(Unit) {},
+        Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.background(MT.c(0xFF090B14)).pointerInput(Unit) {},
         contentAlignment = Alignment.Center
     ) {
         for (i in 0..1) {
             val p = ((wave.value - i * 0.25f) / 0.75f).coerceIn(0f, 1f)
             Box(
                 Modifier.size(150.dp).graphicsLayer { val s = 1f + p * 1.6f; scaleX = s; scaleY = s; alpha = (1f - p) * 0.6f }
-                    .background(Brush.radialGradient(listOf(Color(0x66B0B4C0), Color(0x00B0B4C0))), CircleShape)
+                    .background(Brush.radialGradient(listOf(MT.c(0x66B0B4C0), MT.c(0x00B0B4C0))), CircleShape)
             )
         }
         Image(
             painterResource(R.drawable.milan_logo), contentDescription = "MILAN",
             modifier = Modifier.size(150.dp).graphicsLayer { scaleX = logo.value; scaleY = logo.value }
-                .shadow(18.dp, CircleShape, ambientColor = Color(0x80A0A4B0), spotColor = Color(0x80A0A4B0)).clip(CircleShape)
+                .shadow(18.dp, CircleShape, ambientColor = MT.c(0x80A0A4B0), spotColor = MT.c(0x80A0A4B0)).clip(CircleShape)
         )
     }
 }

@@ -74,17 +74,17 @@ fun VerifiedTick(size: Dp, modifier: Modifier = Modifier) {
     val shine = 1f
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Box(Modifier.size(size * 0.5f).clip(CircleShape).background(Color.White))
-        Icon(Icons.Rounded.Verified, contentDescription = "Verified", tint = Color(0xFF1D9BF0).copy(alpha = shine), modifier = Modifier.size(size))
+        Icon(Icons.Rounded.Verified, contentDescription = "Verified", tint = MT.c(0xFF1D9BF0).copy(alpha = shine), modifier = Modifier.size(size))
     }
 }
 
 @Composable
 private fun Perk(text: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(24.dp).clip(CircleShape).background(Color(0x331D9BF0)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = Color(0xFF5AB8FF), modifier = Modifier.size(15.dp))
+        Box(Modifier.size(24.dp).clip(CircleShape).background(MT.c(0x331D9BF0)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Check, contentDescription = null, tint = MT.c(0xFF5AB8FF), modifier = Modifier.size(15.dp))
         }
-        Text(text, color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp))
+        Text(text, color = MT.fg, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp))
     }
 }
 
@@ -147,25 +147,25 @@ fun VerifyScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().milanBg().pointerInput(Unit) {}) {
         Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
-                Text("MILAN Verification", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
+                Text("MILAN Verification", color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(18.dp))
                 Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(150.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }.clip(CircleShape).background(Brush.radialGradient(listOf(Color(0x551D9BF0), Color(0x001D9BF0)))))
+                    Box(Modifier.size(150.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }.clip(CircleShape).background(Brush.radialGradient(listOf(MT.c(0x551D9BF0), MT.c(0x001D9BF0)))))
                     VerifiedTick(96.dp)
                 }
                 Spacer(Modifier.height(14.dp))
-                Text(if (verified) "You are verified" else "Get the blue tick", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(if (verified) "You are verified" else "Get the blue tick", color = MT.fg, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Text(
                     if (verified) "Your blue tick is live" + (if (until.isNotEmpty()) " until $until." else ".") else "A premium blue tick on your MILAN profile photo.",
                     color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp)
                 )
-                if (justDone) Text("Payment successful. Welcome to MILAN Verified.", color = Color(0xFF7CE0A3), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
+                if (justDone) Text("Payment successful. Welcome to MILAN Verified.", color = MT.c(0xFF7CE0A3), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
                 Spacer(Modifier.height(20.dp))
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0x12FFFFFF)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp)).padding(18.dp)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MT.c(0x12FFFFFF)).border(1.dp, MT.c(0x1FFFFFFF), RoundedCornerShape(22.dp)).padding(18.dp)
                 ) {
                     Perk("Blue tick on your profile photo")
                     Perk("Shown wherever your photo appears: stories, comments, profile")
@@ -173,7 +173,7 @@ fun VerifyScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
                     Perk("Supports MILAN's privacy-first platform")
                 }
                 Spacer(Modifier.height(18.dp))
-                Text("\u20B9$price \u00B7 $days days", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("\u20B9$price \u00B7 $days days", color = MT.fg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(if (verified) "Renew to add $days more days." else "Renew any time to keep your tick.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
                 Spacer(Modifier.height(14.dp))
                 OutlinedTextField(
@@ -182,19 +182,19 @@ fun VerifyScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Color(0xFF5AB8FF),
-                        focusedBorderColor = Color(0x885AB8FF), unfocusedBorderColor = Color(0x33FFFFFF),
-                        focusedContainerColor = Color(0x14000000), unfocusedContainerColor = Color(0x14000000)
+                        focusedTextColor = MT.fg, unfocusedTextColor = MT.fg, cursorColor = MT.c(0xFF5AB8FF),
+                        focusedBorderColor = MT.c(0x885AB8FF), unfocusedBorderColor = MT.c(0x33FFFFFF),
+                        focusedContainerColor = MT.c(0x14000000), unfocusedContainerColor = MT.c(0x14000000)
                     )
                 )
-                if (err.isNotEmpty()) Text(err, color = Color(0xFFFF7C8A), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
+                if (err.isNotEmpty()) Text(err, color = MT.c(0xFFFF7C8A), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
                 Spacer(Modifier.height(14.dp))
                 Box(
                     Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(27.dp))
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF1D9BF0), Color(0xFF7C3AED))))
+                        .background(Brush.horizontalGradient(listOf(MT.c(0xFF1D9BF0), MT.c(0xFF7C3AED))))
                         .clickable(enabled = !busy && s != null) { checkout() },
                     contentAlignment = Alignment.Center
-                ) { Text(if (busy) "Opening payment..." else if (verified) "Renew for \u20B9$price" else "Get verified for \u20B9$price", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                ) { Text(if (busy) "Opening payment..." else if (verified) "Renew for \u20B9$price" else "Get verified for \u20B9$price", color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
                 Text("Secure payment by PayU inside MILAN \u00B7 UPI, cards, net banking", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp, bottom = 40.dp))
             }
         }

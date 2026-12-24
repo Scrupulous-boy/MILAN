@@ -88,7 +88,7 @@ fun UpdatePopup() {
     val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(3500, easing = LinearEasing)), label = "s")
     val glow by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "g")
     val shine by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "sh")
-    val purple = Color(0xFF7C3AED); val cyan = Color(0xFF06B6D4)
+    val purple = MT.c(0xFF7C3AED); val cyan = MT.c(0xFF06B6D4)
     fun install() {
         val f = file ?: return
         if (Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls()) {
@@ -133,16 +133,16 @@ fun UpdatePopup() {
         }
     }
     Box(
-        Modifier.fillMaxSize().graphicsLayer { alpha = vis.coerceIn(0f, 1f) }.background(Color(0xB3020617)).pointerInput(Unit) {},
+        Modifier.fillMaxSize().graphicsLayer { alpha = vis.coerceIn(0f, 1f) }.background(MT.c(0xB3020617)).pointerInput(Unit) {},
         contentAlignment = Alignment.BottomCenter
     ) {
         Column(
             Modifier.fillMaxWidth().graphicsLayer { translationY = (1f - vis) * 700f }.navigationBarsPadding().padding(11.dp)
-                .clip(RoundedCornerShape(30.dp)).background(Brush.verticalGradient(listOf(Color(0xFF131C4A), Color(0xFF070F2E))))
-                .border(1.dp, Color(0x40A78BFA), RoundedCornerShape(30.dp)).padding(horizontal = 19.dp, vertical = 14.dp),
+                .clip(RoundedCornerShape(30.dp)).background(Brush.verticalGradient(listOf(MT.c(0xFF131C4A), MT.c(0xFF070F2E))))
+                .border(1.dp, MT.c(0x40A78BFA), RoundedCornerShape(30.dp)).padding(horizontal = 19.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(Modifier.size(42.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x33FFFFFF)))
+            Box(Modifier.size(42.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(MT.c(0x33FFFFFF)))
             Spacer(Modifier.height(12.dp))
             Box(Modifier.size(108.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
@@ -151,27 +151,27 @@ fun UpdatePopup() {
                     val st = Stroke(5.dp.toPx(), cap = StrokeCap.Round)
                     val pad = 16.dp.toPx(); val tl = Offset(pad, pad); val sz = Size(size.width - 2 * pad, size.height - 2 * pad)
                     if (phase >= 2) {
-                        drawArc(Color(0x22FFFFFF), 0f, 360f, false, topLeft = tl, size = sz, style = st)
+                        drawArc(MT.c(0x22FFFFFF), 0f, 360f, false, topLeft = tl, size = sz, style = st)
                         drawArc(Brush.sweepGradient(listOf(purple, cyan, purple)), -90f, 360f * shownProgress, false, topLeft = tl, size = sz, style = st)
                     } else rotate(spin) { drawArc(Brush.sweepGradient(listOf(Color.Transparent, purple, cyan)), 0f, 300f, false, topLeft = tl, size = sz, style = st) }
                 }
                 when (phase) {
-                    2 -> Text("${(shownProgress * 100).toInt()}%", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    2 -> Text("${(shownProgress * 100).toInt()}%", color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     3 -> Box(Modifier.size(44.dp).clip(CircleShape).background(Brush.linearGradient(listOf(purple, cyan))), contentAlignment = Alignment.Center) {
-                        MIcon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(25.dp))
+                        MIcon(Icons.Rounded.Check, contentDescription = null, tint = MT.fg, modifier = Modifier.size(25.dp))
                     }
-                    else -> MIcon(Icons.Outlined.SystemUpdate, contentDescription = null, tint = Color.White, modifier = Modifier.size(35.dp).graphicsLayer { val k = 1f + 0.06f * glow; scaleX = k; scaleY = k })
+                    else -> MIcon(Icons.Outlined.SystemUpdate, contentDescription = null, tint = MT.fg, modifier = Modifier.size(35.dp).graphicsLayer { val k = 1f + 0.06f * glow; scaleX = k; scaleY = k })
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(
                 when (phase) { 1 -> "A new MILAN is here"; 2 -> "Downloading update"; 3 -> "Ready to install"; else -> "Update paused" },
-                color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+                color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Version " + r.name + "  \u00b7  " + String.format("%.1f MB", r.sizeMb), color = Color(0xFFC4B5FD), fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x1F7C3AED)).border(1.dp, Color(0x557C3AED), RoundedCornerShape(50)).padding(horizontal = 11.dp, vertical = 5.dp)
+                "Version " + r.name + "  \u00b7  " + String.format("%.1f MB", r.sizeMb), color = MT.c(0xFFC4B5FD), fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(MT.c(0x1F7C3AED)).border(1.dp, MT.c(0x557C3AED), RoundedCornerShape(50)).padding(horizontal = 11.dp, vertical = 5.dp)
             )
             Spacer(Modifier.height(12.dp))
             val notes = r.notes.lines().map { it.trim().trimStart('-', '*', ' ') }.filter { it.isNotBlank() && !it.startsWith("#") }.take(4)
@@ -182,21 +182,21 @@ fun UpdatePopup() {
                     3 -> "Tap Install now to finish. MILAN will open the installer for you."
                     else -> msg
                 },
-                color = Color(0xFF94A3B8), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 20.sp
+                color = MT.c(0xFF94A3B8), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 20.sp
             )
-            if (msg.isNotEmpty() && phase != 9) Text(msg, color = Color(0xFFFBBF24), fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+            if (msg.isNotEmpty() && phase != 9) Text(msg, color = MT.c(0xFFFBBF24), fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
             Spacer(Modifier.height(17.dp))
             if (phase != 2) {
                 val label = when (phase) { 1 -> "Update now"; 3 -> "Install now"; else -> "Try again" }
                 Box(
                     Modifier.fillMaxWidth().height(45.dp).clip(RoundedCornerShape(16.dp))
-                        .background(Brush.horizontalGradient(listOf(purple, Color(0xFF6366F1), cyan)))
-                        .drawWithContent { drawContent(); val x = shine * size.width * 2.2f - size.width * 0.6f; drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x55FFFFFF), Color.Transparent), start = Offset(x - 90f, 0f), end = Offset(x + 90f, size.height))) }
+                        .background(Brush.horizontalGradient(listOf(purple, MT.c(0xFF6366F1), cyan)))
+                        .drawWithContent { drawContent(); val x = shine * size.width * 2.2f - size.width * 0.6f; drawRect(Brush.linearGradient(listOf(Color.Transparent, MT.c(0x55FFFFFF), Color.Transparent), start = Offset(x - 90f, 0f), end = Offset(x + 90f, size.height))) }
                         .clickable { if (phase == 3) install() else start() },
                     contentAlignment = Alignment.Center
-                ) { Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                ) { Text(label, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
                 if (phase == 1 || phase == 9) Text(
-                    "Later", color = Color(0xFF94A3B8), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    "Later", color = MT.c(0xFF94A3B8), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(top = 5.dp).clip(RoundedCornerShape(12.dp)).clickable { phase = 0 }.padding(horizontal = 19.dp, vertical = 10.dp)
                 )
             }

@@ -44,7 +44,7 @@ object TagNav {
 @Suppress("DEPRECATION")
 @Composable
 fun RichText(text: String, mentions: List<Pair<String, String>>, color: Color, size: TextUnit, maxLines: Int, modifier: Modifier = Modifier) {
-    val link = Color(0xFF8AB4FF)
+    val link = MT.c(0xFF8AB4FF)
     val ann = remember(text, mentions) {
         buildAnnotatedString {
             append(text)
@@ -81,11 +81,11 @@ fun MentionSuggest(text: String, onText: (String) -> Unit) {
     if (hits.isEmpty()) return
     LazyRow(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(hits, key = { it.did }) { p ->
-            Row(Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x1AFFFFFF)).clickable {
+            Row(Modifier.clip(RoundedCornerShape(18.dp)).background(MT.c(0x1AFFFFFF)).clickable {
                 MentionPick.add(p.did, p.name); onText(text.dropLast(q.length + 1) + "@" + p.name + " ")
             }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(p.did, p.name, 24.dp)
-                Text(p.name, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+                Text(p.name, color = MT.fg, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
             }
         }
     }
@@ -108,9 +108,9 @@ private fun TagPage(tag: String, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().milanBg()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
+                IconButton(onClick = onClose) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
                 Column {
-                    Text("#$tag", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("#$tag", color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     list?.let { Text("${it.size} public posts", color = Muted, fontSize = 12.sp) }
                 }
             }

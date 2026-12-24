@@ -104,9 +104,9 @@ fun VoiceRecordBar(onCancel: () -> Unit, onDone: (File, Int) -> Unit, onErr: (St
     }
     DisposableEffect(Unit) { onDispose { if (rec[0] != null) { stop(); file.delete() } } }
     Row(Modifier.fillMaxWidth().padding(8.dp).clip(RoundedCornerShape(24.dp)).background(Card).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { stop(); file.delete(); onCancel() }) { MIcon(Icons.Rounded.Delete, contentDescription = "Discard", tint = Color(0xFFF87171)) }
-        Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFEF4444)))
-        Text("  Recording  " + voiceMmss(secs) + "  /  3:00", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        IconButton(onClick = { stop(); file.delete(); onCancel() }) { MIcon(Icons.Rounded.Delete, contentDescription = "Discard", tint = MT.c(0xFFF87171)) }
+        Box(Modifier.size(10.dp).clip(CircleShape).background(MT.c(0xFFEF4444)))
+        Text("  Recording  " + voiceMmss(secs) + "  /  3:00", color = MT.fg, fontSize = 15.sp, modifier = Modifier.weight(1f))
         IconButton(onClick = { if (started) finish() }) { MIcon(Icons.Rounded.Send, contentDescription = "Send voice message", tint = Purple) }
     }
 }
@@ -145,14 +145,14 @@ fun VoicePlayer(ref: String, secs: Int, senderDid: String = ref.substringBefore(
     val bars = remember(ref) { val hh = ref.hashCode(); List(30) { i -> 0.25f + (((hh shr (i % 24)) xor (i * 7919)) and 0xFF) / 255f * 0.75f } }
     Row(Modifier.width(250.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
-            Box(Modifier.size(42.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFF5D0A9), Color(0xFFA78BFA), Color(0xFF22D3EE)))).padding(2.dp)) { RealDp(senderDid, senderName, 38.dp) }
-            Box(Modifier.align(Alignment.BottomEnd).size(16.dp).clip(CircleShape).background(Color(0xFF22C55E)), contentAlignment = Alignment.Center) {
-                MIcon(Icons.Rounded.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
+            Box(Modifier.size(42.dp).clip(CircleShape).background(Brush.linearGradient(listOf(MT.c(0xFFF5D0A9), MT.c(0xFFA78BFA), MT.c(0xFF22D3EE)))).padding(2.dp)) { RealDp(senderDid, senderName, 38.dp) }
+            Box(Modifier.align(Alignment.BottomEnd).size(16.dp).clip(CircleShape).background(MT.c(0xFF22C55E)), contentAlignment = Alignment.Center) {
+                MIcon(Icons.Rounded.Mic, contentDescription = null, tint = MT.fg, modifier = Modifier.size(10.dp))
             }
         }
         Box(Modifier.padding(start = 8.dp).size(36.dp).clip(CircleShape).background(Color.White).clickable(enabled = !busy) { toggle() }, contentAlignment = Alignment.Center) {
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Purple, strokeWidth = 2.dp)
-            else MIcon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (playing) "Pause" else "Play", tint = Color(0xFF6D28D9))
+            else MIcon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (playing) "Pause" else "Play", tint = MT.c(0xFF6D28D9))
         }
         Column(Modifier.weight(1f).padding(start = 8.dp)) {
             Canvas(Modifier.fillMaxWidth().height(28.dp)) {
@@ -161,10 +161,10 @@ fun VoicePlayer(ref: String, secs: Int, senderDid: String = ref.substringBefore(
                     val on = (i + 0.5f) / n <= prog
                     val k = if (playing) 0.8f + 0.2f * (if (i % 2 == 0) pulse else 1f - pulse) else 1f
                     val bh = size.height * v * k
-                    drawRoundRect(color = if (on) Color.White else Color(0x66FFFFFF), topLeft = Offset(i * gap + (gap - bw) / 2f, (size.height - bh) / 2f), size = Size(bw, bh), cornerRadius = CornerRadius(bw / 2f))
+                    drawRoundRect(color = if (on) Color.White else MT.c(0x66FFFFFF), topLeft = Offset(i * gap + (gap - bw) / 2f, (size.height - bh) / 2f), size = Size(bw, bh), cornerRadius = CornerRadius(bw / 2f))
                 }
             }
-            Text(voiceMmss(if (playing || pos > 0) pos / 1000 else secs), color = Color(0xCCFFFFFF), fontSize = 11.sp)
+            Text(voiceMmss(if (playing || pos > 0) pos / 1000 else secs), color = MT.c(0xCCFFFFFF), fontSize = 11.sp)
         }
     }
 }

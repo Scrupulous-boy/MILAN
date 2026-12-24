@@ -40,19 +40,19 @@ fun ProTool(label: String, icon: ImageVector, index: Int, modifier: Modifier, on
     val glow by inf.animateFloat(0.2f, 0.6f, infiniteRepeatable(tween(1800 + index * 150, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "g")
     Column(
         modifier.graphicsLayer { val a = appear.value; alpha = a.coerceIn(0f, 1f); translationY = (1f - a) * 30.dp.toPx(); val s = (0.8f + 0.2f * a) * sc; scaleX = s; scaleY = s }
-            .clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(Color(0x1F7C3AED), Color(0x0F06B6D4))))
-            .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(18.dp)).clickable(interactionSource = src, indication = null) { onClick() }.padding(vertical = 14.dp),
+            .clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(MT.c(0x1F7C3AED), MT.c(0x0F06B6D4))))
+            .border(1.dp, MT.c(0x2EFFFFFF), RoundedCornerShape(18.dp)).clickable(interactionSource = src, indication = null) { onClick() }.padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.size(50.dp).drawBehind {
             val r = size.minDimension / 2f
             drawCircle(Brush.radialGradient(listOf(Purple.copy(alpha = glow), Color.Transparent), center = Offset(r, r), radius = r * 1.3f), radius = r * 1.3f)
-            rotate(rot) { drawCircle(Brush.sweepGradient(listOf(Purple, Cyan, Color(0x0006B6D4), Purple)), radius = r - 1.dp.toPx(), style = Stroke(2.dp.toPx())) }
+            rotate(rot) { drawCircle(Brush.sweepGradient(listOf(Purple, Cyan, MT.c(0x0006B6D4), Purple)), radius = r - 1.dp.toPx(), style = Stroke(2.dp.toPx())) }
         }, contentAlignment = Alignment.Center) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))), contentAlignment = Alignment.Center) {
-                MIcon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp))
+                MIcon(icon, contentDescription = label, tint = MT.fg, modifier = Modifier.size(20.dp))
             }
         }
-        Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
+        Text(label, color = MT.fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
     }
 }
