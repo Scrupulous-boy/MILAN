@@ -1,5 +1,6 @@
 package life.milan.app
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -266,6 +267,7 @@ private fun PrivacySettings(onAuthFail: () -> Unit) {
     if (v == null) { Busy(); return }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         keys.forEach { (k, label) ->
+            ProtectIpRow()
             ToggleRow(label, v[k] == true) { nv ->
                 val before = vals ?: emptyMap()
                 vals = before + (k to nv)
@@ -307,4 +309,15 @@ private fun NotifSettings(onAuthFail: () -> Unit) {
         }
         if (msg.isNotEmpty()) Text(msg, color = if (msg == "Saved.") Ok else Bad, modifier = Modifier.padding(top = 10.dp))
     }
+}
+
+/* MILAN-PROTECT-IP: Settings > Privacy toggle; calls are relayed through MILAN's TURN server so the other person never sees this phone's IP */
+@Composable
+private fun ProtectIpRow() {
+    val ctx = LocalContext.current
+    val p = remember { ctx.getSharedPreferences("milan_calls", Context.MODE_PRIVATE) }
+    var on by remember { mutableStateOf(p.getBoolean("protect_ip", false)) }
+    ToggleRow("Protect IP address in calls", on) { on = it; p.edit().putBoolean("protect_ip", it).apply() }
+    Text("Calls are relayed through MILAN's server, so the other person cannot see your IP address or location. Calls stay end-to-end encrypted. Call quality may be slightly lower.",
+        color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
 }

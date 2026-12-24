@@ -118,6 +118,7 @@ object CallNav {
     val mini = mutableStateOf(false)
     val route = mutableStateOf("earpiece"); val btName = mutableStateOf(""); val btAvail = mutableStateOf(false)
     val sharing = mutableStateOf(false); val needCam = mutableStateOf(false)
+    val ipProtected = mutableStateOf(false)
 }
 
 object CallEngine {
@@ -201,6 +202,8 @@ object CallEngine {
         val cfg = PeerConnection.RTCConfiguration(ice).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
             continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+            /* MILAN-PROTECT-IP: relay-only, so this phone never sends its own IP address to the other person */
+            if (app?.getSharedPreferences("milan_calls", Context.MODE_PRIVATE)?.getBoolean("protect_ip", false) == true) { iceTransportsType = PeerConnection.IceTransportsType.RELAY; CallNav.ipProtected.value = true } else CallNav.ipProtected.value = false
         }
         pc = f.createPeerConnection(cfg, object : PeerConnection.Observer {
             override fun onSignalingChange(s: PeerConnection.SignalingState?) {}
@@ -448,6 +451,7 @@ object CallEngine {
         CallNav.mini.value = false
         releaseProx(); camRunning = false
         stopShare(false); videoSender = null
+        CallNav.ipProtected.value = false
         stopRing()
         app?.let { CallPush.cancel(it) }
         try { capturer?.stopCapture() } catch (e: Exception) { }
@@ -558,7 +562,7 @@ private fun CallScreen() {
         "outgoing" -> if (video) "Video calling\u2026" else "Calling\u2026"
         "incoming" -> if (video) "Incoming video call" else "Incoming voice call"
         "connecting" -> "Connecting\u2026"
-        else -> "End-to-end encrypted \u00b7 " + (if (secs >= 3600) "%d:%02d:%02d".format(secs / 3600, secs % 3600 / 60, secs % 60) else "%d:%02d".format(secs / 60, secs % 60))
+        else -> "End-to-end encrypted \u00b7 " + (if (CallNav.ipProtected.value) "IP protected \u00b7 " else "") + (if (secs >= 3600) "%d:%02d:%02d".format(secs / 3600, secs % 3600 / 60, secs % 60) else "%d:%02d".format(secs / 60, secs % 60))
     }
     Dialog(onDismissRequest = { if (CallNav.state.value != "incoming") CallNav.mini.value = true }, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = true, dismissOnClickOutside = false)) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1A1035), Color(0xFF0B1A2E), Color(0xFF05060F))))) {
