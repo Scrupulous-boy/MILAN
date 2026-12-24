@@ -1,5 +1,7 @@
 package life.milan.app
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -308,6 +310,8 @@ fun CommentsSheet(postId: String, onClose: () -> Unit) { CommentsSheetV2(postId,
 @Composable
 fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
     ModalDrawerSheet(drawerContainerColor = Color(0xFF0D1020)) {
+        /* MILAN-DRAWER-SCROLL: the whole menu scrolls, so every item is reachable on short or tall screens */
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         Column(Modifier.padding(20.dp)) {
             Box(Modifier.size(84.dp)) {
                 Box(Modifier.size(84.dp).milanHalo(MotionNav.drawerPulse.intValue).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))))
@@ -327,11 +331,12 @@ fun MilanDrawer(me: Me?, onPick: (String) -> Unit) {
         rows.forEachIndexed { idx, (k, ic, label) ->
             Box(Modifier.milanStagger(idx, pulse)) { NavigationDrawerItem(label = { Text(label) }, selected = false, onClick = { onPick(k) }, icon = { MIcon(ic, contentDescription = null) }, colors = colors, modifier = Modifier.padding(horizontal = 12.dp)) }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(8.dp))
         NavigationDrawerItem(
             label = { Text("Log out") }, selected = false, onClick = { onPick("logout") },
             icon = { MIcon(Icons.Outlined.Logout, contentDescription = null) }, colors = colors, modifier = Modifier.padding(12.dp).milanStagger(7, MotionNav.drawerPulse.intValue)
         )
+        }
     }
 }
 
