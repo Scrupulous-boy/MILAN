@@ -35,6 +35,8 @@ object CallAudio {
     private fun scoOff(a: AudioManager) { try { if (a.isBluetoothScoOn) { a.isBluetoothScoOn = false; a.stopBluetoothSco() } } catch (e: Exception) { } }
     private fun fallback() = if (video) "speaker" else "earpiece"
 
+    fun videoOn() { if (video) return; video = true; if (CallNav.route.value == "earpiece") set("speaker", false) }
+
     fun defaultRoute(): String = when { find(BT) != null -> "bluetooth"; find(WIRED) != null -> "wired"; else -> fallback() }
 
     fun start(ctx: Context, isVideo: Boolean) {

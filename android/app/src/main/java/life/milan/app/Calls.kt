@@ -1,5 +1,16 @@
 package life.milan.app
 
+import android.app.Activity
+import android.content.Intent
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import org.webrtc.ScreenCapturerAndroid
+import org.webrtc.RtpSender
+import org.webrtc.RtpReceiver
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.rounded.ScreenShare
+import androidx.compose.material.icons.rounded.StopScreenShare
 import android.os.Build
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Headset
@@ -101,6 +112,7 @@ object CallNav {
     val startedAt = mutableStateOf(0L); val remoteVideo = mutableStateOf(false); val localReady = mutableStateOf(false)
     val mini = mutableStateOf(false)
     val route = mutableStateOf("earpiece"); val btName = mutableStateOf(""); val btAvail = mutableStateOf(false)
+    val sharing = mutableStateOf(false); val needCam = mutableStateOf(false)
 }
 
 object CallEngine {
@@ -202,13 +214,14 @@ object CallEngine {
             override fun onRemoveStream(s: MediaStream?) {}
             override fun onDataChannel(d: DataChannel?) {}
             override fun onRenegotiationNeeded() {}
+            override fun onRemoveTrack(r: RtpReceiver?) { if (r?.track() is VideoTrack) scope.launch { CallNav.remoteVideo.value = false } }
             override fun onTrack(t: RtpTransceiver?) {
                 val tr = t?.receiver?.track()
-                if (tr is VideoTrack) scope.launch { remoteVideoTrack = tr; CallNav.remoteVideo.value = true }
+                if (tr is VideoTrack) scope.launch { remoteVideoTrack = tr; CallNav.remoteVideo.value = true; if (!CallNav.video.value) { CallNav.video.value = true; if (localVideo == null) CallNav.camOff.value = true; CallAudio.videoOn() } }
             }
         })
         audioTrack?.let { pc?.addTrack(it, listOf("milan")) }
-        localVideo?.let { pc?.addTrack(it, listOf("milan")) }
+        localVideo?.let { videoSender = pc?.addTrack(it, listOf("milan")) }
         if (wantOffer) { wantOffer = false; makeOffer() }
         pendingOffer?.let { pendingOffer = null; onOffer(it) }
     }
@@ -325,12 +338,97 @@ object CallEngine {
     private fun camStart() { val cap = capturer ?: return; if (camRunning) return; try { cap.startCapture(1280, 720, 30); camRunning = true } catch (e: Exception) { } }
     private fun camStop() { val cap = capturer ?: return; try { cap.stopCapture() } catch (e: Exception) { }; camRunning = false }
     fun onAppVisible(v: Boolean) {
+        if (shareCap != null) return
         if (capturer == null) return
         if (!v) camStop() else if (!CallNav.camOff.value) { camStop(); camStart() }
     }
 
+    /* MILAN-SCREEN-SHARE: screen sharing and switching a voice call to video, by renegotiating the same peer connection */
+    private var videoSender: RtpSender? = null
+    private var shareData: Intent? = null
+    private var shareCap: ScreenCapturerAndroid? = null
+    private var shareHelper: SurfaceTextureHelper? = null
+    private var shareSrc: VideoSource? = null
+    private var shareTrack: VideoTrack? = null
+    fun hasCamera(): Boolean = localVideo != null
+
+    fun startVideo() {
+        val f = factory ?: return; val ctx = app ?: return; val p = pc ?: return
+        if (localVideo != null) { setCamOff(false); return }
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { CallNav.needCam.value = true; return }
+        val e = egl ?: return
+        try {
+            val en = Camera2Enumerator(ctx)
+            val name = en.deviceNames.firstOrNull { en.isFrontFacing(it) } ?: en.deviceNames.firstOrNull() ?: return
+            val cap = en.createCapturer(name, null)
+            val h = SurfaceTextureHelper.create("milan-cam", e.eglBaseContext)
+            val vs = f.createVideoSource(false)
+            cap.initialize(h, ctx, vs.capturerObserver)
+            cap.startCapture(1280, 720, 30); camRunning = true
+            capturer = cap; helper = h; videoSrc = vs
+            val t = f.createVideoTrack("milan-v", vs); localVideo = t
+            if (shareCap == null) { val s = videoSender; if (s != null) s.setTrack(t, false) else { videoSender = p.addTrack(t, listOf("milan")); makeOffer() } }
+            CallNav.video.value = true; CallNav.camOff.value = false; CallNav.localReady.value = true
+            CallAudio.videoOn()
+        } catch (x: Exception) { toast("Could not open the camera") }
+    }
+
+    fun startShare(ctx: Context, data: Intent) {
+        if (pc == null || CallNav.state.value != "active" || shareCap != null) return
+        shareData = data
+        val c = ctx.applicationContext
+        val i = Intent(c, ScreenShareService::class.java)
+        try { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) } catch (e: Exception) { shareData = null; toast("Could not start screen sharing") }
+    }
+    fun onShareReady() { scope.launch { beginShare() } }
+    fun onShareFailed() { scope.launch { shareData = null; toast("Could not start screen sharing") } }
+
+    private fun beginShare() {
+        val f = factory ?: return; val ctx = app ?: return; val e = egl ?: return; val p = pc ?: return; val data = shareData ?: return
+        shareData = null
+        try {
+            val cap = ScreenCapturerAndroid(data, object : MediaProjection.Callback() { override fun onStop() { scope.launch { stopShare() } } })
+            val h = SurfaceTextureHelper.create("milan-screen", e.eglBaseContext)
+            val vs = f.createVideoSource(true)
+            cap.initialize(h, ctx, vs.capturerObserver)
+            val dm = ctx.resources.displayMetrics
+            val sc = minOf(1f, 1280f / maxOf(dm.widthPixels, dm.heightPixels).toFloat())
+            cap.startCapture((dm.widthPixels * sc).toInt() / 2 * 2, (dm.heightPixels * sc).toInt() / 2 * 2, 15)
+            val t = f.createVideoTrack("milan-s", vs)
+            shareCap = cap; shareHelper = h; shareSrc = vs; shareTrack = t
+            if (capturer != null) camStop()
+            val s = videoSender
+            if (s != null) s.setTrack(t, false) else { videoSender = p.addTrack(t, listOf("milan")); makeOffer() }
+            CallNav.sharing.value = true; CallNav.video.value = true
+            CallAudio.videoOn()
+        } catch (x: Exception) { toast("Could not start screen sharing"); stopShare() }
+    }
+
+    fun stopShare(restartCam: Boolean = true) {
+        val cap = shareCap ?: run { CallNav.sharing.value = false; return }
+        try { cap.stopCapture() } catch (e: Exception) { }
+        try { cap.dispose() } catch (e: Exception) { }
+        shareCap = null
+        val cam = localVideo; val p = pc
+        try {
+            val s = videoSender
+            if (s != null) {
+                if (cam != null) s.setTrack(cam, false)
+                else if (p != null && restartCam) { p.removeTrack(s); videoSender = null; makeOffer() }
+                else s.setTrack(null, false)
+            }
+        } catch (e: Exception) { }
+        try { shareTrack?.dispose() } catch (e: Exception) { }; shareTrack = null
+        try { shareSrc?.dispose() } catch (e: Exception) { }; shareSrc = null
+        try { shareHelper?.dispose() } catch (e: Exception) { }; shareHelper = null
+        CallNav.sharing.value = false
+        if (restartCam && cam == null) CallNav.video.value = false
+        app?.let { try { it.stopService(Intent(it, ScreenShareService::class.java)) } catch (e: Exception) { } }
+        if (restartCam && cam != null && !CallNav.camOff.value) camStart()
+    }
+
     fun setMute(m: Boolean) { CallNav.muted.value = m; audioTrack?.setEnabled(!m) }
-    fun setCamOff(o: Boolean) { CallNav.camOff.value = o; if (o) { localVideo?.setEnabled(false); camStop() } else { camStop(); camStart(); localVideo?.setEnabled(true) } }
+    fun setCamOff(o: Boolean) { if (!o && localVideo == null) { startVideo(); return }; if (shareCap != null) { CallNav.camOff.value = o; return }; CallNav.camOff.value = o; if (o) { localVideo?.setEnabled(false); camStop() } else { camStop(); camStart(); localVideo?.setEnabled(true) } }
     fun switchCam() { try { capturer?.switchCamera(null) } catch (e: Exception) { } }
     @Suppress("DEPRECATION")
     fun setSpeaker(on: Boolean) { CallAudio.set(if (on) "speaker" else CallAudio.defaultRoute()) }
@@ -344,6 +442,7 @@ object CallEngine {
     fun cleanup() {
         CallNav.mini.value = false
         releaseProx(); camRunning = false
+        stopShare(false); videoSender = null
         stopRing()
         app?.let { CallPush.cancel(it) }
         try { capturer?.stopCapture() } catch (e: Exception) { }
@@ -440,6 +539,10 @@ private fun CallScreen() {
             if (!p.getBoolean("bt_asked", false)) { p.edit().putBoolean("bt_asked", true).apply(); btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }
         }
     }
+    val camPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) CallEngine.startVideo() else Toast.makeText(ctx, "Allow the camera to turn on video.", Toast.LENGTH_SHORT).show() }
+    LaunchedEffect(CallNav.needCam.value) { if (CallNav.needCam.value) { CallNav.needCam.value = false; camPerm.launch(Manifest.permission.CAMERA) } }
+    val pmgr = remember { ctx.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager }
+    val shareLaunch = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> val d = r.data; if (r.resultCode == Activity.RESULT_OK && d != null) CallEngine.startShare(ctx, d) }
     val tr = rememberInfiniteTransition(label = "call")
     val pulse by tr.animateFloat(1f, 1.14f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse")
     val glass = Color(0x33FFFFFF)
@@ -458,12 +561,13 @@ private fun CallScreen() {
                     else -> "%d:%02d".format(secs / 60, secs % 60)
                 }, color = Color(0xCCFFFFFF), fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
             }
-            if (video && CallNav.localReady.value && !CallNav.camOff.value && st != "incoming")
+            if (CallNav.sharing.value) Text("You are sharing your screen", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.TopCenter).padding(top = 44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xCC7C3AED)).padding(horizontal = 12.dp, vertical = 6.dp))
+            if (video && CallNav.localReady.value && !CallNav.camOff.value && !CallNav.sharing.value && CallEngine.hasCamera() && st != "incoming")
                 VideoView(false, Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 16.dp).size(110.dp, 160.dp).clip(RoundedCornerShape(18.dp)))
             if (st != "incoming") Box(Modifier.align(Alignment.TopStart).padding(top = 40.dp, start = 16.dp).size(44.dp).clip(CircleShape).background(glass).clickable { CallNav.mini.value = true }, contentAlignment = Alignment.Center) {
                 MIcon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Minimize", tint = Color.White, modifier = Modifier.size(28.dp))
             }
-            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 if (st == "incoming") {
                     CallBtn(Icons.Rounded.CallEnd, Color(0xFFEF4444), "Decline") { CallEngine.reject() }
                     Spacer(Modifier.width(48.dp))
@@ -473,6 +577,10 @@ private fun CallScreen() {
                 } else {
                     CallBtn(if (CallNav.muted.value) Icons.Rounded.MicOff else Icons.Rounded.Mic, if (CallNav.muted.value) Color(0xFF7C3AED) else glass, "Mute") { CallEngine.setMute(!CallNav.muted.value) }
                     CallBtn(when (CallNav.route.value) { "speaker" -> Icons.Rounded.VolumeUp; "bluetooth" -> Icons.Rounded.Bluetooth; "wired" -> Icons.Rounded.Headset; else -> Icons.Rounded.Call }, if (CallNav.route.value != "earpiece") Color(0xFF7C3AED) else glass, CallAudio.label()) { CallAudio.next() }
+                    if (!video) CallBtn(Icons.Rounded.Videocam, glass, "Video") { CallEngine.startVideo() }
+                    if (st == "active") CallBtn(if (CallNav.sharing.value) Icons.Rounded.StopScreenShare else Icons.Rounded.ScreenShare, if (CallNav.sharing.value) Color(0xFF7C3AED) else glass, if (CallNav.sharing.value) "Stop share" else "Share") {
+                        if (CallNav.sharing.value) CallEngine.stopShare() else try { shareLaunch.launch(pmgr.createScreenCaptureIntent()) } catch (e: Exception) { }
+                    }
                     if (video) {
                         CallBtn(if (CallNav.camOff.value) Icons.Rounded.VideocamOff else Icons.Rounded.Videocam, if (CallNav.camOff.value) Color(0xFF7C3AED) else glass, "Camera") { CallEngine.setCamOff(!CallNav.camOff.value) }
                         CallBtn(Icons.Rounded.Cameraswitch, glass, "Flip") { CallEngine.switchCam() }
