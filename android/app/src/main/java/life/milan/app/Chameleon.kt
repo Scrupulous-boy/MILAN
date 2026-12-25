@@ -247,8 +247,8 @@ fun ChameleonScreen(onClose: () -> Unit) {
     val seq = remember { intArrayOf(0) }
     val tabs = remember {
         mutableStateListOf<ChamTab>().apply {
-            (prefs.getString("tabs", "") ?: "").split("\n").filter { it.startsWith("http") }.take(10).forEach { add(ChamTab(seq[0]++, false, it)) }
-            if (isEmpty()) add(ChamTab(seq[0]++, false, ""))
+            (prefs.getString("tabs", "") ?: "").split("\n").filter { it.startsWith("http") && it != CS_HOME }.take(10).forEach { add(ChamTab(seq[0]++, false, it)) }
+            add(0, ChamTab(seq[0]++, false, CS_HOME))
         }
     }
     var activeId by remember { mutableIntStateOf(tabs.last().id) }
@@ -294,7 +294,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
         t.web?.loadUrl(u)
     }
     fun newTab(incognito: Boolean) {
-        val t = ChamTab(seq[0]++, incognito, "")
+        val t = ChamTab(seq[0]++, incognito, CS_HOME)
         tabs.add(t); activeId = t.id; showTabs = false; input = ""; findOpen = false
     }
     fun closeTab(t: ChamTab) {
@@ -302,7 +302,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
         t.web = null
         val idx = tabs.indexOf(t)
         tabs.remove(t)
-        if (tabs.isEmpty()) tabs.add(ChamTab(seq[0]++, false, ""))
+        if (tabs.isEmpty()) tabs.add(ChamTab(seq[0]++, false, CS_HOME))
         if (activeId == t.id) activeId = tabs[(idx - 1).coerceIn(0, tabs.size - 1)].id
         persist()
     }
@@ -643,3 +643,6 @@ private fun ChamHistory(onOpen: (String) -> Unit, onClose: () -> Unit) {
         confirmButton = { TextButton(onClick = { confirm = false; scope.launch { val ok = runCatching { withContext(Dispatchers.IO) { Api.chamClear() } }.isSuccess; if (ok) visits = emptyList() } }) { Text("Clear") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
 }
+
+/* MILAN-CHAMELEON-HOME: Chameleon opens on Chameleon Search, and every new tab starts there. */
+private const val CS_HOME = "https://milanlife.in/search"
