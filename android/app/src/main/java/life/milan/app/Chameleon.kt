@@ -106,11 +106,11 @@ private class ChamTab(val id: Int, val incognito: Boolean, startUrl: String) {
 }
 
 private class ChamCfg(private val p: SharedPreferences) {
-    var engine by mutableStateOf(p.getString("engine_v2", "brave") ?: "ddg")
+    var engine by mutableStateOf(p.getString("engine_v3", "chameleon") ?: "ddg")
     var js by mutableStateOf(p.getBoolean("js", true))
     var zoom by mutableIntStateOf(p.getInt("zoom", 100))
     var save by mutableStateOf(p.getBoolean("save", true))
-    fun persist() { p.edit().putString("engine_v2", engine).putBoolean("js", js).putInt("zoom", zoom).putBoolean("save", save).apply() }
+    fun persist() { p.edit().putString("engine_v3", engine).putBoolean("js", js).putInt("zoom", zoom).putBoolean("save", save).apply() }
 }
 
 private fun chamUrl(raw: String, engine: String): String? {
@@ -119,7 +119,7 @@ private fun chamUrl(raw: String, engine: String): String? {
     if (s.startsWith("http://", true) || s.startsWith("https://", true)) return s
     if (!s.contains(" ") && s.contains(".") && !s.endsWith(".")) return "https://" + s
     val q = java.net.URLEncoder.encode(s, "UTF-8")
-    return when (engine) { "brave" -> "https://search.brave.com/search?q=" + q; "google" -> "https://www.google.com/search?q=" + q; "bing" -> "https://www.bing.com/search?q=" + q; else -> "https://duckduckgo.com/?q=" + q }
+    return when (engine) { "chameleon" -> "https://milanlife.in/search?q=" + q; "brave" -> "https://search.brave.com/search?q=" + q; "google" -> "https://www.google.com/search?q=" + q; "bing" -> "https://www.bing.com/search?q=" + q; else -> "https://duckduckgo.com/?q=" + q }
 }
 private fun chamHost(u: String): String = runCatching { Uri.parse(u).host }.getOrNull()?.removePrefix("www.") ?: u
 private fun chamTime(ms: Long): String = runCatching { java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(ms)) }.getOrDefault("")
@@ -499,7 +499,7 @@ private fun ChamSettings(cfg: ChamCfg, tabs: List<ChamTab>, onClose: () -> Unit,
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
                 SetHead("Search engine")
-                listOf("brave" to "Brave Search (private)", "ddg" to "DuckDuckGo (private)", "google" to "Google", "bing" to "Bing").forEach { (k, n) ->
+                listOf("chameleon" to "Chameleon Search (DWN)", "brave" to "Brave Search (private)", "ddg" to "DuckDuckGo (private)", "google" to "Google", "bing" to "Bing").forEach { (k, n) ->
                     Row(Modifier.fillMaxWidth().clickable { cfg.engine = k; cfg.persist() }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = cfg.engine == k, onClick = { cfg.engine = k; cfg.persist() }, colors = RadioButtonDefaults.colors(selectedColor = CAccent, unselectedColor = CDim))
                         Text(n, color = MT.fg, fontSize = 15.sp)
