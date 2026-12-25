@@ -307,6 +307,14 @@ object Api {
     suspend fun callStart(to: String, video: Boolean): JSONObject = JSONObject(call("/api/calls/start", "POST", JSONObject().put("to", to).put("video", video)))
     suspend fun callSignal(id: String, kind: String, data: JSONObject? = null): JSONObject = JSONObject(call("/api/calls/" + enc(id) + "/signal", "POST", JSONObject().put("kind", kind).apply { if (data != null) put("data", data) }))
     suspend fun callPoll(): JSONArray = JSONObject(call("/api/calls/poll")).optJSONArray("events") ?: JSONArray()
+    /* MILAN-ROOMS: group calls */
+    suspend fun roomCreate(video: Boolean, with: String, fromCall: String): JSONObject = JSONObject(call("/api/rooms/create", "POST", JSONObject().put("video", video).put("with", with).put("fromCall", fromCall)))
+    suspend fun roomInvite(id: String, to: String): JSONObject = JSONObject(call("/api/rooms/" + enc(id) + "/invite", "POST", JSONObject().put("to", to)))
+    suspend fun roomJoin(id: String): JSONObject = JSONObject(call("/api/rooms/" + enc(id) + "/join", "POST", JSONObject()))
+    suspend fun roomLeave(id: String): JSONObject = JSONObject(call("/api/rooms/" + enc(id) + "/leave", "POST", JSONObject()))
+    suspend fun roomDecline(id: String): JSONObject = JSONObject(call("/api/rooms/" + enc(id) + "/decline", "POST", JSONObject()))
+    suspend fun roomSignal(id: String, to: String, kind: String, data: JSONObject): JSONObject = JSONObject(call("/api/rooms/" + enc(id) + "/signal", "POST", JSONObject().put("to", to).put("kind", kind).put("data", data)))
+    suspend fun roomFriends(): JSONArray = JSONObject(call("/api/rooms/friends")).optJSONArray("items") ?: JSONArray()
     /* MILAN-PRIVACY-CONTROLS */
     private fun privCtl(o: JSONObject): PrivCtl {
         fun ppl(k: String) = (o.optJSONArray(k) ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("did") to it.optString("name") } }

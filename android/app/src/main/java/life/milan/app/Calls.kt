@@ -1,5 +1,6 @@
 package life.milan.app
 
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.animation.core.animateFloatAsState
@@ -149,6 +150,14 @@ object CallEngine {
     private var pendingOffer: JSONObject? = null
     private var app: Context? = null
     private var ring: Ringtone? = null
+    /* MILAN-GROUP-BRIDGE: GroupCall reuses this engine's factory, camera and microphone, so a call can grow without hanging up */
+    fun groupFactory(): PeerConnectionFactory? = factory
+    fun groupAudio(): AudioTrack? = audioTrack
+    fun groupVideo(): VideoTrack? = localVideo
+    fun groupIce(): List<PeerConnection.IceServer> = ice
+    fun groupSetIceJson(a: JSONArray?) { val l = parseIce(a); if (l.isNotEmpty()) ice = l }
+    fun groupPrepare(ctx: Context, video: Boolean) { init(ctx); if (audioTrack == null) startMedia(video); CallNav.localReady.value = localVideo != null }
+    fun groupDetach() { try { pc?.close() } catch (e: Exception) { }; pc = null; remoteVideoTrack = null; CallNav.remoteVideo.value = false; stopRing() }
 
     private open class Sdp(val ok: (SessionDescription?) -> Unit = {}) : SdpObserver {
         override fun onCreateSuccess(d: SessionDescription?) { ok(d) }
@@ -500,6 +509,7 @@ fun CallHost() {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { CallPush.register(ctx) }
     CallPermissions()
+    GroupInviteHost()
     LaunchedEffect(CallNav.state.value, CallNav.video.value, CallNav.speaker.value) { CallEngine.updateProximity() }
     LaunchedEffect(CallNav.state.value, CallNav.ringing.value) { if (CallNav.state.value == "outgoing" && CallNav.ringing.value) CallRingback.start() else CallRingback.stop() }
     LaunchedEffect(Unit) {
@@ -507,7 +517,7 @@ fun CallHost() {
             if (CallNav.state.value == "idle") AppFg.awaitOn()
             try {
                 val evs = Api.callPoll()
-                for (i in 0 until evs.length()) evs.optJSONObject(i)?.let { CallEngine.onEvent(ctx, it) }
+                for (i in 0 until evs.length()) evs.optJSONObject(i)?.let { if (it.optString("kind").startsWith("room-")) GroupCall.onEvent(ctx, it) else CallEngine.onEvent(ctx, it) }
             } catch (e: AuthException) { delay(10000) } catch (e: Exception) { delay(3000) }
         }
     }
@@ -546,6 +556,7 @@ private fun CallBtn(icon: ImageVector, bg: Color, label: String, scale: Float = 
 @Composable
 private fun CallScreen() {
     val ctx = LocalContext.current
+    if (GroupNav.active.value) { GroupScreen(); return }
     val st = CallNav.state.value; val video = CallNav.video.value; val name = CallNav.peerName.value; val did = CallNav.peerDid.value
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         if (r.values.all { it }) CallEngine.accept() else { Toast.makeText(ctx, "Allow the microphone and camera to answer.", Toast.LENGTH_SHORT).show(); CallEngine.reject() }
@@ -595,7 +606,7 @@ private fun CallScreen() {
                         Text(status, color = Color(0xCCFFFFFF), fontSize = 13.sp, maxLines = 1)
                     }
                 }
-                Spacer(Modifier.size(48.dp))
+                if (st == "active") CallRound(Icons.Rounded.PersonAdd, "Add people") { GroupCall.startFromCall(ctx) } else Spacer(Modifier.size(48.dp))
             }
             if (sharing) Text("You are sharing your screen", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 104.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xCC7C3AED)).padding(horizontal = 12.dp, vertical = 6.dp))
