@@ -882,6 +882,14 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     var s = t.indexOf("<main>"), e = t.indexOf("</main>", s);
     return t.slice(0, s) + "<main>" + main + "</main>" + t.slice(e + 7);
   }
+  function csLatest() {
+    return new Promise(function (ok) {
+      require("child_process").execFile("sqlite3", ["-readonly", "-json", path.join(__dirname, "../../ai/data/milan_ai.db"), "SELECT url, title, source, kind, published FROM docs WHERE title <> '' ORDER BY published DESC LIMIT 12"], { timeout: 4000, maxBuffer: 2 * 1024 * 1024 }, function (err, out) {
+        if (err) return ok([]);
+        try { ok((JSON.parse(out || "[]") || []).map(function (r) { var p = Number(r.published) || 0; return { url: r.url, title: r.title, source: r.source || r.kind || "", at: p && p < 1e12 ? p * 1000 : p }; })); } catch (e) { ok([]); }
+      });
+    });
+  }
   app.get("/search", async function (req, res) {
     res.set({ "Cache-Control": "no-store, private", "X-Robots-Tag": "noindex, nofollow" });
     var ip = String(req.headers["cf-connecting-ip"] || String(req.headers["x-forwarded-for"] || "").split(",")[0] || req.ip || "").trim();
@@ -890,7 +898,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     var form = '<form action="/search" method="get" class="cs-form" role="search"><input class="cs-in" name="q" value="' + csEsc(q) + '" placeholder="Search MILAN and the web" autocomplete="off" aria-label="Search"><button class="btn primary" type="submit">Search</button></form>';
     var head = '<div class="wrap"><section class="hero" style="min-height:auto;padding-bottom:6px"><div class="r" style="max-width:780px"><span class="tag"><i></i>Chameleon Search</span>';
     try {
-      if (!q) return res.type("html").send(csPage("Chameleon Search", head + '<h1><span class="w">Search MILAN</span> <span class="w grad">and the web.</span></h1>' + form + '<p class="lead">Chameleon Search looks through the public posts in every MILAN member\'s decentralized web node and through MILAN\'s own knowledge index.</p></div></section></div>'));
+      if (!q) { var lt = await csLatest(); return res.type("html").send(csPage("Chameleon Search", head + '<h1><span class="w">Chameleon</span> <span class="w grad">Search.</span></h1>' + form + '<p class="lead">Search the public posts in every MILAN member\'s decentralized web node, MILAN\'s own news and knowledge index, and Wikipedia.</p></div></section>' + (lt.length ? '<section class="sec"><div class="ms-sec"><div class="ms-card r"><h2>Latest news</h2><ul class="cs-list">' + lt.map(function (d) { return '<li><a href="' + csEsc(d.url) + '" rel="noopener"><b>' + csEsc(d.title || d.url) + '</b></a><div class="m">' + csEsc(d.source) + (d.at ? ' &middot; ' + csDay(d.at) : '') + '</div></li>'; }).join("") + '</ul></div></div></section>' : '') + '</div>')); }
       var toks = csTok(q).filter(function (x, i, a) { return a.indexOf(x) === i && ["amp", "quot", "lt", "gt", "mark", "39"].indexOf(x) < 0; }).slice(0, 12);
       var got = await Promise.all([csCorpus(), csNews(toks), csWiki(q)]);
       var corp = got[0], posts = csRank(corp.docs, toks).slice(0, 10), news = csRank(got[1], toks).slice(0, 8), w = got[2], ms = Date.now() - t0;
