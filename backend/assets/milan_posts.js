@@ -845,7 +845,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   }
   function csWiki(q) {
     return new Promise(function (ok) {
-      var rq = require("http").get({ host: "127.0.0.1", port: 7311, path: "/wiki?q=" + encodeURIComponent(q.slice(0, 200)), timeout: 7000 }, function (rs) {
+      var rq = require("http").get({ host: "127.0.0.1", port: 7311, path: "/wiki?q=" + encodeURIComponent(q.slice(0, 200)), timeout: 3500 }, function (rs) {
         var b = ""; rs.setEncoding("utf8"); rs.on("data", function (c) { b += c; });
         rs.on("end", function () { if (rs.statusCode !== 200) return ok(null); try { var j = JSON.parse(b); ok({ title: j.title || j.Title || "", url: j.url || j.URL || j.Url || "", lead: j.lead || j.Lead || "" }); } catch (e) { ok(null); } });
       });
@@ -870,17 +870,32 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     toks.forEach(function (k) { h = h.replace(new RegExp("(" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "giu"), "<mark>$1</mark>"); });
     return h;
   }
+  /* MILAN-CHAMELEON-SEARCH-UI: a light page of its own for Chameleon Search, with no site header, menu, download or sign-up.
+     All motion is CSS on transform and opacity (floating light orbs, a shimmering logo, staggered results, a loading bar),
+     so it stays fast on phones, and it turns off for people who ask for reduced motion. */
+  var CS_CSS = '*{box-sizing:border-box;margin:0;padding:0}html{-webkit-text-size-adjust:100%}body{background:#090B14;color:#E8EAF2;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;overflow-x:hidden}a{color:#C4B5FD;text-decoration:none}a:hover{text-decoration:underline}'
+    + '.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}.bg b{position:absolute;width:60vmax;height:60vmax;border-radius:50%;filter:blur(60px);opacity:.35;will-change:transform}'
+    + '.bg b:nth-child(1){background:#7C3AED;top:-25vmax;left:-15vmax;animation:o1 18s ease-in-out infinite alternate}.bg b:nth-child(2){background:#06B6D4;bottom:-30vmax;right:-20vmax;opacity:.25;animation:o2 22s ease-in-out infinite alternate}.bg b:nth-child(3){background:#EC4899;top:30%;left:55%;width:30vmax;height:30vmax;opacity:.18;animation:o3 16s ease-in-out infinite alternate}'
+    + '@keyframes o1{to{transform:translate(12vmax,8vmax) scale(1.1)}}@keyframes o2{to{transform:translate(-10vmax,-6vmax) scale(1.15)}}@keyframes o3{to{transform:translate(-14vmax,10vmax)}}'
+    + '.bar{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,#7C3AED,#06B6D4,#EC4899);z-index:9;box-shadow:0 0 12px #7C3AED}body.ld .bar{animation:ld 1.6s cubic-bezier(.1,.7,.2,1) forwards}@keyframes ld{to{width:85%}}'
+    + '.top{max-width:860px;margin:0 auto;padding:16px 18px 0}.logo{font-weight:800;font-size:18px;color:#fff;letter-spacing:.2px}.logo:hover{text-decoration:none}.logo .cl,.grad{background:linear-gradient(90deg,#A78BFA,#22D3EE,#F472B6,#A78BFA);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sh 6s linear infinite}@keyframes sh{to{background-position:300% 0}}'
+    + '.wrap{max-width:860px;margin:0 auto;padding:0 18px}.hero{padding:22px 0 8px}.tag{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:#C4B5FD;background:rgba(124,58,237,.14);border:1px solid rgba(167,139,250,.3);padding:5px 12px;border-radius:999px}'
+    + '.tag i{width:7px;height:7px;border-radius:50%;background:#22D3EE;animation:pu 2s infinite}@keyframes pu{0%{box-shadow:0 0 0 0 rgba(34,211,238,.7)}70%{box-shadow:0 0 0 8px rgba(34,211,238,0)}100%{box-shadow:0 0 0 0 rgba(34,211,238,0)}}'
+    + 'h1{font-size:clamp(30px,6vw,52px);line-height:1.1;color:#fff;margin:14px 0 4px;letter-spacing:-.5px;word-break:break-word}.w{display:inline-block;animation:up .6s cubic-bezier(.2,.8,.2,1) both}.w+.w{animation-delay:.08s}.w.grad{animation:up .6s cubic-bezier(.2,.8,.2,1) both,sh 6s linear infinite}.lead{color:#94A3B8;font-size:15px;margin-top:8px}'
+    + '.cs-form{display:flex;gap:10px;margin:16px 0 4px;max-width:720px;animation:up .55s .1s cubic-bezier(.2,.8,.2,1) both}.cs-in{flex:1;min-width:0;padding:15px 20px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(20,24,38,.78);color:#fff;font-size:16px;outline:none;transition:border-color .2s,box-shadow .25s}.cs-in:focus{border-color:rgba(167,139,250,.85);box-shadow:0 0 0 4px rgba(124,58,237,.22),0 10px 40px rgba(124,58,237,.25)}'
+    + '.btn{display:inline-block;border:0;cursor:pointer;font:inherit;font-weight:700;border-radius:999px;padding:0 22px;color:#fff;background:linear-gradient(135deg,#7C3AED,#06B6D4);transition:transform .15s,box-shadow .2s}.btn:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(124,58,237,.4)}.btn:active{transform:scale(.97)}'
+    + '.sec{padding:8px 0 30px}.ms-card{background:rgba(20,24,38,.78);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:18px 20px;margin-top:16px}.ms-card h2{font-size:17px;color:#fff;margin-bottom:6px}.ms-card p{color:#CBD5E1}'
+    + '.r{animation:up .5s cubic-bezier(.2,.8,.2,1) both}.ms-sec>.ms-card:nth-child(2){animation-delay:.07s}.ms-sec>.ms-card:nth-child(3){animation-delay:.14s}.ms-sec>.ms-card:nth-child(4){animation-delay:.21s}.ms-sec>.ms-card:nth-child(5){animation-delay:.28s}'
+    + '.cs-ans{border:1px solid transparent;background:linear-gradient(rgba(20,24,38,.94),rgba(20,24,38,.94)) padding-box,linear-gradient(135deg,#7C3AED,#22D3EE,#F472B6) border-box}.cs-ans h2{font-size:20px}'
+    + '.cs-list{list-style:none}.cs-list li{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06);animation:up .45s cubic-bezier(.2,.8,.2,1) both}.cs-list li:last-child{border-bottom:0}'
+    + '.cs-list li:nth-child(2){animation-delay:.04s}.cs-list li:nth-child(3){animation-delay:.08s}.cs-list li:nth-child(4){animation-delay:.12s}.cs-list li:nth-child(5){animation-delay:.16s}.cs-list li:nth-child(6){animation-delay:.2s}.cs-list li:nth-child(7){animation-delay:.24s}.cs-list li:nth-child(8){animation-delay:.28s}.cs-list li:nth-child(9){animation-delay:.32s}.cs-list li:nth-child(10){animation-delay:.36s}'
+    + '.cs-list .m{font-size:12px;color:#94A3B8;margin-top:4px}mark{background:rgba(167,139,250,.3);color:#fff;border-radius:4px;padding:0 2px}.ft{max-width:860px;margin:0 auto;padding:10px 18px 30px;font-size:12px;color:#64748B}'
+    + '@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}@media(max-width:560px){.btn{padding:0 16px}.ms-card{padding:16px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}';
   function csPage(title, main) {
-    var p = path.join(__dirname, "../../frontend/seo/web5.html"), t = "";
-    try { var st = fs.statSync(p); if (st.mtimeMs !== csTpl.m) csTpl = { m: st.mtimeMs, t: fs.readFileSync(p, "utf8") }; t = csTpl.t; } catch (e) { }
-    var css = '<style>.cs-form{display:flex;gap:10px;margin:14px 0 6px;max-width:680px}.cs-in{flex:1;min-width:0;padding:14px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;font-size:16px;outline:none}.cs-in:focus{border-color:rgba(167,139,250,.7)}.cs-list{list-style:none;padding:0;margin:0}.cs-list li{padding:14px 0;border-bottom:1px solid rgba(255,255,255,.07)}.cs-list li:last-child{border-bottom:0}.cs-list .m{font-size:12px;opacity:.65;margin-top:4px}mark{background:rgba(167,139,250,.3);color:inherit;border-radius:4px;padding:0 2px}.cs-ans p{margin-top:8px}</style>';
-    if (!t || t.indexOf("<main>") < 0 || t.indexOf("</main>") < 0)
-      return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' + csEsc(title) + '</title>' + css + '<style>body{background:#090B14;color:#fff;font-family:system-ui;padding:20px}</style></head><body><main>' + main + '</main></body></html>';
-    t = t.replace(/<title>[\s\S]*?<\/title>/i, function () { return "<title>" + csEsc(title) + "</title>"; });
-    t = t.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, "").replace(/<link[^>]+hreflang=[^>]*>/gi, "").replace(/<link\s+rel="canonical"[^>]*>/i, "").replace(/<meta\s+name="robots"[^>]*>/i, "");
-    t = t.replace("</head>", function () { return '<meta name="robots" content="noindex,nofollow">' + css + "</head>"; });
-    var s = t.indexOf("<main>"), e = t.indexOf("</main>", s);
-    return t.slice(0, s) + "<main>" + main + "</main>" + t.slice(e + 7);
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#090B14"><title>' + csEsc(title) + '</title><style>' + CS_CSS + '</style></head>'
+      + '<body><div class="bg" aria-hidden="true"><b></b><b></b><b></b></div><div class="bar" aria-hidden="true"></div><header class="top"><a class="logo" href="/search"><span class="cl">Chameleon</span> Search</a></header><main>' + main + '</main>'
+      + '<footer class="ft">Chameleon Search &middot; public posts from MILAN members&#39; decentralized web nodes, MILAN&#39;s knowledge index and Wikipedia</footer>'
+      + '<script>(function(){var b=document.body;function go(){b.classList.add("ld")}document.addEventListener("submit",go);document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(a&&!a.target)go()});window.addEventListener("pageshow",function(){b.classList.remove("ld")})})();</script></body></html>';
   }
   function csLatest() {
     return new Promise(function (ok) {
