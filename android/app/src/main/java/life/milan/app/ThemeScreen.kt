@@ -1,5 +1,6 @@
 package life.milan.app
 
+import androidx.compose.ui.graphics.toArgb
 import android.content.Context
 import android.content.Intent
 import android.view.Window
@@ -90,7 +91,7 @@ object MT {
         }
         return out.copy(alpha = a)
     }
-    fun bars(w: Window) { try { WindowCompat.getInsetsController(w, w.decorView).apply { isAppearanceLightStatusBars = cur.light; isAppearanceLightNavigationBars = cur.light } } catch (e: Throwable) { } }
+    fun bars(w: Window) { try { val c = cur.bg.toArgb(); w.statusBarColor = c; w.navigationBarColor = c; WindowCompat.getInsetsController(w, w.decorView).apply { isAppearanceLightStatusBars = cur.light; isAppearanceLightNavigationBars = cur.light } } catch (e: Throwable) { } }
     fun use(ctx: Context, id: Int) {
         ctx.getSharedPreferences("milan_theme", Context.MODE_PRIVATE).edit().putInt("id", id).commit()
         val comp = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.component ?: return

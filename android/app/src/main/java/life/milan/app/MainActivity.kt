@@ -90,8 +90,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); DpNav.load(this)
-        window.statusBarColor = 0xFF090B14.toInt()
-        window.navigationBarColor = 0xFF090B14.toInt()
         Api.load(this)
         MT.bars(window); setContent {
             val milanD = LocalDensity.current
