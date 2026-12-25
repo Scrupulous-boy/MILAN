@@ -1300,6 +1300,152 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
   });
 
   /* 4) media download / video streaming (token in header or ?t=) */
+  /* MILAN-SHOP: every product is a record in its seller's own DWN (protocol milan-shop) and its photos are blobs in the same
+     engine. The shop view is assembled from public, live listings across DWNs and cached for 60 seconds. No central catalogue. */
+  var SHOP_PROTO = "milan-shop", SHOP_MAX_PHOTOS = 6, shopCache = { at: 0, list: [], warned: false };
+  var SHOP_CATS = ["Fashion", "Electronics", "Home", "Beauty", "Books", "Food", "Handmade", "Sports", "Kids", "Other"];
+  function shopTxt(s, n) { return String(s == null ? "" : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").trim().slice(0, n); }
+  function shopWrite(eng, id, createdMs, data) { return call(eng, "write", { recordId: id, protocol: SHOP_PROTO, protocolPath: "product", createdMs: createdMs, data: data }); }
+  async function shopRead(eng, id) { var r = await call(eng, "read", { recordId: id }); return r.status === 200 && r.body && r.body.data && r.body.data.kind === "milan-product" ? r.body : null; }
+  function shopPublic(p, did, name) {
+    return { id: p.id, seller: did, sellerName: name || "MILAN seller", title: p.title, price: p.price, mrp: p.mrp || 0, category: p.category, description: p.description || "",
+      stock: p.stock, city: p.city || "", photos: (p.photos || []).length, status: p.status, createdMs: p.createdMs };
+  }
+  async function shopQueryEngine(eng) {
+    var out = [], before = 0;
+    for (var g = 0; g < 5; g++) {
+      var r = await call(eng, "query", { protocol: SHOP_PROTO, beforeMs: before, limit: 100 });
+      if (r.status !== 200) throw new Error("query " + r.status + " " + JSON.stringify(r.body || {}).slice(0, 120));
+      var items = (r.body && r.body.items) || [];
+      items.forEach(function (it) { if (it.data && it.data.kind === "milan-product") out.push(it.data); });
+      if (items.length < 100 || !items[items.length - 1].createdMs) break;
+      before = items[items.length - 1].createdMs;
+    }
+    return out;
+  }
+  async function shopCorpus() {
+    if (Date.now() - shopCache.at < 60000) return shopCache.list;
+    var all = [];
+    await Promise.all(registry().map(async function (e) {
+      var eng = withToken(e); if (!eng) return;
+      try { (await shopQueryEngine(eng)).forEach(function (p) { if (p.status === "live" && (p.photos || []).length) all.push({ p: p, did: eng.did }); }); }
+      catch (x) { if (!shopCache.warned) { shopCache.warned = true; console.error("shop query:", x.message); } }
+    }));
+    var names = {};
+    try { var ds = all.map(function (x) { return x.did; }).filter(function (d, i, a) { return a.indexOf(d) === i; }); if (ds.length) names = await nameMap(ds); } catch (x) { }
+    var list = all.map(function (x) { return shopPublic(x.p, x.did, names[x.did]); }).sort(function (a, b) { return b.createdMs - a.createdMs; });
+    shopCache = { at: Date.now(), list: list, warned: shopCache.warned };
+    return list;
+  }
+  function shopOwner(req, res) {
+    var d = userFrom(req);
+    if (!d) { res.status(401).json({ error: "Please sign in again." }); return null; }
+    var eng = engineByDid(d.did);
+    if (!eng || eng.space !== d.space_id) { res.status(503).json({ error: "Your DWN is not available." }); return null; }
+    return { d: d, eng: eng };
+  }
+  app.get("/api/shop/products", async function (req, res) {
+    try {
+      res.set("Cache-Control", "no-store");
+      var words = shopTxt(req.query.q, 80).toLowerCase().split(/\s+/).filter(Boolean), cat = shopTxt(req.query.cat, 30);
+      var list = (await shopCorpus()).filter(function (x) {
+        if (cat && x.category !== cat) return false;
+        if (!words.length) return true;
+        var hay = (x.title + " " + x.description + " " + x.category + " " + x.sellerName + " " + x.city).toLowerCase();
+        return words.every(function (w) { return hay.indexOf(w) > -1; });
+      });
+      res.json({ items: list.slice(0, 200), categories: SHOP_CATS });
+    } catch (e) { console.error("shop list:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not load the shop." }); }
+  });
+  app.get("/api/shop/mine", async function (req, res) {
+    var o = shopOwner(req, res); if (!o) return;
+    try {
+      res.set("Cache-Control", "no-store");
+      var names = await nameMap([o.d.did]);
+      res.json({ items: (await shopQueryEngine(o.eng)).map(function (p) { return shopPublic(p, o.d.did, names[o.d.did]); }).sort(function (a, b) { return b.createdMs - a.createdMs; }) });
+    } catch (e) { console.error("shop mine:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not load your shop." }); }
+  });
+  app.post("/api/shop/products", async function (req, res) {
+    var o = shopOwner(req, res); if (!o) return;
+    try {
+      var b = req.body || {};
+      var title = shopTxt(b.title, 120), price = Math.round(Number(b.price)), mrp = Math.round(Number(b.mrp) || 0), stock = Math.round(Number(b.stock));
+      var cat = SHOP_CATS.indexOf(String(b.category)) > -1 ? String(b.category) : "";
+      if (title.length < 3) return res.status(400).json({ error: "Give your product a name." });
+      if (!(price >= 1 && price <= 10000000)) return res.status(400).json({ error: "Enter a price in rupees." });
+      if (!cat) return res.status(400).json({ error: "Choose a category." });
+      if (!(stock >= 0 && stock <= 100000)) return res.status(400).json({ error: "Enter how many you have." });
+      if (!(mrp >= price && mrp <= 10000000)) mrp = 0;
+      var now = Date.now(), id = String(b.id || ""), prev = null;
+      if (id) {
+        var pid = parseId(id);
+        if (!pid || pid.space !== o.d.space_id) return res.status(400).json({ error: "Bad product." });
+        prev = await shopRead(o.eng, id);
+        if (!prev) return res.status(404).json({ error: "This product no longer exists." });
+      } else id = newId(o.d.space_id);
+      var data = { kind: "milan-product", id: id, title: title, price: price, mrp: mrp, category: cat, description: shopTxt(b.description, 2000), stock: stock,
+        city: shopTxt(b.city, 60), status: b.status === "paused" ? "paused" : "live", photos: prev ? (prev.data.photos || []) : [], createdMs: prev ? prev.data.createdMs : now, updatedMs: now };
+      var w = await shopWrite(o.eng, id, data.createdMs, data);
+      if (w.status !== 201 && w.status !== 200) { console.error("shop write:", w.status, JSON.stringify(w.body || {}).slice(0, 160)); return res.status(502).json({ error: "Your DWN could not store the product." }); }
+      shopCache.at = 0;
+      res.json({ id: id });
+    } catch (e) { console.error("shop save:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not save the product." }); }
+  });
+  app.post("/api/shop/products/:id/photo", async function (req, res) {
+    var o = shopOwner(req, res); if (!o) return;
+    var id = String(req.params.id || ""), pid = parseId(id), tmp = null;
+    if (!pid || pid.space !== o.d.space_id) return res.status(400).json({ error: "Bad product." });
+    try {
+      var p = await shopRead(o.eng, id);
+      if (!p) return res.status(404).json({ error: "This product no longer exists." });
+      var photos = p.data.photos || [];
+      if (photos.length >= SHOP_MAX_PHOTOS) return res.status(400).json({ error: "A product can have up to 6 photos." });
+      var buf = Buffer.from(String((req.body || {}).jpeg || ""), "base64");
+      if (buf.length < 200 || buf.length > 4 * 1024 * 1024 || buf[0] !== 0xff || buf[1] !== 0xd8) return res.status(400).json({ error: "Please choose a photo (JPEG, up to 4 MB)." });
+      var dir = dwnSpaceDir(o.d), qerr = dir ? checkQuota(dir, buf.length, 0) : null;
+      if (qerr) return res.status(qerr.code).json(qerr.body);
+      var blob = "shop-" + id + "-" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex");
+      tmp = tmpFile(id + "-" + crypto.randomBytes(3).toString("hex"), "jpg"); fs.writeFileSync(tmp, buf);
+      if (!(await blobPutFile(o.eng, blob, tmp, "image/jpeg"))) throw new Error("blob store write failed");
+      p.data.photos = photos.concat([blob]); p.data.updatedMs = Date.now();
+      var w = await shopWrite(o.eng, id, p.data.createdMs, p.data);
+      if (w.status !== 201 && w.status !== 200) { blobDelete(o.eng, blob); throw new Error("engine write " + w.status); }
+      shopCache.at = 0;
+      res.json({ ok: true, photos: p.data.photos.length });
+    } catch (e) { console.error("shop photo:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not save the photo." }); }
+    finally { if (tmp) { try { fs.unlinkSync(tmp); } catch (x) { } } }
+  });
+  app.delete("/api/shop/products/:id", async function (req, res) {
+    var o = shopOwner(req, res); if (!o) return;
+    var id = String(req.params.id || ""), pid = parseId(id);
+    if (!pid || pid.space !== o.d.space_id) return res.status(400).json({ error: "Bad product." });
+    try {
+      var p = await shopRead(o.eng, id);
+      if (p) { (p.data.photos || []).forEach(function (bl) { blobDelete(o.eng, bl); }); await call(o.eng, "delete", { recordId: id }); }
+      shopCache.at = 0;
+      res.json({ ok: true });
+    } catch (e) { console.error("shop delete:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not delete the product." }); }
+  });
+  app.get("/api/shop/photo/:id/:n", async function (req, res) {
+    var id = String(req.params.id || ""), pid = parseId(id), n = parseInt(req.params.n, 10);
+    if (!pid || !(n >= 0 && n < SHOP_MAX_PHOTOS)) return res.status(404).end();
+    try {
+      var eng = engineBySpace(pid.space); if (!eng) return res.status(404).end();
+      var p = await shopRead(eng, id), bl = p && (p.data.photos || [])[n];
+      if (!bl) return res.status(404).end();
+      var meta = await blobMeta(eng, bl); if (!meta) return res.status(404).end();
+      var size = Number(meta.size);
+      res.set("Content-Type", "image/jpeg"); res.set("X-Content-Type-Options", "nosniff"); res.set("Cache-Control", "public, max-age=600"); res.set("Content-Length", String(size));
+      for (var ci = 0; ci * BLOB_CHUNK < size; ci++) {
+        if (res.writableEnded || req.destroyed) break;
+        var cr = await blobReq(eng, "get", { "X-Blob-Id": bl, "X-Blob-Index": String(ci) }, Buffer.alloc(0));
+        if (!cr || cr.status !== 200) break;
+        if (!res.write(cr.body)) await new Promise(function (ok) { res.once("drain", ok); res.once("close", ok); });
+      }
+      res.end();
+    } catch (e) { if (!res.headersSent) res.status(500).end(); else res.end(); }
+  });
+
   app.get("/api/posts/:id/media", async function (req, res) {
     var d = userFrom(req, true);
     var id = String(req.params.id || ""), pid = parseId(id);
