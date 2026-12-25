@@ -568,7 +568,7 @@ function callPush(did, ev) {
   var w = callWait.get(did); if (w) { callWait.delete(did); w.forEach(function (fn) { try { fn(); } catch (e) {} }); }
 }
 function callTake(did) { var now = Date.now(), q = (callQ.get(did) || []).filter(function (e) { return now - e.at < 60000; }); callQ.delete(did); return q; }
-function callBusy(did) { var b = false; calls.forEach(function (c) { if (c.from === did || c.to === did) b = true; }); return b; }
+function callBusy(did) { var b = false; calls.forEach(function (c) { if (c.from === did || c.to === did) b = true; }); return b || !!roomOf(did); }
 setInterval(function () {
   var now = Date.now();
   calls.forEach(function (c, id) {
@@ -691,6 +691,114 @@ app.post("/api/calls/:id/signal", async function (req, res) {
     callPush(other, { kind: kind, callId: id, data: data });
     res.json(kind === "accept" ? { ok: true, iceServers: turnCreds(me.did) } : { ok: true });
   } catch (e) { console.error("call signal:", e.message); if (!res.headersSent) res.status(500).json({ error: "Call signal failed." }); }
+});
+/* MILAN-ROOMS: group calls of up to four people as a full mesh. The server only relays signalling between members; audio and
+   video travel directly (or through TURN) between every pair of phones, end to end encrypted with DTLS-SRTP. */
+var rooms = new Map(), ROOM_MAX = 4;
+function roomOf(did) { var f = null; rooms.forEach(function (r, id) { if (r.members.indexOf(did) > -1) f = id; }); return f; }
+function roomPush(r, except, ev) { r.members.forEach(function (d) { if (d !== except) callPush(d, Object.assign({ roomId: r.id }, ev)); }); }
+function roomEnd(r) { roomPush(r, null, { kind: "room-end" }); Object.keys(r.invited).forEach(function (d) { callPush(d, { kind: "room-cancel", roomId: r.id }); }); rooms.delete(r.id); }
+function roomDrop(r, did) {
+  var i = r.members.indexOf(did); if (i > -1) r.members.splice(i, 1);
+  roomPush(r, did, { kind: "room-left", did: did, name: r.names[did] || "" });
+  if (r.members.length <= 1 && !Object.keys(r.invited).length) roomEnd(r);
+  else if (r.members.length === 0) roomEnd(r);
+}
+async function roomName(did) { try { var p = (await chPersons([did]))[0] || {}; return p.name || "MILAN user"; } catch (e) { return "MILAN user"; } }
+setInterval(function () {
+  var now = Date.now();
+  rooms.forEach(function (r) {
+    Object.keys(r.invited).forEach(function (d) {
+      if (now - r.invited[d] > 45000) { delete r.invited[d]; callPush(d, { kind: "room-cancel", roomId: r.id }); roomPush(r, null, { kind: "room-declined", did: d, name: r.names[d] || "" }); if (r.members.length <= 1 && !Object.keys(r.invited).length) roomEnd(r); }
+    });
+    if (now - r.at > 6 * 3600 * 1000) rooms.delete(r.id);
+  });
+}, 10000).unref();
+app.get("/api/rooms/friends", async function (req, res) {
+  try {
+    var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+    res.set("Cache-Control", "no-store");
+    var fr = (await chFriends(me.did)) || [];
+    var dids = fr.map(function (x) { return typeof x === "string" ? x : (x && (x.did || x.friend_did || x.peer_did || x.other)) || ""; }).filter(function (d) { return SP_DID.test(d); });
+    var ps = dids.length ? ((await chPersons(dids)) || []) : [];
+    res.json({ items: dids.map(function (d, i) { var p = ps.find(function (x) { return x && x.did === d; }) || ps[i] || {}; return { did: d, name: p.name || "MILAN user", busy: callBusy(d) }; }) });
+  } catch (e) { console.error("room friends:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not load your friends." }); }
+});
+app.post("/api/rooms/create", async function (req, res) {
+  try {
+    var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+    if (roomOf(me.did)) return res.status(409).json({ error: "You are already in a group call." });
+    var b = req.body || {}, video = b.video === true, withDid = String(b.with || ""), fromCall = String(b.fromCall || "");
+    var id = require("crypto").randomBytes(9).toString("hex"), r = { id: id, host: me.did, video: video, members: [me.did], invited: {}, names: {}, at: Date.now() };
+    r.names[me.did] = await roomName(me.did);
+    var c = fromCall ? calls.get(fromCall) : null;
+    if (c && (c.from === me.did || c.to === me.did)) {
+      var other = c.from === me.did ? c.to : c.from;
+      if (!withDid || withDid === other) {
+        calls.delete(fromCall);
+        try { callLog(c, "ended", c.state === "active" ? (Date.now() - c.at) / 1000 : 0); } catch (e) { }
+        r.invited[other] = Date.now(); r.names[other] = await roomName(other);
+        callPush(other, { kind: "room-invite", roomId: id, from: me.did, name: r.names[me.did], video: video, upgrade: true, fromCall: fromCall });
+      }
+    }
+    rooms.set(id, r);
+    res.json({ roomId: id, iceServers: turnCreds(me.did) });
+  } catch (e) { console.error("room create:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not start a group call." }); }
+});
+app.post("/api/rooms/:id/invite", async function (req, res) {
+  try {
+    var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var r = rooms.get(String(req.params.id || "")); if (!r || r.members.indexOf(me.did) < 0) return res.status(404).json({ error: "This group call has ended." });
+    var to = String((req.body || {}).to || "");
+    if (!SP_DID.test(to) || to === me.did || !(await chIsFriend(me.did, to))) return res.status(403).json({ error: "You can add only your friends." });
+    if (r.members.indexOf(to) > -1 || r.invited[to]) return res.json({ ok: true, already: true });
+    if (r.members.length + Object.keys(r.invited).length >= ROOM_MAX) return res.status(409).json({ error: "A group call can have up to 4 people." });
+    if (callBusy(to)) return res.json({ busy: true });
+    r.invited[to] = Date.now(); r.names[to] = await roomName(to);
+    callPush(to, { kind: "room-invite", roomId: r.id, from: me.did, name: r.names[me.did], video: r.video, count: r.members.length });
+    roomPush(r, null, { kind: "room-inviting", did: to, name: r.names[to] });
+    res.json({ ok: true });
+  } catch (e) { console.error("room invite:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not add them." }); }
+});
+app.post("/api/rooms/:id/join", async function (req, res) {
+  try {
+    var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var r = rooms.get(String(req.params.id || "")); if (!r) return res.status(404).json({ error: "This group call has ended." });
+    if (r.members.indexOf(me.did) < 0) {
+      if (!r.invited[me.did]) return res.status(403).json({ error: "You were not invited to this call." });
+      if (r.members.length >= ROOM_MAX) return res.status(409).json({ error: "This group call is full." });
+      delete r.invited[me.did]; r.members.push(me.did);
+      if (!r.names[me.did]) r.names[me.did] = await roomName(me.did);
+      roomPush(r, me.did, { kind: "room-joined", did: me.did, name: r.names[me.did] });
+    }
+    res.json({ roomId: r.id, video: r.video, members: r.members.filter(function (d) { return d !== me.did; }).map(function (d) { return { did: d, name: r.names[d] || "MILAN user" }; }), iceServers: turnCreds(me.did) });
+  } catch (e) { console.error("room join:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not join the group call." }); }
+});
+app.post("/api/rooms/:id/leave", async function (req, res) {
+  try {
+    var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var r = rooms.get(String(req.params.id || "")); if (r && r.members.indexOf(me.did) > -1) roomDrop(r, me.did);
+    res.json({ ok: true });
+  } catch (e) { if (!res.headersSent) res.status(500).json({ error: "Failed." }); }
+});
+app.post("/api/rooms/:id/decline", async function (req, res) {
+  try {
+    var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var r = rooms.get(String(req.params.id || ""));
+    if (r && r.invited[me.did]) { delete r.invited[me.did]; roomPush(r, null, { kind: "room-declined", did: me.did, name: r.names[me.did] || "" }); if (r.members.length <= 1 && !Object.keys(r.invited).length) roomEnd(r); }
+    res.json({ ok: true });
+  } catch (e) { if (!res.headersSent) res.status(500).json({ error: "Failed." }); }
+});
+app.post("/api/rooms/:id/signal", async function (req, res) {
+  try {
+    var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
+    var r = rooms.get(String(req.params.id || "")); if (!r || r.members.indexOf(me.did) < 0) return res.status(404).json({ error: "This group call has ended." });
+    var b = req.body || {}, to = String(b.to || ""), kind = String(b.kind || ""), data = b.data && typeof b.data === "object" ? b.data : null;
+    if (r.members.indexOf(to) < 0 || ["offer", "answer", "ice"].indexOf(kind) < 0 || !data) return res.status(400).json({ error: "Bad signal." });
+    if (JSON.stringify(data).length > 20000) return res.status(413).json({ error: "Call data too large." });
+    callPush(to, { kind: "room-signal", roomId: r.id, from: me.did, sig: kind, data: data });
+    res.json({ ok: true });
+  } catch (e) { if (!res.headersSent) res.status(500).json({ error: "Signal failed." }); }
 });
 app.get("/api/calls/poll", async function (req, res) {
   var me = await spMe(req); if (!me) return res.status(401).json({ error: "Please sign in again." });
