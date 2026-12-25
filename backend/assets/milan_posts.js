@@ -847,7 +847,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
     return new Promise(function (ok) {
       var rq = require("http").get({ host: "127.0.0.1", port: 7311, path: "/wiki?q=" + encodeURIComponent(q.slice(0, 200)), timeout: 3500 }, function (rs) {
         var b = ""; rs.setEncoding("utf8"); rs.on("data", function (c) { b += c; });
-        rs.on("end", function () { if (rs.statusCode !== 200) return ok(null); try { var j = JSON.parse(b); ok({ title: j.title || j.Title || "", url: j.url || j.URL || j.Url || "", lead: j.lead || j.Lead || "" }); } catch (e) { ok(null); } });
+        rs.on("end", function () { if (rs.statusCode !== 200) return ok(null); try { var j = JSON.parse(b); ok({ title: j.title || j.Title || "", url: j.url || j.URL || j.Url || "", lead: j.lead || j.Lead || "", infobox: (function (x) { return typeof x === "string" ? x : (x ? JSON.stringify(x) : ""); })(j.infobox || j.Infobox) }); } catch (e) { ok(null); } });
       });
       rq.on("timeout", function () { rq.destroy(); ok(null); }); rq.on("error", function () { ok(null); });
     });
@@ -905,6 +905,31 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       });
     });
   }
+  /* MILAN-CHAMELEON-SITES: navigational results. A query that names a well-known site gets its real link at the top, and for
+     anything else the official website comes from the matching Wikipedia infobox. Links open inside Chameleon. */
+  var CS_SITES = { "youtube": "youtube.com", "you tube": "youtube.com", "yt": "youtube.com", "facebook": "facebook.com", "fb": "facebook.com", "instagram": "instagram.com", "insta": "instagram.com",
+    "whatsapp": "web.whatsapp.com", "whatsapp web": "web.whatsapp.com", "twitter": "x.com", "linkedin": "linkedin.com", "gmail": "mail.google.com", "google": "google.com", "google maps": "maps.google.com",
+    "maps": "maps.google.com", "wikipedia": "wikipedia.org", "amazon": "amazon.in", "flipkart": "flipkart.com", "myntra": "myntra.com", "meesho": "meesho.com", "ajio": "ajio.com", "nykaa": "nykaa.com",
+    "netflix": "netflix.com", "hotstar": "hotstar.com", "jiocinema": "jiocinema.com", "prime video": "primevideo.com", "spotify": "open.spotify.com", "gaana": "gaana.com", "jiosaavn": "jiosaavn.com",
+    "reddit": "reddit.com", "github": "github.com", "chatgpt": "chatgpt.com", "claude": "claude.ai", "gemini": "gemini.google.com", "telegram": "web.telegram.org", "snapchat": "snapchat.com",
+    "pinterest": "pinterest.com", "quora": "quora.com", "irctc": "irctc.co.in", "paytm": "paytm.com", "phonepe": "phonepe.com", "zomato": "zomato.com", "swiggy": "swiggy.com", "blinkit": "blinkit.com",
+    "zepto": "zeptonow.com", "sbi": "onlinesbi.sbi", "hdfc": "hdfcbank.com", "icici": "icicibank.com", "uber": "uber.com", "ola": "olacabs.com", "rapido": "rapido.bike", "milan": "milanlife.in",
+    "milan life": "milanlife.in", "cricbuzz": "cricbuzz.com", "espncricinfo": "espncricinfo.com", "bbc": "bbc.com", "ndtv": "ndtv.com", "times of india": "timesofindia.indiatimes.com", "aaj tak": "aajtak.in",
+    "aajtak": "aajtak.in", "dainik bhaskar": "bhaskar.com", "microsoft": "microsoft.com", "outlook": "outlook.live.com", "yahoo": "yahoo.com", "bing": "bing.com", "duckduckgo": "duckduckgo.com",
+    "brave": "search.brave.com", "canva": "canva.com", "zoom": "zoom.us", "discord": "discord.com", "twitch": "twitch.tv", "stackoverflow": "stackoverflow.com", "stack overflow": "stackoverflow.com",
+    "udemy": "udemy.com", "coursera": "coursera.org", "khan academy": "khanacademy.org", "byjus": "byjus.com", "unacademy": "unacademy.com", "makemytrip": "makemytrip.com", "goibibo": "goibibo.com",
+    "airbnb": "airbnb.com", "booking": "booking.com", "imdb": "imdb.com", "naukri": "naukri.com", "indeed": "indeed.com", "uidai": "uidai.gov.in", "aadhaar": "uidai.gov.in", "digilocker": "digilocker.gov.in",
+    "income tax": "incometax.gov.in", "epfo": "epfindia.gov.in", "passport": "passportindia.gov.in" };
+  function csSites(q, w, toks) {
+    var qn = " " + String(q).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim() + " ", out = [];
+    function add(d) { d = String(d).toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[\/?#].*$/, ""); if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) && out.indexOf(d) < 0) out.push(d); }
+    Object.keys(CS_SITES).sort(function (a, b) { return b.length - a.length; }).forEach(function (k) { if (k.length >= 2 && qn.indexOf(" " + k + " ") > -1) add(CS_SITES[k]); });
+    if (w && w.infobox && toks.some(function (x) { return csTok(w.title).indexOf(x) > -1; })) {
+      var m = /website[^a-z0-9]{0,24}((?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+)/i.exec(w.infobox);
+      if (m) add(m[1]);
+    }
+    return out.slice(0, 4);
+  }
   app.get("/search", async function (req, res) {
     res.set({ "Cache-Control": "no-store, private", "X-Robots-Tag": "noindex, nofollow" });
     var ip = String(req.headers["cf-connecting-ip"] || String(req.headers["x-forwarded-for"] || "").split(",")[0] || req.ip || "").trim();
@@ -919,6 +944,7 @@ module.exports = function (app, pool, dwnSpaceDir, path, fs, checkQuota) {
       var corp = got[0], posts = csRank(corp.docs, toks).slice(0, 10), news = csRank(got[1], toks).slice(0, 8), w = got[2], ms = Date.now() - t0;
       var html = head + '<h1 style="font-size:clamp(26px,5vw,40px)"><span class="w grad">' + csEsc(q) + '</span></h1>' + form
         + '<p class="lead" style="font-size:14px">Searched ' + corp.dwns + ' decentralized web nodes (' + corp.docs.length + ' public posts) and MILAN\'s knowledge index in ' + ms + ' ms.</p></div></section><section class="sec"><div class="ms-sec">';
+      var sites = csSites(q, w, toks); if (sites.length) html += '<div class="ms-card r"><h2>Websites</h2><ul class="cs-list">' + sites.map(function (d) { return '<li><a href="https://' + csEsc(d) + '"><b>' + csEsc(d) + '</b></a><div class="m">https://' + csEsc(d) + '</div></li>'; }).join("") + '</ul></div>';
       if (w && w.lead) html += '<div class="ms-card r cs-ans"><h2>' + csEsc(w.title || q) + '</h2><p>' + csSnip(w.lead, toks, 700) + '</p>' + (w.url ? '<p style="opacity:.7;font-size:13px">From Wikipedia &middot; <a href="' + csEsc(w.url) + '" rel="noopener">Read more</a></p>' : '') + '</div>';
       html += '<div class="ms-card r" style="margin-top:16px"><h2>From MILAN members (decentralized web nodes)</h2>' + (posts.length ? '<ul class="cs-list">' + posts.map(function (x) { var d = x.d; return '<li><div>' + csSnip(d.text, toks) + '</div><div class="m">MILAN member &middot; ' + csEsc(String(d.did).slice(0, 20)) + '&hellip;' + (d.at ? ' &middot; ' + csDay(d.at) : '') + '</div></li>'; }).join("") + '</ul>' : '<p>No public post in any MILAN node mentions this yet.</p>') + '</div>';
       html += '<div class="ms-card r" style="margin-top:16px"><h2>News and knowledge</h2>' + (news.length ? '<ul class="cs-list">' + news.map(function (x) { var d = x.d; return '<li><a href="' + csEsc(d.url) + '" rel="noopener"><b>' + csEsc(d.title || d.url) + '</b></a><div>' + csSnip(d.text, toks) + '</div><div class="m">' + csEsc(d.source) + (d.at ? ' &middot; ' + csDay(d.at) : '') + '</div></li>'; }).join("") + '</ul>' : '<p>Nothing in MILAN\'s knowledge index matches this yet.</p>') + '</div>';
