@@ -315,6 +315,12 @@ object Api {
     suspend fun roomDecline(id: String): JSONObject = JSONObject(call("/api/rooms/" + enc(id) + "/decline", "POST", JSONObject()))
     suspend fun roomSignal(id: String, to: String, kind: String, data: JSONObject): JSONObject = JSONObject(call("/api/rooms/" + enc(id) + "/signal", "POST", JSONObject().put("to", to).put("kind", kind).put("data", data)))
     suspend fun roomFriends(): JSONArray = JSONObject(call("/api/rooms/friends")).optJSONArray("items") ?: JSONArray()
+    /* MILAN-SHOP */
+    suspend fun shopList(q: String, cat: String): JSONArray = JSONObject(call("/api/shop/products?q=" + enc(q) + "&cat=" + enc(cat))).optJSONArray("items") ?: JSONArray()
+    suspend fun shopMine(): JSONArray = JSONObject(call("/api/shop/mine")).optJSONArray("items") ?: JSONArray()
+    suspend fun shopSave(o: JSONObject): JSONObject = JSONObject(call("/api/shop/products", "POST", o))
+    suspend fun shopPhoto(id: String, jpeg: ByteArray): JSONObject = JSONObject(call("/api/shop/products/" + enc(id) + "/photo", "POST", JSONObject().put("jpeg", android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP))))
+    suspend fun shopDelete(id: String): String = call("/api/shop/products/" + enc(id), "DELETE")
     /* MILAN-PRIVACY-CONTROLS */
     private fun privCtl(o: JSONObject): PrivCtl {
         fun ppl(k: String) = (o.optJSONArray(k) ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("did") to it.optString("name") } }

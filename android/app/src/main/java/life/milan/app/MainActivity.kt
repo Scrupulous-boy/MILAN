@@ -178,6 +178,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 "settings" -> { go(tab); settingsOpen = true }
                 "storage" -> { go(tab); StorageNav.open.value = true }
                 "ai" -> { go(tab); AiNav.open.value = true }
+                "shop" -> { go(tab); ShopNav.open.value = true }
                 "markets" -> { go(tab); MarketsNav.open.value = true }
                 "themes" -> { go(tab); ThemeNav.open.value = true }
                 "travel" -> { go(tab); TravelNav.open.value = true }
@@ -221,6 +222,7 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 MilanClockDriver()
                 MilanOverlay(AiNav.open.value) { MilanAiScreen(onAuthFail) { AiNav.open.value = false } }
                 MilanOverlay(TravelNav.open.value) { TravelAgentScreen(onAuthFail) { TravelNav.open.value = false } }
+                MilanOverlay(ShopNav.open.value) { ShopScreen(onAuthFail) { ShopNav.open.value = false } }
                 MilanOverlay(MarketsNav.open.value) { MarketsScreen(onAuthFail) { MarketsNav.open.value = false } }
                 MilanOverlay(MusicNav.open.value) { MilanMusicScreen { MusicNav.open.value = false } }
                 MilanOverlay(GamesNav.open.value) { MilanGamesScreen { GamesNav.open.value = false } }
