@@ -76,5 +76,6 @@
         </service>
         <service android:name="life.milan.app.ScreenShareService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />
         <receiver android:name="life.milan.app.CallActionReceiver" android:exported="false" />
+        <meta-data android:name="com.google.android.geo.API_KEY" android:value="${MAPS_API_KEY}" />
     </application>
 </manifest>

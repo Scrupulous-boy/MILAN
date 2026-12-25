@@ -24,6 +24,7 @@ jobs:
         env:
           MILAN_KEYSTORE: ${{ runner.temp }}/milan.p12
           MILAN_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: gradle assembleRelease --no-daemon --stacktrace
       - name: Version
         id: v

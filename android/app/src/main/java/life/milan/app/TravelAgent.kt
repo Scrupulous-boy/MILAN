@@ -72,6 +72,32 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.JointType
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MapStyleOptions
+import com.google.android.gms.maps.model.RoundCap
+import com.google.maps.android.compose.CameraMoveStartedReason
+import com.google.maps.android.compose.Circle
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.Polyline
+import com.google.maps.android.compose.rememberCameraPositionState
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /* MILAN-TRAVEL-AGENT: live location saved only in the user's DWN (GPS only), live clock, steps, distance, places passed. */
 object TravelNav { val open = mutableStateOf(false) }
@@ -90,6 +116,15 @@ private fun travelPlace(o: JSONObject?): TravelPlace? {
 }
 
 private fun travelHas(c: Context, p: String): Boolean = ContextCompat.checkSelfPermission(c, p) == PackageManager.PERMISSION_GRANTED
+
+/* MILAN-TRAVEL-MAP: Google Maps view. Dark themes get a night map in the theme's own background color. */
+private const val TRAVEL_NIGHT = """[{"elementType":"geometry","stylers":[{"color":"BG"}]},{"elementType":"labels.text.fill","stylers":[{"color":"#8a8fb5"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"BG"}]},{"featureType":"road","elementType":"geometry","stylers":[{"color":"#262a4d"}]},{"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#3b2f7d"}]},{"featureType":"water","elementType":"geometry","stylers":[{"color":"#071b2d"}]},{"featureType":"poi","elementType":"geometry","stylers":[{"color":"#161a34"}]},{"featureType":"poi.park","elementType":"geometry","stylers":[{"color":"#0f2a24"}]},{"featureType":"transit","elementType":"geometry","stylers":[{"color":"#1b1f3d"}]}]"""
+
+private fun travelMeters(a: LatLng, b: LatLng): Double {
+    val dLat = Math.toRadians(b.latitude - a.latitude); val dLng = Math.toRadians(b.longitude - a.longitude)
+    val h = sin(dLat / 2).pow(2) + cos(Math.toRadians(a.latitude)) * cos(Math.toRadians(b.latitude)) * sin(dLng / 2).pow(2)
+    return 2 * 6371000.0 * asin(sqrt(h))
+}
 
 private fun travelDur(ms: Long): String { val m = ms / 60000; val h = m / 60; return if (h > 0) "${h}h ${m % 60}m" else "${m}m" }
 
@@ -125,12 +160,25 @@ fun TravelAgentScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
     var steps by remember { mutableLongStateOf(prefs.getLong("last", -1L)) }
     var lastSent by remember { mutableLongStateOf(0L) }
     val trail = remember { mutableStateListOf<String>() }
+    val pts = remember { mutableStateListOf<LatLng>() }
     val tf = remember { SimpleDateFormat("hh:mm:ss a", Locale.getDefault()) }
     val df = remember { SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()) }
 
     BackHandler { onBack() }
 
     fun setOn(v: Boolean) { tracking = v; prefs.edit().putBoolean("on", v).apply() }
+    fun addPt(o: JSONObject?) {
+        if (o == null || !o.has("lat")) return
+        val p = LatLng(o.optDouble("lat"), o.optDouble("lng"))
+        val l = pts.lastOrNull()
+        if (l == null || travelMeters(l, p) > 3.0) { pts.add(p); if (pts.size > 400) pts.removeAt(0) }
+    }
+    fun seed(o: JSONObject?) {
+        if (o == null) return
+        val a = o.optJSONArray("trail")
+        if (pts.isEmpty() && a != null) for (i in 0 until a.length()) addPt(a.optJSONObject(i))
+        addPt(o)
+    }
 
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
         hasLoc = travelHas(ctx, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -153,7 +201,7 @@ fun TravelAgentScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
         scope.launch {
             try {
                 val o = JSONObject(Api.travelPost(loc.latitude, loc.longitude, loc.accuracy))
-                cur = o.optJSONObject("current")
+                cur = o.optJSONObject("current"); seed(cur)
                 val sp = o.optJSONObject("step")?.optString("place", "") ?: ""
                 if (sp.isNotEmpty() && sp != "null" && trail.firstOrNull() != sp) { trail.add(0, sp); if (trail.size > 12) trail.removeAt(trail.size - 1) }
                 err = ""
@@ -162,7 +210,7 @@ fun TravelAgentScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
-        try { cur = JSONObject(Api.travelGet()).optJSONObject("current") } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { err = niceErr(e, "Travel Agent could not load.") }
+        try { cur = JSONObject(Api.travelGet()).optJSONObject("current"); seed(cur) } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { err = niceErr(e, "Travel Agent could not load.") }
     }
     LaunchedEffect(Unit) { while (true) { AppFg.awaitOn(); now = System.currentTimeMillis(); delay(1000) } }
 
@@ -225,69 +273,101 @@ fun TravelAgentScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
     val updated = c?.optLong("updatedMs", 0L) ?: 0L
     val stepText = if (steps >= 0) steps.toString() else if (travelled > 0) "~" + (travelled / 0.762).toLong() else "0"
     val distText = if (travelled < 1000) "${travelled.toLong()} m" else String.format(Locale.US, "%.2f km", travelled / 1000.0)
+    val th = MT.cur
+    val accent = th.accent
+    val glass = th.bg.copy(alpha = 0.86f)
+    val line = th.fg.copy(alpha = 0.12f)
+    val cam = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(LatLng(22.5, 79.0), 4.2f) }
+    var follow by remember { mutableStateOf(true) }
+    val here = pts.lastOrNull()
+    val acc = (c?.optDouble("accuracy", 0.0) ?: 0.0).coerceIn(8.0, 120.0)
+    val style = remember(th.id) { if (th.light) null else MapStyleOptions(TRAVEL_NIGHT.replace("BG", String.format("#%06X", 0xFFFFFF and th.bg.toArgb()))) }
+    val inf = rememberInfiniteTransition(label = "here")
+    val pulse by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1800)), label = "p")
+    val panelMax = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
+    LaunchedEffect(cam.isMoving) { if (cam.isMoving && cam.cameraMoveStartedReason == CameraMoveStartedReason.GESTURE) follow = false }
+    LaunchedEffect(here, follow) {
+        val p = here ?: return@LaunchedEffect
+        if (follow) try { cam.animate(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(p).zoom(17f).tilt(55f).bearing(cam.position.bearing).build()), 1100) } catch (e: Exception) { }
+    }
 
-    Box(Modifier.fillMaxSize().milanBg().pointerInput(Unit) {}) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
-                Column(Modifier.padding(start = 6.dp)) {
-                    Text("Travel Agent", color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Live \u00b7 saved only in your DWN", color = Muted, fontSize = 12.sp)
-                }
+    Box(Modifier.fillMaxSize().background(th.bg).pointerInput(Unit) {}) {
+        GoogleMap(
+            modifier = Modifier.fillMaxSize(),
+            cameraPositionState = cam,
+            properties = MapProperties(isBuildingEnabled = true, mapStyleOptions = style),
+            uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = false, mapToolbarEnabled = false, compassEnabled = true),
+            contentPadding = PaddingValues(top = 90.dp, bottom = 260.dp)
+        ) {
+            if (pts.size > 1) {
+                Polyline(points = pts.toList(), color = accent.copy(alpha = 0.32f), width = 28f, jointType = JointType.ROUND, startCap = RoundCap(), endCap = RoundCap())
+                Polyline(points = pts.toList(), color = accent, width = 11f, jointType = JointType.ROUND, startCap = RoundCap(), endCap = RoundCap())
             }
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(listOf(MT.c(0xFF2B1D63), MT.c(0xFF123F55))))
-                .border(1.dp, MT.c(0x33FFFFFF), RoundedCornerShape(26.dp)).padding(20.dp)) {
+            if (here != null) {
+                val mpp = 156543.03392 * cos(Math.toRadians(here.latitude)) / 2.0.pow(cam.position.zoom.toDouble())
+                Circle(center = here, radius = acc, fillColor = accent.copy(alpha = 0.12f), strokeColor = accent.copy(alpha = 0.35f), strokeWidth = 2f)
+                Circle(center = here, radius = mpp * (10.0 + 30.0 * pulse), fillColor = accent.copy(alpha = 0.30f * (1f - pulse)), strokeColor = accent.copy(alpha = 0.6f * (1f - pulse)), strokeWidth = 3f, zIndex = 1f)
+                Circle(center = here, radius = mpp * 8.0, fillColor = Color.White, strokeColor = accent, strokeWidth = 10f, zIndex = 2f)
+            }
+        }
+        Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            .background(glass).border(1.dp, line, RoundedCornerShape(22.dp)).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = th.fg) }
+            Column(Modifier.weight(1f)) {
+                Text("Travel Agent", color = th.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TravelPulse(tracking)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (tracking) "LIVE" else "PAUSED", color = if (tracking) MT.c(0xFF39E58C) else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.weight(1f))
-                    if (updated > 0) Text("Updated " + travelAgo(now - updated), color = Muted, fontSize = 11.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (tracking) "LIVE" + (if (updated > 0) " \u00b7 " + travelAgo(now - updated) else "") else "PAUSED", color = if (tracking) MT.c(0xFF39E58C) else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
-                Spacer(Modifier.height(14.dp))
-                Text("You are in", color = MT.c(0xB3FFFFFF), fontSize = 13.sp)
-                Text(place?.title ?: if (c != null) "Your current spot" else "Not located yet", color = MT.fg, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                if (sub.isNotEmpty()) Text(sub, color = MT.c(0xCCFFFFFF), fontSize = 15.sp)
-                if (c != null) Text(String.format(Locale.US, "%.5f, %.5f  \u00b7  \u00b1%d m", c.optDouble("lat", 0.0), c.optDouble("lng", 0.0), c.optDouble("accuracy", 0.0).toInt()), color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                if (status.isNotEmpty()) Text(status, color = MT.c(0xFFFFC46B), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                Spacer(Modifier.height(16.dp))
-                Text(tf.format(Date(now)), color = MT.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-                Text(df.format(Date(now)), color = MT.c(0xB3FFFFFF), fontSize = 13.sp)
             }
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(tf.format(Date(now)), color = th.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 12.dp))
+        }
+        if (!follow && here != null) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 80.dp, end = 16.dp).size(48.dp).clip(CircleShape)
+            .background(glass).border(1.dp, line, CircleShape).clickable { follow = true }, contentAlignment = Alignment.Center) {
+            MIcon(Icons.Rounded.MyLocation, contentDescription = "Back to me", tint = accent)
+        }
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(12.dp).clip(RoundedCornerShape(28.dp))
+            .background(glass).border(1.dp, line, RoundedCornerShape(28.dp)).heightIn(max = panelMax).verticalScroll(rememberScrollState()).padding(18.dp)) {
+            Text(if (c != null) "You are in" else df.format(Date(now)), color = Muted, fontSize = 12.sp)
+            Text(place?.title ?: if (c != null) "Your current spot" else "Start live tracking to see where you are", color = th.fg, fontSize = if (place != null) 26.sp else 18.sp, fontWeight = FontWeight.Bold)
+            if (sub.isNotEmpty()) Text(sub, color = th.fg.copy(alpha = 0.75f), fontSize = 14.sp)
+            if (status.isNotEmpty()) Text(status, color = MT.c(0xFFFFC46B), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            if (err.isNotEmpty()) Text(err, color = MT.c(0xFFFF7C8A), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Row(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TravelStat("Steps", stepText)
                 TravelStat("Distance", distText)
                 TravelStat("Journey", if (started > 0) travelDur(now - started) else "0m")
             }
-            if (err.isNotEmpty()) Text(err, color = MT.c(0xFFFF7C8A), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().height(54.dp).clip(RoundedCornerShape(27.dp))
+            Box(Modifier.padding(top = 14.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp))
                 .background(Brush.horizontalGradient(if (tracking) listOf(MT.c(0xFF3A3A4C), MT.c(0xFF2A2A38)) else listOf(MT.c(0xFF7B5CFF), MT.c(0xFFFF5C9A))))
                 .clickable { if (tracking) setOn(false) else start() }, contentAlignment = Alignment.Center) {
-                Text(if (tracking) "Pause live tracking" else "Start live tracking", color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (tracking) "Pause live tracking" else "Start live tracking", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
             if (trail.isNotEmpty()) {
-                Text("Places you passed", color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 6.dp))
-                trail.forEach { p ->
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MT.c(0x10FFFFFF)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(MT.c(0xFF7B5CFF)))
-                        Spacer(Modifier.width(10.dp))
-                        Text(p, color = MT.fg, fontSize = 14.sp)
+                Text("Places you passed", color = th.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    trail.forEach { p ->
+                        Row(Modifier.clip(RoundedCornerShape(16.dp)).background(accent.copy(alpha = 0.14f)).border(1.dp, accent.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(accent))
+                            Spacer(Modifier.width(8.dp))
+                            Text(p, color = th.fg, fontSize = 13.sp, maxLines = 1)
+                        }
                     }
                 }
             }
-            Text("Your location is saved only in your own DWN. MILAN finds area names on its own offline map and never shares your location with anyone. Live tracking runs while this screen is open.",
-                color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp))
+            Text("Your location is saved only in your own DWN, and area names come from MILAN's own offline map. The map itself is drawn by Google Maps, so Google sees which map area you are viewing. Live tracking runs while this screen is open.",
+                color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 14.dp))
             Text("Delete my location from DWN", color = MT.c(0xFFFF7C8A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 20.dp).clickable {
+                modifier = Modifier.padding(top = 10.dp).clickable {
                     scope.launch {
                         try {
-                            Api.travelDelete(); cur = null; trail.clear(); steps = -1L
+                            Api.travelDelete(); cur = null; trail.clear(); pts.clear(); steps = -1L
                             prefs.edit().remove("base").remove("carry").remove("last").apply()
                         } catch (e: AuthException) { onAuthFail() } catch (e: Exception) { err = niceErr(e, "Could not delete. Try again.") }
                     }
                 })
-            Spacer(Modifier.height(40.dp))
         }
     }
 }
