@@ -321,6 +321,7 @@ object Api {
     suspend fun shopSave(o: JSONObject): JSONObject = JSONObject(call("/api/shop/products", "POST", o))
     suspend fun shopPhoto(id: String, jpeg: ByteArray): JSONObject = JSONObject(call("/api/shop/products/" + enc(id) + "/photo", "POST", JSONObject().put("jpeg", android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP))))
     suspend fun shopDelete(id: String): String = call("/api/shop/products/" + enc(id), "DELETE")
+    suspend fun shopOndc(q: String, cat: String): JSONArray = JSONObject(call("/api/shop/ondc?q=" + enc(q) + "&cat=" + enc(cat))).optJSONArray("items") ?: JSONArray()
     /* MILAN-PRIVACY-CONTROLS */
     private fun privCtl(o: JSONObject): PrivCtl {
         fun ppl(k: String) = (o.optJSONArray(k) ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("did") to it.optString("name") } }

@@ -38,6 +38,26 @@ app.use(function (req, res, next) {
 });
 
 require("./ai-routes")(app, express);
+/* MILAN-ONDC-RAW: ONDC callbacks keep the exact bytes that arrived (often gzip), because the sender signs bytes, not parsed JSON. */
+app.use(function (req, res, next) {
+  if (req.method !== "POST" || req.path.indexOf("/ondc/") !== 0) return next();
+  var chunks = [], size = 0, done = false;
+  function fail(code, msg) { if (done) return; done = true; res.status(code).json({ message: { ack: { status: "NACK" } }, error: { type: "JSON-SCHEMA-ERROR", code: "30000", message: msg } }); }
+  req.on("data", function (c) { if (done) return; size += c.length; if (size > 10485760) { fail(413, "Body too large"); req.destroy(); return; } chunks.push(c); });
+  req.on("end", function () {
+    if (done) return;
+    var zlib = require("zlib"), wire = Buffer.concat(chunks), enc = String(req.headers["content-encoding"] || "identity").toLowerCase().trim(), body = wire, lim = { maxOutputLength: 20971520 };
+    try {
+      if (enc === "gzip" || enc === "x-gzip") body = zlib.gunzipSync(wire, lim);
+      else if (enc === "deflate") body = zlib.inflateSync(wire, lim);
+      else if (enc === "br") body = zlib.brotliDecompressSync(wire, lim);
+      else if (enc !== "identity" && enc !== "") return fail(415, "Unsupported encoding");
+      req.rawWire = wire; req.rawBody = body; req.body = JSON.parse(body.toString("utf8") || "{}"); req._body = true;
+    } catch (e) { return fail(400, "Bad body"); }
+    done = true; next();
+  });
+  req.on("error", function () { fail(400, "Bad body"); });
+});
 app.use(express.json(Object.assign({verify:function(q,s,b){q.rawBody=b}},{ limit: "10mb" })));
 try { require("./milan_markets.js")(app, function () { return { spMe: spMe, pfRecord: pfRecord }; }); } catch (e) { console.error("markets module:", e.message); }
 try { require("./milan_notify.js")(app, function () { return { pool: pool, jwt: jwt, secret: JWT_SECRET }; }); } catch (e) { console.error("MILAN notify disabled:", e && e.message); }

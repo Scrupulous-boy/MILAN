@@ -80,7 +80,17 @@ class ShopItem(val id: String, val seller: String, val sellerName: String, val t
 private val SHOP_CATS = listOf("Fashion", "Electronics", "Home", "Beauty", "Books", "Food", "Handmade", "Sports", "Kids", "Other")
 private fun shopItem(o: JSONObject) = ShopItem(o.optString("id"), o.optString("seller"), o.optString("sellerName"), o.optString("title"), o.optLong("price"),
     o.optLong("mrp"), o.optString("category"), o.optString("description"), o.optInt("stock"), o.optString("city"), o.optInt("photos"), o.optString("status"))
-private fun shopPhotoUrl(id: String, n: Int) = "https://milanlife.in/api/shop/photo/" + id + "/" + n
+private val ONDC_IMG = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+private fun shopPhotoUrl(id: String, n: Int) = ONDC_IMG[id]?.getOrNull(n) ?: ("https://milanlife.in/api/shop/photo/" + id + "/" + n)
+/* MILAN-ONDC: products from sellers on ONDC, the open commerce network of India, shown next to MILAN sellers. */
+private suspend fun ondcItems(q: String, cat: String): List<ShopItem> = try {
+    val a = Api.shopOndc(q, cat)
+    (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { o ->
+        val im = o.optJSONArray("images")
+        if (im != null) { ONDC_IMG[o.optString("id")] = (0 until im.length()).map { im.optString(it) } }
+        shopItem(o)
+    }
+} catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
 private fun rupees(v: Long): String = "\u20B9" + java.text.NumberFormat.getIntegerInstance(java.util.Locale("en", "IN")).format(v)
 private fun offOf(p: ShopItem): Int = if (p.mrp > p.price && p.mrp > 0) ((p.mrp - p.price) * 100 / p.mrp).toInt() else 0
 
@@ -195,7 +205,7 @@ private fun ShopProduct(p: ShopItem, isMine: Boolean, onClose: () -> Unit, onEdi
                     }
                 }
                 if (p.description.isNotEmpty()) Text(p.description, color = MT.fg.copy(alpha = 0.85f), fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 16.dp))
-                Text("MILAN does not take payment for this listing yet. Agree on payment and delivery with the seller in chat, and pay only when you are sure.",
+                Text(if (p.seller == "ondc") "This listing comes from ONDC, the open commerce network of India (its test network for now). Buying it inside MILAN is arriving in a future MILAN update." else "MILAN does not take payment for this listing yet. Agree on payment and delivery with the seller in chat, and pay only when you are sure.",
                     color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 16.dp))
                 Spacer(Modifier.height(110.dp))
             }
@@ -204,6 +214,8 @@ private fun ShopProduct(p: ShopItem, isMine: Boolean, onClose: () -> Unit, onEdi
             if (isMine) {
                 ProfileButton("Edit", Modifier.weight(1f)) { onEdit() }
                 ProfileButton("Delete", Modifier.weight(1f)) { confirm = true }
+            } else if (p.seller == "ondc") ProfileButton("ONDC checkout coming soon", Modifier.weight(1f), primary = true) {
+                Toast.makeText(ctx, "Buying ONDC products inside MILAN is arriving in a future MILAN update", Toast.LENGTH_LONG).show()
             } else ProfileButton(if (p.stock > 0) "Buy \u00b7 chat with seller" else "Ask the seller", Modifier.weight(1f), primary = true) {
                 ChatNav.open(p.seller, p.sellerName)
                 Toast.makeText(ctx, "Tell the seller you want: " + p.title, Toast.LENGTH_LONG).show()
@@ -332,7 +344,7 @@ fun ShopScreen(onAuthFail: () -> Unit, onBack: () -> Unit) {
     BackHandler { when { selling -> { selling = false; editing = null }; shown != null -> shown = null; else -> onBack() } }
     LaunchedEffect(q, cat, reload) {
         if (q.isNotEmpty()) delay(350)
-        try { val a = Api.shopList(q.trim(), cat); shopItems = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { shopItem(it) }; err = "" }
+        try { val a = Api.shopList(q.trim(), cat); shopItems = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { shopItem(it) } + ondcItems(q.trim(), cat); err = "" }
         catch (e: AuthException) { onAuthFail() } catch (e: Exception) { err = niceErr(e, "Could not load the shop.") }
     }
     LaunchedEffect(tab, reload) {
