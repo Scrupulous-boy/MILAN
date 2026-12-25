@@ -1,5 +1,25 @@
 package life.milan.app
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,18 +71,26 @@ fun compact(n: Int): String = when {
 
 @Composable
 fun StatBox(n: Int?, label: String) {
+    val statAnim by animateIntAsState(n ?: 0, tween(900, easing = FastOutSlowInEasing), label = "stat")
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(n?.let { compact(it) } ?: "-", color = MT.fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(if (n == null) "-" else compact(statAnim), color = MT.fg, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
         Text(label, color = Muted, fontSize = 11.sp)
     }
 }
 
 @Composable
 fun ProfileButton(text: String, modifier: Modifier, primary: Boolean = false, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val sc by animateFloatAsState(if (pressed) 0.94f else 1f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "press")
+    val hap = LocalHapticFeedback.current
     Box(
-        modifier.height(38.dp).clip(RoundedCornerShape(10.dp)).background(if (primary) Purple else MT.c(0x1AFFFFFF)).clickable { onClick() },
+        modifier.height(40.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(RoundedCornerShape(14.dp))
+            .background(if (primary) Brush.horizontalGradient(listOf(Purple, MT.c(0xFFFF5C9A))) else SolidColor(MT.c(0x1AFFFFFF)))
+            .border(1.dp, if (primary) Color.Transparent else MT.c(0x22FFFFFF), RoundedCornerShape(14.dp))
+            .clickable(interactionSource = src, indication = null) { hap.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() },
         contentAlignment = Alignment.Center
-    ) { Text(text, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+    ) { Text(text, color = if (primary) Color.White else MT.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
 @Composable
@@ -115,16 +143,14 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().profileEnter()) {
                 if (onBack != null) Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) { MIcon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
                     Text(ext?.username?.takeIf { it.isNotEmpty() } ?: displayName, color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
                     if (!isMe) ProfileMoreButton(did, displayName)
                 }
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(90.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, Cyan))).padding(3.dp)) {
-                        Box(Modifier.fillMaxSize().clip(CircleShape).milanBg().padding(2.dp)) { Avatar(did, displayName, 80.dp) }
-                    }
+                    ProfileHalo(did, displayName)
                     Column(Modifier.padding(start = 14.dp).weight(1f)) {
                         Text(displayName, color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -168,11 +194,11 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
                         else (listOf(0 to Icons.Outlined.GridOn, 1 to MilanIcons.Reels, 3 to Icons.Outlined.AssignmentInd, 4 to Icons.Rounded.Repeat) + (if (isMe) listOf(5 to Icons.Outlined.Inventory2) else emptyList()))
                     tabs.forEach { (r, ic) ->
                         Box(
-                            Modifier.weight(1f).height(46.dp).clickable { ptab = r }.background(if (ptab == r) MT.c(0x14FFFFFF) else Color.Transparent),
+                            Modifier.weight(1f).height(48.dp).clickable { ptab = r },
                             contentAlignment = Alignment.Center
                         ) {
-                            MIcon(ic, contentDescription = null, tint = if (ptab == r) Color.White else Muted)
-                            if (ptab == r) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.45f).height(2.dp).background(Color.White))
+                            ProfileTabIcon(ic, ptab == r)
+                            
                         }
                     }
                 }
@@ -184,7 +210,7 @@ fun ProfileView(did: String, name: String, isMe: Boolean, onAuthFail: () -> Unit
             Text(if (ptab >= 2 && extraBusy) "Loading..." else when (ptab) { 1 -> "No reels yet."; 2 -> "Nothing saved here yet."; 4 -> "No reposts yet."; 5 -> "Archived posts show here. Only you can see them."; 3 -> if (isMe) "No photos or videos of you yet." else "No photos or videos of them yet."; else -> "No posts yet." }, color = Muted, modifier = Modifier.padding(32.dp))
         }
         items(list, key = { it.id }) { p ->
-                ProfileTile(p) { if (p.isVideo || p.ytId.isNotEmpty()) reelAt = p.id else shown = p }
+                Box(Modifier.animateItem()) { ProfileTile(p) { if (p.isVideo || p.ytId.isNotEmpty()) reelAt = p.id else shown = p } }
             }
     }
     shown?.let { p ->
@@ -292,3 +318,36 @@ fun PeopleScreen2(onAuthFail: () -> Unit, onOpen: (String, String) -> Unit) {
         }
     }
 }
+
+/* MILAN-PROFILE-PREMIUM: animated halo, entrance, springy tabs. All motion runs in graphicsLayer on the render thread. */
+@Composable
+private fun ProfileHalo(did: String, name: String) {
+    val inf = rememberInfiniteTransition(label = "halo")
+    val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "spin")
+    val breathe by inf.animateFloat(0.45f, 1f, infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe")
+    var on by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { on = true }
+    val pop by animateFloatAsState(if (on) 1f else 0.6f, spring(dampingRatio = 0.55f, stiffness = 260f), label = "pop")
+    Box(Modifier.size(100.dp).graphicsLayer { scaleX = pop; scaleY = pop }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(100.dp).graphicsLayer { alpha = breathe }.clip(CircleShape).background(Brush.radialGradient(listOf(Purple.copy(alpha = 0.5f), Color.Transparent))))
+        Box(Modifier.size(90.dp).graphicsLayer { rotationZ = spin }.clip(CircleShape).background(Brush.sweepGradient(listOf(Purple, Cyan, MT.c(0xFFFF5C9A), Purple))))
+        Box(Modifier.size(84.dp).clip(CircleShape).milanBg().padding(2.dp)) { Avatar(did, name, 80.dp) }
+    }
+}
+
+@Composable
+private fun Modifier.profileEnter(): Modifier {
+    var on by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { on = true }
+    val a by animateFloatAsState(if (on) 1f else 0f, tween(520, easing = FastOutSlowInEasing), label = "enter")
+    return this.graphicsLayer { alpha = a; translationY = (1f - a) * 40f }
+}
+
+@Composable
+private fun BoxScope.ProfileTabIcon(ic: ImageVector, on: Boolean) {
+    val a by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 400f), label = "tab")
+    Box(Modifier.matchParentSize().graphicsLayer { alpha = a }.background(MT.c(0x10FFFFFF)))
+    Box(Modifier.graphicsLayer { scaleX = 1f + 0.15f * a; scaleY = 1f + 0.15f * a }) { MIcon(ic, contentDescription = null, tint = if (on) MT.fg else Muted) }
+    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.5f).height(3.dp).graphicsLayer { scaleX = a; alpha = a }.clip(RoundedCornerShape(2.dp)).background(Brush.horizontalGradient(listOf(Purple, Cyan))))
+}
+
