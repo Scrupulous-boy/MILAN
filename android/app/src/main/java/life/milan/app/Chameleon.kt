@@ -119,7 +119,7 @@ private fun chamUrl(raw: String, engine: String): String? {
     if (s.startsWith("http://", true) || s.startsWith("https://", true)) return s
     if (!s.contains(" ") && s.contains(".") && !s.endsWith(".")) return "https://" + s
     val q = java.net.URLEncoder.encode(s, "UTF-8")
-    return when (engine) { "chameleon" -> "https://milanlife.in/search?q=" + q; "brave" -> "https://search.brave.com/search?q=" + q; "google" -> "https://www.google.com/search?q=" + q; "bing" -> "https://www.bing.com/search?q=" + q; else -> "https://duckduckgo.com/?q=" + q }
+    return when (engine) { "chameleon" -> "https://milanlife.in/search?q=" + q; "yahoo" -> "https://search.yahoo.com/search?p=" + q; "brave" -> "https://search.brave.com/search?q=" + q; "google" -> "https://www.google.com/search?q=" + q; "bing" -> "https://www.bing.com/search?q=" + q; else -> "https://duckduckgo.com/?q=" + q }
 }
 private fun chamHost(u: String): String = runCatching { Uri.parse(u).host }.getOrNull()?.removePrefix("www.") ?: u
 private fun chamTime(ms: Long): String = runCatching { java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(ms)) }.getOrDefault("")
@@ -264,6 +264,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
     var showTabs by remember { mutableStateOf(false) }
     var showHist by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var setEng by remember { mutableStateOf("") }
     var findOpen by remember { mutableStateOf(false) }
     var findQ by remember { mutableStateOf("") }
     var findN by remember { mutableIntStateOf(0) }
@@ -334,7 +335,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
     BackHandler {
         val w = active.web
         when {
-            showSettings -> { showSettings = false }
+            showSettings -> { showSettings = false; if (setEng.isNotEmpty() && cfg.engine != setEng) open(chamHomeOf(cfg.engine)) }
             showTabs -> { showTabs = false }
             findOpen -> { closeFind() }
             full -> { full = false }
@@ -366,6 +367,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
                         }
                     }
                     Box {
+                        IconButton(onClick = { focus.clearFocus(); active.web?.let { if (active.prog in 1..99) it.stopLoading() else it.reload() } }) { Icon(Icons.Rounded.Refresh, contentDescription = "Reload", tint = MT.fg) }
                         IconButton(onClick = { focus.clearFocus(); menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = MT.fg) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(MT.c(0xFF1A1F3A))) {
                             MItem("New tab", Icons.Rounded.Add) { menu = false; newTab(false) }
@@ -378,7 +380,8 @@ fun ChameleonScreen(onClose: () -> Unit) {
                                 MItem("Desktop site", Icons.Rounded.DesktopWindows, checked = active.desktop) { menu = false; desktopToggle() }
                             }
                             MItem("Full screen", Icons.Rounded.Fullscreen) { menu = false; full = true }
-                            MItem("Settings", Icons.Rounded.Settings) { menu = false; showSettings = true }
+                            MItem("Reload", Icons.Rounded.Refresh) { menu = false; active.web?.reload() }
+                            MItem("Settings", Icons.Rounded.Settings) { menu = false; setEng = cfg.engine; showSettings = true }
                         }
                     }
                 }
@@ -424,7 +427,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
             }
         }
         if (showTabs) TabSwitcher(tabs, activeId, onPick = { t -> activeId = t.id; showTabs = false; findOpen = false }, onCloseTab = { t -> closeTab(t) }, onNew = { inc -> newTab(inc) }, onCloseAll = { tabs.toList().forEach { t -> closeTab(t) } }, onDone = { showTabs = false })
-        if (showSettings) ChamSettings(cfg, tabs, onClose = { showSettings = false }, onHistory = { showSettings = false; showHist = true })
+        if (showSettings) ChamSettings(cfg, tabs, onClose = { showSettings = false; if (setEng.isNotEmpty() && cfg.engine != setEng) open(chamHomeOf(cfg.engine)) }, onHistory = { showSettings = false; showHist = true })
         if (showHist) ChamHistory(onOpen = { u -> showHist = false; open(u) }, onClose = { showHist = false })
     }
 }
@@ -499,7 +502,7 @@ private fun ChamSettings(cfg: ChamCfg, tabs: List<ChamTab>, onClose: () -> Unit,
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
                 SetHead("Search engine")
-                listOf("chameleon" to "Chameleon Search (DWN)", "brave" to "Brave Search (private)", "ddg" to "DuckDuckGo (private)", "google" to "Google", "bing" to "Bing").forEach { (k, n) ->
+                listOf("chameleon" to "Chameleon Search (DWN)", "brave" to "Brave Search (private)", "ddg" to "DuckDuckGo (private)", "google" to "Google", "bing" to "Bing", "yahoo" to "Yahoo").forEach { (k, n) ->
                     Row(Modifier.fillMaxWidth().clickable { cfg.engine = k; cfg.persist() }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = cfg.engine == k, onClick = { cfg.engine = k; cfg.persist() }, colors = RadioButtonDefaults.colors(selectedColor = CAccent, unselectedColor = CDim))
                         Text(n, color = MT.fg, fontSize = 15.sp)
@@ -646,3 +649,9 @@ private fun ChamHistory(onOpen: (String) -> Unit, onClose: () -> Unit) {
 
 /* MILAN-CHAMELEON-HOME: Chameleon opens on Chameleon Search, and every new tab starts there. */
 private const val CS_HOME = "https://milanlife.in/search"
+
+/* MILAN-CHAMELEON-ENGINE-HOME: the page that opens when someone picks a search engine in Chameleon settings. */
+private fun chamHomeOf(engine: String): String = when (engine) {
+    "google" -> "www.google.com"; "bing" -> "www.bing.com"; "yahoo" -> "search.yahoo.com"
+    "brave" -> "search.brave.com"; "ddg" -> "duckduckgo.com"; else -> "milanlife.in/search"
+}
