@@ -24,7 +24,7 @@
 (function(){
 var mode=window.MILAN_ACCOUNT_MODE||"verify",q=new URLSearchParams(location.search),em=q.get("email")||"",tk=q.get("token")||"",v=document.getElementById("macc-v");
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-var APP="intent://#Intent;package=life.milan.app;S.browser_fallback_url="+encodeURIComponent("https://milanlife.in/")+";end",DL="https://github.com/Scrupulous-boy/MILAN/releases/latest/download/milanlife.apk";
+var APP="intent://#Intent;package=life.milan.app;S.browser_fallback_url="+encodeURIComponent("https://milanlife.in/")+";end",DL="/get-app?from=acc-panel";
 function btns(){return (/Android/i.test(navigator.userAgent)?'<a class="bt" href="'+APP+'">Open MILAN app</a>':'')+'<a class="bt w" href="'+DL+'">Get the Android app</a>'}
 function post(u,b){return fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{s:r.status,j:j}})})}
 var tick='<div class="ok">&#10003;</div>';

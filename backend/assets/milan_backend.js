@@ -1596,6 +1596,42 @@ function throttled(key, ms) {
 function sha(s) { return crypto.createHash("sha256").update(String(s)).digest("hex"); }
 function safeEq(a, b) { a = Buffer.from(String(a)); b = Buffer.from(String(b)); return a.length === b.length && crypto.timingSafeEqual(a, b); }
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+/* MILAN-GET-APP: every download button goes through /get-app, which logs the device and page (no IP, nothing personal) and
+   sends the browser on to the signed APK. Computer visitors can ask for the link by email; the address is never stored,
+   only a short hash is kept in memory for a day to stop repeats. */
+var APK_URL = "https://github.com/Scrupulous-boy/MILAN/releases/latest/download/milanlife.apk";
+function appDev(ua) { ua = String(ua || ""); return /iPhone|iPad|iOS/.test(ua) ? "iphone" : /Android/.test(ua) ? "android" : "computer"; }
+app.get("/get-app", function (req, res) {
+  var ua = String(req.headers["user-agent"] || "");
+  if (!/bot|crawl|spider|preview/i.test(ua)) console.log("get-app " + appDev(ua) + " from=" + String(req.query.from || "direct").replace(/[^a-z0-9-]/gi, "").slice(0, 40));
+  res.set("Cache-Control", "no-store"); res.set("X-Robots-Tag", "noindex");
+  res.redirect(302, APK_URL);
+});
+var linkByIp = new Map(), linkByMail = new Map();
+setInterval(function () { var now = Date.now(); linkByIp.forEach(function (v, k) { if (!v.some(function (t) { return now - t < 3600000; })) linkByIp.delete(k); }); linkByMail.forEach(function (t, k) { if (now - t > 86400000) linkByMail.delete(k); }); }, 600000).unref();
+app.post("/api/public/send-app-link", async function (req, res) {
+  try {
+    res.set("Cache-Control", "no-store");
+    var ip = String(req.headers["cf-connecting-ip"] || req.ip || ""), now = Date.now();
+    var hits = (linkByIp.get(ip) || []).filter(function (t) { return now - t < 3600000; });
+    if (hits.length >= 3) return res.status(429).json({ error: "Please try again in an hour." });
+    var email = String((req.body || {}).email || "").trim().toLowerCase();
+    if (email.length > 254 || !/^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/.test(email)) return res.status(400).json({ error: "Please enter a valid email address." });
+    var key = require("crypto").createHash("sha256").update(email).digest("hex").slice(0, 16);
+    if (linkByMail.has(key)) return res.json({ ok: true, already: true });
+    hits.push(now); linkByIp.set(ip, hits); linkByMail.set(key, now);
+    var link = appUrl() + "/get-app?from=email";
+    var html = '<!doctype html><html><body style="margin:0;padding:24px;background:#ffffff;font-family:Roboto,Arial,Helvetica,sans-serif;color:#111827"><div style="max-width:520px;margin:0 auto">'
+      + '<h1 style="font-size:22px;margin:0 0 12px">MILAN for your phone</h1>'
+      + '<p style="font-size:15px;line-height:1.6;margin:0 0 20px">Open this email on your Android phone and tap the button to download MILAN, the private, ad-free social app.</p>'
+      + '<a href="' + link + '" style="display:inline-block;background:#7C3AED;color:#ffffff;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:600">Download MILAN for Android</a>'
+      + '<p style="font-size:13px;line-height:1.6;color:#6b7280;margin:20px 0 0">MILAN works on Android 7.0 and above. If your phone asks, allow installs from this source to finish installing. You got this email because this address was entered on milanlife.in. We do not save it or send anything else.</p></div></body></html>';
+    var text = "MILAN for your phone\n\nOpen this email on your Android phone and use this link to download MILAN:\n" + link + "\n\nMILAN works on Android 7.0 and above. You got this email because this address was entered on milanlife.in. We do not save it or send anything else.";
+    await sendMail(email, "Your MILAN download link", { text: text, html: html });
+    console.log("get-app phone-link sent");
+    res.json({ ok: true });
+  } catch (e) { console.error("send app link:", e.message); if (!res.headersSent) res.status(500).json({ error: "Could not send the email. Please try again." }); }
+});
 async function sendMail(to, subject, m) {
   var port = Number(process.env.SMTP_PORT || 587);
   if (!mailer) mailer = nodemailer.createTransport({ host: process.env.SMTP_HOST, port: port, secure: port === 465, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
