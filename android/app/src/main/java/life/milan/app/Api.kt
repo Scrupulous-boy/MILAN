@@ -322,6 +322,13 @@ object Api {
     suspend fun shopPhoto(id: String, jpeg: ByteArray): JSONObject = JSONObject(call("/api/shop/products/" + enc(id) + "/photo", "POST", JSONObject().put("jpeg", android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP))))
     suspend fun shopDelete(id: String): String = call("/api/shop/products/" + enc(id), "DELETE")
     suspend fun shopOndc(q: String, cat: String): JSONArray = JSONObject(call("/api/shop/ondc?q=" + enc(q) + "&cat=" + enc(cat))).optJSONArray("items") ?: JSONArray()
+    suspend fun ondcCheckout(): JSONObject = JSONObject(call("/api/shop/ondc/checkout"))
+    suspend fun ondcQuote(o: JSONObject): JSONObject = JSONObject(call("/api/shop/ondc/quote", "POST", o))
+    suspend fun ondcAddress(o: JSONObject): JSONObject = JSONObject(call("/api/shop/ondc/address", "POST", o))
+    suspend fun ondcPlace(o: JSONObject): JSONObject = JSONObject(call("/api/shop/ondc/place", "POST", o))
+    suspend fun ondcOrder(txn: String): JSONObject = JSONObject(call("/api/shop/ondc/orders/" + enc(txn)))
+    suspend fun ondcOrders(): JSONArray = JSONObject(call("/api/shop/ondc/orders")).optJSONArray("items") ?: JSONArray()
+    suspend fun ondcOrderAction(txn: String, action: String, o: JSONObject): JSONObject = JSONObject(call("/api/shop/ondc/orders/" + enc(txn) + "/" + action, "POST", o))
     /* MILAN-PRIVACY-CONTROLS */
     private fun privCtl(o: JSONObject): PrivCtl {
         fun ppl(k: String) = (o.optJSONArray(k) ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("did") to it.optString("name") } }

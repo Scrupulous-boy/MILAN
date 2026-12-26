@@ -130,11 +130,11 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     /* MILAN-INSTANT-NAV: any option closes every open screen first */
-    fun clearOverlays() { ShopNav.open.value = false; GamesNav.open.value = false; notifOpen = false; settingsOpen = false; openUser = null; StorageNav.open.value = false; NotifPrefs.open.value = false; AiNav.open.value = false; TravelNav.open.value = false; MusicNav.open.value = false; ChameleonNav.open.value = false; VerifyNav.open.value = false }
+    fun clearOverlays() { ShopNav.open.value = false; OndcNav.close(); GamesNav.open.value = false; notifOpen = false; settingsOpen = false; openUser = null; StorageNav.open.value = false; NotifPrefs.open.value = false; AiNav.open.value = false; TravelNav.open.value = false; MusicNav.open.value = false; ChameleonNav.open.value = false; VerifyNav.open.value = false }
     var globalBusy by remember { mutableStateOf(false) }
     val globalPull = rememberPullToRefreshState()
     val globalHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val globalPullOn = !GamesNav.open.value && !AiNav.open.value && !ChameleonNav.open.value && !TravelNav.open.value && !MarketsNav.open.value && !MusicNav.open.value && !VerifyNav.open.value && !ShopNav.open.value
+    val globalPullOn = !GamesNav.open.value && !AiNav.open.value && !ChameleonNav.open.value && !TravelNav.open.value && !MarketsNav.open.value && !MusicNav.open.value && !VerifyNav.open.value && !ShopNav.open.value && OndcNav.item.value == null && !OndcNav.orders.value
     LaunchedEffect(globalBusy) {
         if (globalBusy) {
             FeedNav.refresh.intValue++; RefreshNav.tick.intValue++
@@ -223,6 +223,8 @@ fun MainScreen(onAuthFail: () -> Unit, onLogout: () -> Unit) {
                 MilanOverlay(AiNav.open.value) { MilanAiScreen(onAuthFail) { AiNav.open.value = false } }
                 MilanOverlay(TravelNav.open.value) { TravelAgentScreen(onAuthFail) { TravelNav.open.value = false } }
                 MilanOverlay(ShopNav.open.value) { ShopScreen(onAuthFail) { ShopNav.open.value = false } }
+                MilanOverlay(OndcNav.item.value != null) { OndcCheckoutScreen(onAuthFail) }
+                MilanOverlay(OndcNav.orders.value) { OndcOrdersScreen(onAuthFail) }
                 MilanOverlay(MarketsNav.open.value) { MarketsScreen(onAuthFail) { MarketsNav.open.value = false } }
                 MilanOverlay(MusicNav.open.value) { MilanMusicScreen { MusicNav.open.value = false } }
                 MilanOverlay(GamesNav.open.value) { MilanGamesScreen { GamesNav.open.value = false } }

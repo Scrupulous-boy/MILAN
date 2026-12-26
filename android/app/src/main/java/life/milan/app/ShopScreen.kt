@@ -214,9 +214,7 @@ private fun ShopProduct(p: ShopItem, isMine: Boolean, onClose: () -> Unit, onEdi
             if (isMine) {
                 ProfileButton("Edit", Modifier.weight(1f)) { onEdit() }
                 ProfileButton("Delete", Modifier.weight(1f)) { confirm = true }
-            } else if (p.seller == "ondc") ProfileButton("ONDC checkout coming soon", Modifier.weight(1f), primary = true) {
-                Toast.makeText(ctx, "Buying ONDC products inside MILAN is arriving in a future MILAN update", Toast.LENGTH_LONG).show()
-            } else ProfileButton(if (p.stock > 0) "Buy \u00b7 chat with seller" else "Ask the seller", Modifier.weight(1f), primary = true) {
+            } else if (p.seller == "ondc") ProfileButton("Buy on ONDC", Modifier.weight(1f), primary = true) { OndcNav.open(p) } else ProfileButton(if (p.stock > 0) "Buy \u00b7 chat with seller" else "Ask the seller", Modifier.weight(1f), primary = true) {
                 ChatNav.open(p.seller, p.sellerName)
                 Toast.makeText(ctx, "Tell the seller you want: " + p.title, Toast.LENGTH_LONG).show()
                 ShopNav.open.value = false
