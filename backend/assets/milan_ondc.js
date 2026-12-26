@@ -405,7 +405,7 @@ module.exports = function (app) {
     var o = getOrder(req, res); if (!o) return;
     if (!o.order_id) return res.status(400).json({ error: "confirm first" });
     /* MILAN-ONDC-CANCEL: only the buyer cancellation codes the ONDC log validator accepts (051, 052, 053, 010, 999); no descriptor in 1.2.0. */
-    var rid = ["051", "052", "053", "010", "999"].indexOf(String((req.body || {}).reason || "")) >= 0 ? String(req.body.reason) : "052";
+    var rid = ["051", "052", "053", "010", "999"].indexOf(String((req.body || {}).reason || "")) >= 0 ? String(req.body.reason) : "010";
     var r = await step(o, "cancel", { order_id: o.order_id, cancellation_reason_id: rid });
     o.cancel_reason = rid;
     var ord = (r.reply && (r.reply.message || {}).order) || {};
