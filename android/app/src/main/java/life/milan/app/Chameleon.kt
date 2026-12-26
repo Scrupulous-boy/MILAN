@@ -51,6 +51,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -279,6 +282,15 @@ fun ChameleonScreen(onClose: () -> Unit) {
     var findN by remember { mutableIntStateOf(0) }
     var findI by remember { mutableIntStateOf(0) }
     val findFocus = remember { FocusRequester() }
+    var siteInfo by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
+    var showBm by remember { mutableStateOf(false) }
+    var readerOn by remember { mutableStateOf(false) }
+    var readerTitle by remember { mutableStateOf("") }
+    var readerBody by remember { mutableStateOf("") }
+    var speaking by remember { mutableStateOf(false) }
+    var tts by remember { mutableStateOf<android.speech.tts.TextToSpeech?>(null) }
+    val bms = remember { mutableStateListOf<Pair<String, String>>().apply { (prefs.getString("bookmarks", "") ?: "").split("\n").filter { it.contains('\t') }.forEach { val k = it.indexOf('\t'); add(it.substring(0, k) to it.substring(k + 1)) } } }
     var fileCb by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
     val filePick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         fileCb?.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray()); fileCb = null
@@ -328,6 +340,51 @@ fun ChameleonScreen(onClose: () -> Unit) {
     fun closeFind() { findOpen = false; findQ = ""; findN = 0; findI = 0; active.web?.clearMatches() }
     val progAnim by animateFloatAsState(targetValue = active.prog / 100f, animationSpec = tween(220), label = "chamProg")
     LaunchedEffect(findOpen) { if (findOpen) { delay(150); runCatching { findFocus.requestFocus() } } }
+    fun saveBms() { prefs.edit().putString("bookmarks", bms.joinToString("\n") { it.first + "\t" + it.second.replace("\n", " ").replace("\t", " ") }).apply() }
+    fun toggleBm() {
+        val u = active.url; if (!u.startsWith("http")) return
+        val k = bms.indexOfFirst { it.first == u }
+        if (k >= 0) { bms.removeAt(k); Toast.makeText(ctx, "Bookmark removed", Toast.LENGTH_SHORT).show() }
+        else { bms.add(0, u to active.title.ifBlank { chamHost(u) }); Toast.makeText(ctx, "Bookmarked", Toast.LENGTH_SHORT).show() }
+        saveBms()
+    }
+    fun clearSiteCookies(u: String) {
+        val cm = CookieManager.getInstance(); val raw = cm.getCookie(u) ?: return; val host = Uri.parse(u).host ?: return
+        raw.split(";").map { it.substringBefore("=").trim() }.filter { it.isNotEmpty() }.forEach { n ->
+            cm.setCookie(u, "$n=; Max-Age=0; Path=/"); cm.setCookie(u, "$n=; Max-Age=0; Path=/; Domain=$host"); cm.setCookie(u, "$n=; Max-Age=0; Path=/; Domain=." + host.removePrefix("www."))
+        }
+        cm.flush()
+    }
+    fun readPage(then: (String, String) -> Unit) {
+        val w = active.web ?: return
+        w.evaluateJavascript(CHAM_READ_JS) { r ->
+            val o = runCatching { org.json.JSONObject(r) }.getOrNull()
+            val x = o?.optString("x").orEmpty().trim()
+            if (x.isEmpty()) Toast.makeText(ctx, "There is no readable text on this page.", Toast.LENGTH_SHORT).show() else then(o?.optString("t").orEmpty(), x.take(60000))
+        }
+    }
+    fun stopSpeak() { tts?.stop(); speaking = false }
+    fun speak(text: String) {
+        val chunks = text.chunked(3500)
+        if (chunks.isEmpty()) return
+        val go = { e: android.speech.tts.TextToSpeech ->
+            e.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) { if (utteranceId == "cham" + (chunks.size - 1)) speaking = false }
+                @Deprecated("Deprecated in Java") override fun onError(utteranceId: String?) { speaking = false }
+            })
+            chunks.forEachIndexed { i, c -> e.speak(c, if (i == 0) android.speech.tts.TextToSpeech.QUEUE_FLUSH else android.speech.tts.TextToSpeech.QUEUE_ADD, null, "cham$i") }
+            speaking = true
+        }
+        val cur = tts
+        if (cur != null) { go(cur); return }
+        var made: android.speech.tts.TextToSpeech? = null
+        made = android.speech.tts.TextToSpeech(ctx) { st ->
+            val e = made
+            if (st == android.speech.tts.TextToSpeech.SUCCESS && e != null) { tts = e; go(e) } else Toast.makeText(ctx, "Text to speech is not available on this phone.", Toast.LENGTH_SHORT).show()
+        }
+    }
+    DisposableEffect(Unit) { onDispose { tts?.stop(); tts?.shutdown() } }
 
     LaunchedEffect(active.id, active.url, active.showHome) { if (!editing) input = if (active.showHome) "" else active.url }
     LaunchedEffect(full) {
@@ -424,22 +481,54 @@ fun ChameleonScreen(onClose: () -> Unit) {
         if (showTabs) TabSwitcher(tabs, activeId, onPick = { t -> activeId = t.id; showTabs = false; findOpen = false }, onCloseTab = { t -> closeTab(t) }, onNew = { inc -> newTab(inc) }, onCloseAll = { tabs.toList().forEach { t -> closeTab(t) } }, onDone = { showTabs = false })
         if (showSettings) ChamSettings(cfg, tabs, onClose = { showSettings = false; if (setEng.isNotEmpty() && cfg.engine != setEng) open(chamHomeOf(cfg.engine)) }, onHistory = { showSettings = false; showHist = true })
         if (showHist) ChamHistory(onOpen = { u -> showHist = false; open(u) }, onClose = { showHist = false })
-        ChamMenuSheet(menu, active.showHome, active.incognito, active.desktop, if (active.showHome) "" else active.title, if (active.showHome) "" else active.url, onDismiss = { menu = false }) { act ->
+        if (readerOn) ChamReader(readerTitle, readerBody, speaking, onListen = { if (speaking) stopSpeak() else speak(readerBody) }, onClose = { readerOn = false })
+        if (showBm) ChamBookmarks(bms, onOpen = { u -> showBm = false; open(u) }, onDelete = { b -> bms.remove(b); saveBms() }, onClose = { showBm = false })
+        if (speaking && !readerOn) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 64.dp).clip(RoundedCornerShape(24.dp)).background(MT.c(0xFF1E2238)).border(1.dp, MT.c(0x3334D399), RoundedCornerShape(24.dp)).clickable { stopSpeak() }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = CAccent, modifier = Modifier.size(18.dp))
+            Text("Listening · tap to stop", color = MT.fg, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+        }
+        ChamMenuPopup(menu, active.showHome, active.canBack, active.canFwd, bms.any { it.first == active.url }, active.desktop, active.incognito, onDismiss = { menu = false }) { act ->
             menu = false
             when (act) {
+                "back" -> { active.web?.goBack() }
+                "forward" -> { active.web?.goForward() }
+                "bookmark" -> { toggleBm() }
+                "site" -> { siteInfo = true }
+                "reload" -> { active.web?.reload() }
                 "new" -> { newTab(false) }
                 "private" -> { newTab(true) }
                 "history" -> { showHist = true }
+                "clear" -> { confirmClear = true }
+                "downloads" -> { try { ctx.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { Toast.makeText(ctx, "Downloads could not be opened.", Toast.LENGTH_SHORT).show() } }
+                "bookmarks" -> { showBm = true }
+                "tabs" -> { showTabs = true }
                 "share" -> { sharePage() }
-                "copy" -> { clip.setText(AnnotatedString(active.url)); Toast.makeText(ctx, "Link copied", Toast.LENGTH_SHORT).show() }
                 "find" -> { findOpen = true }
+                "translate" -> { val u = active.url; if (u.startsWith("http")) open("https://translate.google.com/translate?sl=auto&tl=" + java.util.Locale.getDefault().language + "&u=" + java.net.URLEncoder.encode(u, "UTF-8")) }
+                "listen" -> { readPage { _, x -> speak(x) } }
+                "reader" -> { readPage { ti, x -> readerTitle = ti; readerBody = x; readerOn = true } }
                 "desktop" -> { desktopToggle() }
                 "full" -> { full = true }
-                "reload" -> { active.web?.reload() }
                 "settings" -> { setEng = cfg.engine; showSettings = true }
+                "help" -> { open("https://milanlife.in/contact") }
                 else -> { }
             }
         }
+        if (siteInfo) {
+            val su = active.url
+            val ck = remember(su) { (CookieManager.getInstance().getCookie(su) ?: "").split(";").count { it.contains("=") } }
+            AlertDialog(onDismissRequest = { siteInfo = false },
+                icon = { Icon(if (su.startsWith("https://")) Icons.Rounded.Lock else Icons.Rounded.Info, contentDescription = null) },
+                title = { Text(chamHost(su)) },
+                text = { Text((if (su.startsWith("https://")) "Connection is secure. Information you send to this site is encrypted." else "Connection is not secure. Do not enter passwords or payment details on this site.") + "\n\nCookies stored by this site: " + ck + "\nJavaScript: " + (if (cfg.js) "on" else "off")) },
+                confirmButton = { TextButton(onClick = { siteInfo = false }) { Text("Done") } },
+                dismissButton = { TextButton(onClick = { clearSiteCookies(su); siteInfo = false; Toast.makeText(ctx, "Cookies for this site were cleared", Toast.LENGTH_SHORT).show(); active.web?.reload() }) { Text("Clear cookies") } })
+        }
+        if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false },
+            title = { Text("Delete browsing data?") },
+            text = { Text("This removes cookies, cache and site data from Chameleon. You may be signed out of websites. Your DWN history stays; clear it from History.") },
+            confirmButton = { TextButton(onClick = { confirmClear = false; CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush(); WebStorage.getInstance().deleteAllData(); tabs.forEach { tb -> tb.web?.clearCache(true); tb.web?.clearHistory() }; Toast.makeText(ctx, "Browsing data deleted", Toast.LENGTH_SHORT).show() }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } })
     }
 }
 
@@ -667,56 +756,44 @@ private fun chamHomeOf(engine: String): String = when (engine) {
     "brave" -> "search.brave.com"; "ddg" -> "duckduckgo.com"; else -> "milanlife.in/search"
 }
 
-/* MILAN-CHAM-MENU: every browser action in one premium sheet: spring slide-up, staggered tiles, press feedback;
-   actions that need an open page stay visible but dim on the home screen. */
-private data class ChamAct(val key: String, val label: String, val icon: ImageVector, val pageOnly: Boolean)
+/* MILAN-CHAM-CHROME: the browser menu laid out like Chrome on Android: a round icon row (back, forward, bookmark,
+   page info, reload) and grouped actions with dividers, opening from the top-right corner with a spring scale. */
+private const val CHAM_READ_JS = "(function(){var a=document.querySelector('article')||document.querySelector('main')||document.body;return {t:document.title||'',x:(a&&a.innerText)||''};})()"
+
+private class ChamRow(val key: String, val label: String, val icon: ImageVector, val pageOnly: Boolean, val check: Boolean? = null)
 
 @Composable
-private fun ChamMenuSheet(visible: Boolean, onHome: Boolean, incognito: Boolean, desktop: Boolean, title: String, url: String, onDismiss: () -> Unit, onAction: (String) -> Unit) {
+private fun ChamMenuPopup(visible: Boolean, onHome: Boolean, canBack: Boolean, canFwd: Boolean, bookmarked: Boolean, desktop: Boolean, incognito: Boolean, onDismiss: () -> Unit, onAction: (String) -> Unit) {
     BackHandler(enabled = visible) { onDismiss() }
-    val acts = listOf(
-        ChamAct("new", "New tab", Icons.Rounded.Add, false),
-        ChamAct("private", "Private tab", Icons.Rounded.VisibilityOff, false),
-        ChamAct("history", "History", Icons.Rounded.History, false),
-        ChamAct("share", "Share page", Icons.Rounded.Share, true),
-        ChamAct("copy", "Copy link", Icons.Rounded.ContentCopy, true),
-        ChamAct("find", "Find in page", Icons.Rounded.FindInPage, true),
-        ChamAct("desktop", "Desktop site", Icons.Rounded.DesktopWindows, true),
-        ChamAct("full", "Full screen", Icons.Rounded.Fullscreen, false),
-        ChamAct("reload", "Reload", Icons.Rounded.Refresh, true),
-        ChamAct("settings", "Settings", Icons.Rounded.Settings, false))
-    val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val groups = listOf(
+        listOf(ChamRow("new", "New tab", Icons.Rounded.AddBox, false), ChamRow("private", "New private tab", Icons.Rounded.VisibilityOff, false)),
+        listOf(ChamRow("history", "History", Icons.Rounded.History, false), ChamRow("clear", "Delete browsing data", Icons.Rounded.DeleteOutline, false), ChamRow("site", "Site controls", Icons.Rounded.Tune, true)),
+        listOf(ChamRow("downloads", "Downloads", Icons.Rounded.Download, false), ChamRow("bookmarks", "Bookmarks", Icons.Rounded.Star, false), ChamRow("tabs", "Recent tabs", Icons.Rounded.Devices, false)),
+        listOf(ChamRow("share", "Share…", Icons.Rounded.Share, true), ChamRow("find", "Find in page", Icons.Rounded.FindInPage, true), ChamRow("translate", "Translate…", Icons.Rounded.Translate, true),
+            ChamRow("listen", "Listen to this page", Icons.Rounded.PlayCircleOutline, true), ChamRow("reader", "Show Reading mode", Icons.Rounded.MenuBook, true),
+            ChamRow("desktop", "Desktop site", Icons.Rounded.DesktopWindows, true, desktop), ChamRow("full", "Full screen", Icons.Rounded.Fullscreen, false)),
+        listOf(ChamRow("settings", "Settings", Icons.Rounded.Settings, false), ChamRow("help", "Help and feedback", Icons.Rounded.HelpOutline, false)))
+    val maxH = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
     Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(visible = visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(160))) {
-            Box(Modifier.fillMaxSize().background(MT.c(0x99000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() })
-        }
-        AnimatedVisibility(visible = visible, modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) { it } + fadeIn(tween(160)),
-            exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(160))) {
-            Column(Modifier.fillMaxWidth().clip(sheet)
-                .background(Brush.verticalGradient(listOf(MT.c(0xFF1B2040), MT.c(0xFF10132A))))
-                .border(1.dp, if (incognito) MT.c(0x55A78BFA) else MT.c(0x3334D399), sheet)
+        if (visible) Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() })
+        AnimatedVisibility(visible = visible, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 6.dp, end = 8.dp),
+            enter = scaleIn(spring(dampingRatio = 0.8f, stiffness = 520f), initialScale = 0.82f, transformOrigin = TransformOrigin(1f, 0f)) + fadeIn(tween(140)),
+            exit = scaleOut(tween(140), targetScale = 0.9f, transformOrigin = TransformOrigin(1f, 0f)) + fadeOut(tween(120))) {
+            val shape = RoundedCornerShape(24.dp)
+            Column(Modifier.width(292.dp).heightIn(max = maxH).shadow(18.dp, shape).clip(shape).background(MT.c(0xFF1E2238)).border(1.dp, MT.c(0x1FFFFFFF), shape)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
-                .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp)) {
-                Box(Modifier.align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp).clip(CircleShape).background(MT.c(0x44FFFFFF)))
-                Spacer(Modifier.height(14.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(if (incognito) MT.c(0x33A78BFA) else MT.c(0x2634D399)), contentAlignment = Alignment.Center) {
-                        Icon(if (incognito) Icons.Rounded.VisibilityOff else if (url.startsWith("https://")) Icons.Rounded.Lock else Icons.Rounded.Public, contentDescription = null, tint = if (incognito) CPriv else CAccent, modifier = Modifier.size(20.dp))
-                    }
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(if (onHome || url.isEmpty()) "Chameleon" else title.ifBlank { chamHost(url) }, color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(if (incognito) "Private tab, history is not saved" else if (onHome || url.isEmpty()) "Your history lives in your own DWN space" else chamHost(url), color = CDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                .verticalScroll(rememberScrollState()).padding(vertical = 10.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    ChamRound(Icons.Rounded.ArrowBack, "Back", !onHome && canBack) { onAction("back") }
+                    ChamRound(Icons.Rounded.ArrowForward, "Forward", !onHome && canFwd) { onAction("forward") }
+                    ChamRound(if (bookmarked) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Bookmark", !onHome && !incognito, tint = if (bookmarked) MT.c(0xFF8AB4F8) else null) { onAction("bookmark") }
+                    ChamRound(Icons.Rounded.Info, "Page info", !onHome) { onAction("site") }
+                    ChamRound(Icons.Rounded.Refresh, "Reload", !onHome) { onAction("reload") }
                 }
-                Spacer(Modifier.height(14.dp))
-                acts.chunked(4).forEachIndexed { row, line ->
-                    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        line.forEachIndexed { col, a ->
-                            ChamTile(a, !(a.pageOnly && onHome), a.key == "desktop" && desktop, visible, (row * 4 + col) * 28, Modifier.weight(1f)) { onAction(a.key) }
-                        }
-                        repeat(4 - line.size) { Spacer(Modifier.weight(1f)) }
-                    }
+                Spacer(Modifier.height(6.dp))
+                groups.forEachIndexed { gi, g ->
+                    if (gi > 0) HorizontalDivider(Modifier.padding(horizontal = 18.dp, vertical = 6.dp), color = MT.c(0x22FFFFFF))
+                    g.forEach { r -> ChamLine(r, !(r.pageOnly && onHome)) { onAction(r.key) } }
                 }
             }
         }
@@ -724,24 +801,80 @@ private fun ChamMenuSheet(visible: Boolean, onHome: Boolean, incognito: Boolean,
 }
 
 @Composable
-private fun ChamTile(a: ChamAct, enabled: Boolean, checked: Boolean, shown: Boolean, delayMs: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun ChamRound(icon: ImageVector, desc: String, enabled: Boolean, tint: Color? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    var appear by remember { mutableStateOf(false) }
-    LaunchedEffect(shown) { if (shown) { appear = false; delay(delayMs.toLong()); appear = true } }
-    val enter by animateFloatAsState(if (appear) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 380f), label = "chamTileIn")
-    val press by animateFloatAsState(if (pressed && enabled) 0.92f else 1f, spring(stiffness = 600f), label = "chamTilePress")
-    val shape = RoundedCornerShape(18.dp)
-    Column(modifier.graphicsLayer { val s = (0.86f + 0.14f * enter) * press; scaleX = s; scaleY = s; alpha = (if (enabled) 1f else 0.38f) * enter; translationY = (1f - enter) * 24f }
-        .clip(shape)
-        .background(if (checked) MT.c(0x2634D399) else MT.c(0x12FFFFFF))
-        .border(1.dp, if (checked) MT.c(0x8834D399) else MT.c(0x1AFFFFFF), shape)
-        .clickable(interactionSource = src, indication = null, enabled = enabled) { onClick() }
-        .padding(vertical = 12.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(if (checked) MT.c(0x3334D399) else MT.c(0x14FFFFFF)), contentAlignment = Alignment.Center) {
-            Icon(if (checked) Icons.Rounded.Check else a.icon, contentDescription = null, tint = if (checked) CAccent else MT.fg, modifier = Modifier.size(20.dp))
+    val sc by animateFloatAsState(if (pressed) 0.88f else 1f, spring(stiffness = 700f), label = "chamRound")
+    Box(Modifier.size(48.dp).graphicsLayer { scaleX = sc; scaleY = sc; alpha = if (enabled) 1f else 0.38f }.clip(CircleShape).background(MT.c(0x14FFFFFF))
+        .clickable(interactionSource = src, indication = null, enabled = enabled) { onClick() }, contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = desc, tint = tint ?: MT.fg, modifier = Modifier.size(22.dp))
+    }
+}
+
+@Composable
+private fun ChamLine(r: ChamRow, enabled: Boolean, onClick: () -> Unit) {
+    val c = r.check
+    Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { onClick() }.padding(horizontal = 18.dp, vertical = 13.dp).graphicsLayer { alpha = if (enabled) 1f else 0.38f }, verticalAlignment = Alignment.CenterVertically) {
+        Icon(r.icon, contentDescription = null, tint = MT.c(0xFFE3E3E8), modifier = Modifier.size(24.dp))
+        Text(r.label, color = MT.fg, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 18.dp))
+        if (c != null) Box(Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)).background(if (c) MT.c(0xFF8AB4F8) else Color.Transparent).border(2.dp, if (c) MT.c(0xFF8AB4F8) else MT.c(0xFFC4C7C5), RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
+            if (c) Icon(Icons.Rounded.Check, contentDescription = null, tint = MT.c(0xFF0B0D1A), modifier = Modifier.size(16.dp))
         }
-        Spacer(Modifier.height(7.dp))
-        Text(a.label, color = MT.fg, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 14.sp)
+    }
+}
+
+@Composable
+private fun ChamReader(title: String, body: String, speaking: Boolean, onListen: () -> Unit, onClose: () -> Unit) {
+    BackHandler { onClose() }
+    var size by remember { mutableIntStateOf(18) }
+    Box(Modifier.fillMaxSize().background(MT.c(0xFF0F1222)).clickable(enabled = false) {}) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = "Close reading mode", tint = MT.fg) }
+                Text("Reading mode", color = MT.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = { size = (size - 2).coerceAtLeast(14) }) { Text("A-", color = MT.fg, fontSize = 15.sp) }
+                TextButton(onClick = { size = (size + 2).coerceAtMost(28) }) { Text("A+", color = MT.fg, fontSize = 15.sp) }
+                IconButton(onClick = onListen) { Icon(if (speaking) Icons.Rounded.Stop else Icons.Rounded.VolumeUp, contentDescription = "Listen", tint = CAccent) }
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 22.dp, vertical = 8.dp)) {
+                if (title.isNotBlank()) Text(title, color = MT.fg, fontSize = (size + 8).sp, fontWeight = FontWeight.Bold, lineHeight = (size + 14).sp)
+                Spacer(Modifier.height(16.dp))
+                Text(body, color = MT.c(0xFFDADCE6), fontSize = size.sp, lineHeight = (size * 1.65f).sp)
+                Spacer(Modifier.height(40.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChamBookmarks(list: List<Pair<String, String>>, onOpen: (String) -> Unit, onDelete: (Pair<String, String>) -> Unit, onClose: () -> Unit) {
+    BackHandler { onClose() }
+    Box(Modifier.fillMaxSize().background(CBg).clickable(enabled = false) {}) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = MT.fg) }
+                Text("Bookmarks", color = MT.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Lock, contentDescription = null, tint = CAccent, modifier = Modifier.size(14.dp))
+                Text("Saved only on this phone.", color = CAccent, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
+            }
+            if (list.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("No bookmarks yet. Tap the star in the menu to save a page.", color = CDim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
+            } else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
+                items(list, key = { it.first }) { b ->
+                    Row(Modifier.fillMaxWidth().clickable { onOpen(b.first) }.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(36.dp).clip(CircleShape).background(MT.c(0x2634D399)), contentAlignment = Alignment.Center) {
+                            Text(chamHost(b.first).take(1).uppercase(), color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(b.second, color = MT.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(chamHost(b.first), color = CDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = { onDelete(b) }) { Icon(Icons.Rounded.Delete, contentDescription = "Remove bookmark", tint = CDim) }
+                    }
+                }
+            }
+        }
     }
 }
