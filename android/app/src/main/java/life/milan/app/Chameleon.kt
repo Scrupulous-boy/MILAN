@@ -43,6 +43,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -180,6 +188,7 @@ private fun makeWeb(ctx: Context, tab: ChamTab, cfg: ChamCfg, onSave: (ChamTab, 
     st.setSupportMultipleWindows(false)
     st.javaScriptCanOpenWindowsAutomatically = false
     st.textZoom = cfg.zoom
+    if (tab.incognito) st.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
     w.tag = st.userAgentString
     if (tab.desktop) st.userAgentString = DESKTOP_UA
     w.webViewClient = object : WebViewClient() {
@@ -269,6 +278,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
     var findQ by remember { mutableStateOf("") }
     var findN by remember { mutableIntStateOf(0) }
     var findI by remember { mutableIntStateOf(0) }
+    val findFocus = remember { FocusRequester() }
     var fileCb by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
     val filePick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         fileCb?.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray()); fileCb = null
@@ -316,6 +326,8 @@ fun ChameleonScreen(onClose: () -> Unit) {
         try { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, u), "Share page")) } catch (e: Exception) { }
     }
     fun closeFind() { findOpen = false; findQ = ""; findN = 0; findI = 0; active.web?.clearMatches() }
+    val progAnim by animateFloatAsState(targetValue = active.prog / 100f, animationSpec = tween(220), label = "chamProg")
+    LaunchedEffect(findOpen) { if (findOpen) { delay(150); runCatching { findFocus.requestFocus() } } }
 
     LaunchedEffect(active.id, active.url, active.showHome) { if (!editing) input = if (active.showHome) "" else active.url }
     LaunchedEffect(full) {
@@ -366,26 +378,9 @@ fun ChameleonScreen(onClose: () -> Unit) {
                             Text(if (tabs.size > 99) "99+" else tabs.size.toString(), color = MT.fg, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Box {
-                        IconButton(onClick = { focus.clearFocus(); active.web?.let { if (active.prog in 1..99) it.stopLoading() else it.reload() } }) { Icon(Icons.Rounded.Refresh, contentDescription = "Reload", tint = MT.fg) }
-                        IconButton(onClick = { focus.clearFocus(); menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = MT.fg) }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(MT.c(0xFF1A1F3A))) {
-                            MItem("New tab", Icons.Rounded.Add) { menu = false; newTab(false) }
-                            MItem("New private tab", Icons.Rounded.VisibilityOff) { menu = false; newTab(true) }
-                            MItem("History", Icons.Rounded.History) { menu = false; showHist = true }
-                            if (!active.showHome) {
-                                MItem("Share page", Icons.Rounded.Share) { menu = false; sharePage() }
-                                MItem("Copy link", Icons.Rounded.ContentCopy) { menu = false; clip.setText(AnnotatedString(active.url)); Toast.makeText(ctx, "Link copied", Toast.LENGTH_SHORT).show() }
-                                MItem("Find in page", Icons.Rounded.FindInPage) { menu = false; findOpen = true }
-                                MItem("Desktop site", Icons.Rounded.DesktopWindows, checked = active.desktop) { menu = false; desktopToggle() }
-                            }
-                            MItem("Full screen", Icons.Rounded.Fullscreen) { menu = false; full = true }
-                            MItem("Reload", Icons.Rounded.Refresh) { menu = false; active.web?.reload() }
-                            MItem("Settings", Icons.Rounded.Settings) { menu = false; setEng = cfg.engine; showSettings = true }
-                        }
-                    }
+                    IconButton(onClick = { focus.clearFocus(); menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = MT.fg) }
                 }
-                if (!active.showHome && active.prog in 1..99) LinearProgressIndicator(progress = { active.prog / 100f }, color = CAccent, trackColor = MT.c(0x22FFFFFF), modifier = Modifier.fillMaxWidth().height(2.dp))
+                if (!active.showHome && active.prog in 1..99) LinearProgressIndicator(progress = { progAnim }, color = CAccent, trackColor = MT.c(0x22FFFFFF), modifier = Modifier.fillMaxWidth().height(2.dp))
                 if (findOpen && !active.showHome) Row(Modifier.fillMaxWidth().background(CBar).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(MT.c(0x1AFFFFFF)).padding(horizontal = 12.dp, vertical = 8.dp)) {
                         if (findQ.isEmpty()) Text("Find in page", color = MT.c(0x66FFFFFF), fontSize = 14.sp)
@@ -393,7 +388,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
                             findQ = q
                             val w = active.web
                             if (w != null) { w.setFindListener { a, n, _ -> findI = a; findN = n }; if (q.isEmpty()) { w.clearMatches(); findN = 0 } else w.findAllAsync(q) }
-                        }, singleLine = true, textStyle = TextStyle(color = MT.fg, fontSize = 14.sp), cursorBrush = SolidColor(CAccent), modifier = Modifier.fillMaxWidth())
+                        }, singleLine = true, textStyle = TextStyle(color = MT.fg, fontSize = 14.sp), cursorBrush = SolidColor(CAccent), modifier = Modifier.fillMaxWidth().focusRequester(findFocus))
                     }
                     Text(if (findN > 0) "${findI + 1}/$findN" else "0/0", color = CDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
                     IconButton(onClick = { active.web?.findNext(false) }) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Previous match", tint = MT.fg) }
@@ -429,6 +424,22 @@ fun ChameleonScreen(onClose: () -> Unit) {
         if (showTabs) TabSwitcher(tabs, activeId, onPick = { t -> activeId = t.id; showTabs = false; findOpen = false }, onCloseTab = { t -> closeTab(t) }, onNew = { inc -> newTab(inc) }, onCloseAll = { tabs.toList().forEach { t -> closeTab(t) } }, onDone = { showTabs = false })
         if (showSettings) ChamSettings(cfg, tabs, onClose = { showSettings = false; if (setEng.isNotEmpty() && cfg.engine != setEng) open(chamHomeOf(cfg.engine)) }, onHistory = { showSettings = false; showHist = true })
         if (showHist) ChamHistory(onOpen = { u -> showHist = false; open(u) }, onClose = { showHist = false })
+        ChamMenuSheet(menu, active.showHome, active.incognito, active.desktop, if (active.showHome) "" else active.title, if (active.showHome) "" else active.url, onDismiss = { menu = false }) { act ->
+            menu = false
+            when (act) {
+                "new" -> { newTab(false) }
+                "private" -> { newTab(true) }
+                "history" -> { showHist = true }
+                "share" -> { sharePage() }
+                "copy" -> { clip.setText(AnnotatedString(active.url)); Toast.makeText(ctx, "Link copied", Toast.LENGTH_SHORT).show() }
+                "find" -> { findOpen = true }
+                "desktop" -> { desktopToggle() }
+                "full" -> { full = true }
+                "reload" -> { active.web?.reload() }
+                "settings" -> { setEng = cfg.engine; showSettings = true }
+                else -> { }
+            }
+        }
     }
 }
 
@@ -654,4 +665,83 @@ private const val CS_HOME = "https://milanlife.in/search"
 private fun chamHomeOf(engine: String): String = when (engine) {
     "google" -> "www.google.com"; "bing" -> "www.bing.com"; "yahoo" -> "search.yahoo.com"
     "brave" -> "search.brave.com"; "ddg" -> "duckduckgo.com"; else -> "milanlife.in/search"
+}
+
+/* MILAN-CHAM-MENU: every browser action in one premium sheet: spring slide-up, staggered tiles, press feedback;
+   actions that need an open page stay visible but dim on the home screen. */
+private data class ChamAct(val key: String, val label: String, val icon: ImageVector, val pageOnly: Boolean)
+
+@Composable
+private fun ChamMenuSheet(visible: Boolean, onHome: Boolean, incognito: Boolean, desktop: Boolean, title: String, url: String, onDismiss: () -> Unit, onAction: (String) -> Unit) {
+    BackHandler(enabled = visible) { onDismiss() }
+    val acts = listOf(
+        ChamAct("new", "New tab", Icons.Rounded.Add, false),
+        ChamAct("private", "Private tab", Icons.Rounded.VisibilityOff, false),
+        ChamAct("history", "History", Icons.Rounded.History, false),
+        ChamAct("share", "Share page", Icons.Rounded.Share, true),
+        ChamAct("copy", "Copy link", Icons.Rounded.ContentCopy, true),
+        ChamAct("find", "Find in page", Icons.Rounded.FindInPage, true),
+        ChamAct("desktop", "Desktop site", Icons.Rounded.DesktopWindows, true),
+        ChamAct("full", "Full screen", Icons.Rounded.Fullscreen, false),
+        ChamAct("reload", "Reload", Icons.Rounded.Refresh, true),
+        ChamAct("settings", "Settings", Icons.Rounded.Settings, false))
+    val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(visible = visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(160))) {
+            Box(Modifier.fillMaxSize().background(MT.c(0x99000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() })
+        }
+        AnimatedVisibility(visible = visible, modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) { it } + fadeIn(tween(160)),
+            exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(160))) {
+            Column(Modifier.fillMaxWidth().clip(sheet)
+                .background(Brush.verticalGradient(listOf(MT.c(0xFF1B2040), MT.c(0xFF10132A))))
+                .border(1.dp, if (incognito) MT.c(0x55A78BFA) else MT.c(0x3334D399), sheet)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+                .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp)) {
+                Box(Modifier.align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp).clip(CircleShape).background(MT.c(0x44FFFFFF)))
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(if (incognito) MT.c(0x33A78BFA) else MT.c(0x2634D399)), contentAlignment = Alignment.Center) {
+                        Icon(if (incognito) Icons.Rounded.VisibilityOff else if (url.startsWith("https://")) Icons.Rounded.Lock else Icons.Rounded.Public, contentDescription = null, tint = if (incognito) CPriv else CAccent, modifier = Modifier.size(20.dp))
+                    }
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(if (onHome || url.isEmpty()) "Chameleon" else title.ifBlank { chamHost(url) }, color = MT.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (incognito) "Private tab, history is not saved" else if (onHome || url.isEmpty()) "Your history lives in your own DWN space" else chamHost(url), color = CDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                acts.chunked(4).forEachIndexed { row, line ->
+                    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        line.forEachIndexed { col, a ->
+                            ChamTile(a, !(a.pageOnly && onHome), a.key == "desktop" && desktop, visible, (row * 4 + col) * 28, Modifier.weight(1f)) { onAction(a.key) }
+                        }
+                        repeat(4 - line.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChamTile(a: ChamAct, enabled: Boolean, checked: Boolean, shown: Boolean, delayMs: Int, modifier: Modifier, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    var appear by remember { mutableStateOf(false) }
+    LaunchedEffect(shown) { if (shown) { appear = false; delay(delayMs.toLong()); appear = true } }
+    val enter by animateFloatAsState(if (appear) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 380f), label = "chamTileIn")
+    val press by animateFloatAsState(if (pressed && enabled) 0.92f else 1f, spring(stiffness = 600f), label = "chamTilePress")
+    val shape = RoundedCornerShape(18.dp)
+    Column(modifier.graphicsLayer { val s = (0.86f + 0.14f * enter) * press; scaleX = s; scaleY = s; alpha = (if (enabled) 1f else 0.38f) * enter; translationY = (1f - enter) * 24f }
+        .clip(shape)
+        .background(if (checked) MT.c(0x2634D399) else MT.c(0x12FFFFFF))
+        .border(1.dp, if (checked) MT.c(0x8834D399) else MT.c(0x1AFFFFFF), shape)
+        .clickable(interactionSource = src, indication = null, enabled = enabled) { onClick() }
+        .padding(vertical = 12.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(if (checked) MT.c(0x3334D399) else MT.c(0x14FFFFFF)), contentAlignment = Alignment.Center) {
+            Icon(if (checked) Icons.Rounded.Check else a.icon, contentDescription = null, tint = if (checked) CAccent else MT.fg, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.height(7.dp))
+        Text(a.label, color = MT.fg, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 14.sp)
+    }
 }
