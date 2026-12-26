@@ -337,7 +337,7 @@ fun ReelsScreen(active: Boolean, showHeader: Boolean, onAuthFail: () -> Unit) {
             PullToRefreshBox(isRefreshing = pullBusy, onRefresh = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); pullBusy = true }, modifier = Modifier.fillMaxSize(), state = pullState, indicator = {
                 PullToRefreshDefaults.Indicator(state = pullState, isRefreshing = pullBusy, modifier = Modifier.align(Alignment.TopCenter), containerColor = MT.c(0xFF1A1530), color = MT.c(0xFF22D3EE))
             }) {
-            VerticalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+            VerticalPager(state = pager, modifier = Modifier.fillMaxSize().milanReelFx(pager), flingBehavior = milanReelFling(pager)) { page ->
                 val p = reels[page]
                 val scope = rememberCoroutineScope()
                 var liked by remember(p.id) { mutableStateOf(p.liked) }

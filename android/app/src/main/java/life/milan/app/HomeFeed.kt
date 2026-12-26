@@ -156,9 +156,11 @@ fun HomeFeed(active: Boolean, onAuthFail: () -> Unit) {
         if (feed.isEmpty()) Text(if (!loaded) "Loading posts..." else if (err.isNotEmpty()) err else "No posts yet. Follow people to see their posts here.", color = Muted, modifier = Modifier.align(Alignment.Center).padding(24.dp))
         else LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             items(feed, key = { it.id }) { p ->
+                Box(Modifier.animateItem().milanFeedFx(p.id, listState)) {
                 FeedPost(p, active && p.id == playId, player, vsize, muted, p.did in following,
                     onMute = { muted = !muted }, onFollow = { following = following + p.did }, onComments = { commentFor = p.id },
                     onMore = { moreFor = p }, onGone = { feed = feed.filter { x -> x.id != p.id } })
+                }
             }
         }
         commentFor?.let { id -> CommentsSheet(id) { commentFor = null } }
