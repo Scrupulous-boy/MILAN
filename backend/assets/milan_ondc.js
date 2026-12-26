@@ -133,7 +133,8 @@ module.exports = function (app) {
       mrp: Math.max(price, money(pr.maximum_value)), category: CATS[ctx.domain] || "Other",
       description: String(d.long_desc || d.short_desc || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1500),
       stock: isFinite(st) && st >= 0 ? Math.min(st, 999) : 99, city: "", photos: im.length, src: im, status: "live", at: Date.now(),
-      ref: { bpp_id: ctx.bpp_id || "", bpp_uri: ctx.bpp_uri || "", provider_id: p.id || "", item_id: it.id || "", domain: ctx.domain || "" } });
+      ref: { bpp_id: ctx.bpp_id || "", bpp_uri: ctx.bpp_uri || "", provider_id: p.id || "", item_id: it.id || "", domain: ctx.domain || "", city: ctx.city || "std:080",
+        location_id: it.location_id || (((p.locations || [])[0]) || {}).id || "", fulfillment_id: it.fulfillment_id || "" } });
   }
   function admin(req) {
     var g = Buffer.from(String(req.headers["x-milan-admin"] || "")), a = Buffer.from(ADMIN);
@@ -141,7 +142,7 @@ module.exports = function (app) {
   }
   app.post("/ondc/:action", async function (req, res) {
     var action = String(req.params.action || ""), b = req.body || {}, ctx = b.context || {};
-    var t = txns.get(String(ctx.transaction_id || ""));
+    var t = txns.get(String(ctx.transaction_id || "")) || orders.get(String(ctx.transaction_id || ""));
     if (!t) return res.status(401).json({ message: { ack: { status: "NACK" } }, error: { type: "CONTEXT-ERROR", code: "10002", message: "Unknown transaction" } });
     var why = "";
     try { why = await verifyReq(req, ctx.domain || t.domain); } catch (e) { why = "verification error"; }
@@ -152,6 +153,8 @@ module.exports = function (app) {
     }
     stats.verified++; t.callbacks++;
     if (b.error) t.errors.push({ from: ctx.bpp_id || "", error: b.error });
+    if (t.kind === "order") { t.res[action] = { at: Date.now(), message: b.message || {}, error: b.error || null }; var oo = (b.message || {}).order;
+      if (oo && oo.state) t.state = oo.state; if (oo && oo.id && !t.order_id) t.order_id = oo.id; saveOrders(); }
     if (action === "on_search") {
       var cat = (b.message || {}).catalog || {};
       (cat["bpp/providers"] || []).forEach(function (p) {
@@ -270,6 +273,137 @@ module.exports = function (app) {
     keyCache.delete(K.subscriber_id + "|" + K.ukid);
     var key = ""; try { key = await lookupKey(K.subscriber_id, K.ukid, "ONDC:RET12"); } catch (e) { }
     res.json({ found: !!key, match: !!key && key === K.signing_public_key, lookup: stats.lookup });
+  });
+  /* MILAN-ONDC-ORDER: the checkout half of the buyer app (select, init, confirm, status, cancel), built from the ONDC retail 1.2.0
+     examples. Orders are kept in ~/.milan-ondc/orders.json (mode 600) so seller updates still land after a restart. While MILAN is on the
+     pre-production network these are admin-only test routes; the app keeps showing ONDC checkout as coming soon. Payment: cash on delivery. */
+  var os = require("os"), path = require("path");
+  var ODIR = path.join(os.homedir(), ".milan-ondc"), OFILE = path.join(ODIR, "orders.json");
+  var orders = new Map();
+  try { JSON.parse(fs.readFileSync(OFILE, "utf8")).forEach(function (o) { orders.set(o.id, o); }); } catch (e) { }
+  var saveTimer = null;
+  function saveOrders() {
+    if (saveTimer) return;
+    saveTimer = setTimeout(function () {
+      saveTimer = null;
+      try {
+        fs.mkdirSync(ODIR, { recursive: true, mode: 0o700 });
+        var tmp = OFILE + ".tmp"; fs.writeFileSync(tmp, JSON.stringify(Array.from(orders.values()).slice(-2000)), { mode: 0o600 }); fs.renameSync(tmp, OFILE);
+      } catch (e) { console.error("ondc: orders not saved:", e.code || e.message); }
+    }, 500);
+  }
+  function actUrl(uri, action) { return String(uri || "").replace(/\/+$/, "") + "/" + action; }
+  function ctxFor(o, action) {
+    var su = (K.subscriber_urls && K.subscriber_urls[0] && K.subscriber_urls[0].subscriber_url) || "https://milanlife.in/ondc";
+    return { domain: o.domain, action: action, core_version: "1.2.0", bap_id: K.subscriber_id, bap_uri: su, bpp_id: o.bpp_id, bpp_uri: o.bpp_uri,
+      transaction_id: o.id, message_id: crypto.randomUUID(), city: o.city, country: "IND", timestamp: new Date().toISOString(), ttl: "PT30S" };
+  }
+  function waitFor(o, action, since, ms) {
+    return new Promise(function (resolve) {
+      var end = Date.now() + ms;
+      (function tick() { var r = o.res[action]; if (r && r.at >= since) return resolve(r); if (Date.now() > end) return resolve(null); setTimeout(tick, 300); })();
+    });
+  }
+  async function step(o, action, message, ms) {
+    var since = Date.now();
+    var g = await post(actUrl(o.bpp_uri, action), { context: ctxFor(o, action), message: message });
+    o.sent[action] = { at: since, status: g.status, ack: /"ACK"/.test(g.body) && !/"NACK"/.test(g.body), body: String(g.body).slice(0, 300) };
+    saveOrders();
+    if (!o.sent[action].ack) return { sent: o.sent[action], reply: null };
+    return { sent: o.sent[action], reply: await waitFor(o, "on_" + action, since, ms || 20000) };
+  }
+  function quoteOf(m) {
+    var q = ((m || {}).order || {}).quote || {};
+    return { total: (q.price || {}).value, lines: (q.breakup || []).map(function (x) { return (x.title || x["@ondc/org/title_type"] || "") + " " + ((x.price || {}).value || ""); }) };
+  }
+  function txt(v, d, max) { v = String(v == null || v === "" ? d : v).replace(/[\u0000-\u001f<>]/g, "").trim(); return v.slice(0, max || 80) || d; }
+  function getOrder(req, res) {
+    if (!admin(req)) { res.status(404).end(); return null; }
+    res.set("Cache-Control", "no-store");
+    var o = orders.get(String((req.body || {}).txn || req.params.txn || ""));
+    if (!o) { res.status(404).json({ error: "unknown order" }); return null; }
+    return o;
+  }
+  app.post("/api/ondc/test-order/select", async function (req, res) {
+    if (!admin(req)) return res.status(404).end();
+    res.set("Cache-Control", "no-store");
+    if (!K) return res.status(503).json({ error: "ONDC keys not loaded" });
+    var b = req.body || {}, x = catalog.get(String(b.item || ""));
+    if (!x) return res.status(404).json({ error: "unknown catalog item" });
+    var qty = Math.max(1, Math.min(10, parseInt(b.qty, 10) || 1));
+    var gps = /^-?\d{1,2}\.\d{3,8},-?\d{1,3}\.\d{3,8}$/.test(String(b.gps || "")) ? String(b.gps) : "12.9716,77.5946";
+    var area = /^\d{6}$/.test(String(b.area_code || "")) ? String(b.area_code) : "560001";
+    var o = { kind: "order", id: crypto.randomUUID(), at: Date.now(), item: x.id, title: x.title, domain: x.ref.domain, city: x.ref.city || "std:080",
+      bpp_id: x.ref.bpp_id, bpp_uri: x.ref.bpp_uri, provider_id: x.ref.provider_id, location_id: x.ref.location_id || "", item_id: x.ref.item_id,
+      fulfillment_id: "", qty: qty, gps: gps, area_code: area, res: {}, sent: {}, callbacks: 0, rejected: 0, errors: [], providers: [], items: [], state: "selecting" };
+    orders.set(o.id, o);
+    var r = await step(o, "select", { order: { provider: { id: o.provider_id, locations: [{ id: o.location_id }] },
+      items: [{ id: o.item_id, location_id: o.location_id, quantity: { count: qty } }],
+      fulfillments: [{ end: { location: { gps: gps, address: { area_code: area } } } }], payment: { type: "ON-FULFILLMENT" } } });
+    var ord = (r.reply && (r.reply.message || {}).order) || {}, it = (ord.items || [])[0] || {}, fl = (ord.fulfillments || [])[0] || {};
+    if (it.fulfillment_id) o.fulfillment_id = it.fulfillment_id; else if (fl.id) o.fulfillment_id = fl.id;
+    o.state = r.reply ? (r.reply.error ? "select-error" : "quoted") : (r.sent.ack ? "no-quote" : "select-nack"); saveOrders();
+    res.json({ txn: o.id, title: o.title, seller: o.bpp_id, sent: r.sent, replied: !!r.reply, error: r.reply && r.reply.error,
+      serviceable: ((fl.state || {}).descriptor || {}).code, tat: fl["@ondc/org/TAT"], fulfillment: o.fulfillment_id, quote: r.reply ? quoteOf(r.reply.message) : null });
+  });
+  app.post("/api/ondc/test-order/init", async function (req, res) {
+    var o = getOrder(req, res); if (!o) return;
+    if (!o.fulfillment_id) return res.status(400).json({ error: "select first" });
+    var b = req.body || {}, now = new Date().toISOString();
+    var phone = /^\d{10}$/.test(String(b.phone || "")) ? String(b.phone) : "9999999999";
+    var addr = { name: txt(b.house, "1"), building: txt(b.building, "MILAN Test House"), locality: txt(b.locality, "MG Road"), city: txt(b.city, "Bengaluru"),
+      state: txt(b.state, "Karnataka"), country: "IND", area_code: o.area_code };
+    o.billing = { name: txt(b.name, "MILAN Test Buyer"), address: addr, email: txt(b.email, "support@milanlife.in", 120), phone: phone, created_at: now, updated_at: now };
+    o.end = { location: { gps: o.gps, address: addr }, contact: { phone: phone } };
+    var r = await step(o, "init", { order: { provider: { id: o.provider_id, locations: [{ id: o.location_id }] },
+      items: [{ id: o.item_id, fulfillment_id: o.fulfillment_id, quantity: { count: o.qty } }], billing: o.billing,
+      fulfillments: [{ id: o.fulfillment_id, type: "Delivery", end: o.end }] } });
+    var ord = (r.reply && (r.reply.message || {}).order) || {}, pay = ord.payment || {};
+    o.state = r.reply ? (r.reply.error ? "init-error" : "initialized") : (r.sent.ack ? "no-init" : "init-nack"); saveOrders();
+    res.json({ txn: o.id, sent: r.sent, replied: !!r.reply, error: r.reply && r.reply.error, quote: r.reply ? quoteOf(r.reply.message) : null,
+      payment: { type: pay.type, collected_by: pay.collected_by }, cancellation_terms: (ord.cancellation_terms || []).length });
+  });
+  app.post("/api/ondc/test-order/confirm", async function (req, res) {
+    var o = getOrder(req, res); if (!o) return;
+    var oi = o.res.on_init && !o.res.on_init.error && (o.res.on_init.message || {}).order;
+    if (!oi) return res.status(400).json({ error: "init first" });
+    var now = new Date().toISOString();
+    o.order_id = o.order_id || ("MILAN" + Date.now().toString(36).toUpperCase());
+    var pay = Object.assign({}, oi.payment || {});
+    delete pay.uri; delete pay.tl_method; delete pay.params; delete pay.tags;
+    pay.type = "ON-FULFILLMENT"; pay.collected_by = "BPP"; pay.status = "NOT-PAID";
+    var msg = { order: { id: o.order_id, state: "Created", provider: { id: o.provider_id, locations: [{ id: o.location_id }] },
+      items: [{ id: o.item_id, fulfillment_id: o.fulfillment_id, quantity: { count: o.qty } }], billing: o.billing,
+      fulfillments: [{ id: o.fulfillment_id, type: "Delivery", tracking: false, end: { person: { name: o.billing.name }, contact: { phone: o.billing.phone, email: o.billing.email }, location: o.end.location } }],
+      quote: oi.quote, payment: pay, created_at: now, updated_at: now } };
+    if (oi.tags) msg.order.tags = oi.tags;
+    var r = await step(o, "confirm", msg, 25000);
+    var ord = (r.reply && (r.reply.message || {}).order) || {};
+    o.state = r.reply ? (r.reply.error ? "confirm-error" : (ord.state || "Created")) : (r.sent.ack ? "no-confirm" : "confirm-nack"); saveOrders();
+    res.json({ txn: o.id, order_id: o.order_id, sent: r.sent, replied: !!r.reply, error: r.reply && r.reply.error, state: ord.state,
+      fulfillment: ((((ord.fulfillments || [])[0] || {}).state || {}).descriptor || {}).code });
+  });
+  app.post("/api/ondc/test-order/status", async function (req, res) {
+    var o = getOrder(req, res); if (!o) return;
+    if (!o.order_id) return res.status(400).json({ error: "confirm first" });
+    var r = await step(o, "status", { order_id: o.order_id });
+    var ord = (r.reply && (r.reply.message || {}).order) || {};
+    if (ord.state) o.state = ord.state; saveOrders();
+    res.json({ txn: o.id, sent: r.sent, replied: !!r.reply, error: r.reply && r.reply.error, state: ord.state,
+      fulfillment: ((((ord.fulfillments || [])[0] || {}).state || {}).descriptor || {}).code });
+  });
+  app.post("/api/ondc/test-order/cancel", async function (req, res) {
+    var o = getOrder(req, res); if (!o) return;
+    if (!o.order_id) return res.status(400).json({ error: "confirm first" });
+    var r = await step(o, "cancel", { order_id: o.order_id, cancellation_reason_id: "006",
+      descriptor: { name: "fulfillment", short_desc: o.fulfillment_id, tags: [{ code: "params", list: [{ code: "force", value: "no" }, { code: "ttl_response", value: "PT1H" }] }] } });
+    var ord = (r.reply && (r.reply.message || {}).order) || {};
+    if (ord.state) o.state = ord.state; saveOrders();
+    res.json({ txn: o.id, sent: r.sent, replied: !!r.reply, error: r.reply && r.reply.error, state: ord.state });
+  });
+  app.get("/api/ondc/test-order/:txn", function (req, res) {
+    var o = getOrder(req, res); if (!o) return;
+    res.json({ txn: o.id, title: o.title, seller: o.bpp_id, state: o.state, order_id: o.order_id || "", steps: Object.keys(o.sent), replies: Object.keys(o.res), errors: o.errors.slice(0, 5) });
   });
   return { ready: !!K };
 };
