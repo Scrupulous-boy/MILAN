@@ -19,6 +19,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.ProfileStore
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -121,7 +125,8 @@ private class ChamCfg(private val p: SharedPreferences) {
     var js by mutableStateOf(p.getBoolean("js", true))
     var zoom by mutableIntStateOf(p.getInt("zoom", 100))
     var save by mutableStateOf(p.getBoolean("save", true))
-    fun persist() { p.edit().putString("engine_v3", engine).putBoolean("js", js).putInt("zoom", zoom).putBoolean("save", save).apply() }
+    var safe by mutableStateOf(p.getBoolean("safe_browsing", false))
+    fun persist() { p.edit().putString("engine_v3", engine).putBoolean("js", js).putInt("zoom", zoom).putBoolean("save", save).putBoolean("safe_browsing", safe).apply() }
 }
 
 private fun chamUrl(raw: String, engine: String): String? {
@@ -181,6 +186,7 @@ private object ChamFull {
 @SuppressLint("SetJavaScriptEnabled")
 private fun makeWeb(ctx: Context, tab: ChamTab, cfg: ChamCfg, onSave: (ChamTab, String?, String?) -> Unit, onFile: (ValueCallback<Array<Uri>>) -> Unit): WebView {
     val w = WebView(ctx)
+    if (tab.incognito && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) runCatching { WebViewCompat.setProfile(w, CHAM_PRIVATE_PROFILE) }
     val st = w.settings
     st.javaScriptEnabled = cfg.js
     st.domStorageEnabled = true
@@ -192,8 +198,15 @@ private fun makeWeb(ctx: Context, tab: ChamTab, cfg: ChamCfg, onSave: (ChamTab, 
     st.javaScriptCanOpenWindowsAutomatically = false
     st.textZoom = cfg.zoom
     if (tab.incognito) st.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
-    w.tag = st.userAgentString
+    /* MILAN-CHAM-SHIELD: sites see a plain mobile browser, not the MILAN app; Google is asked about pages only with consent */
+    val cleanUa = st.userAgentString.replace("; wv)", ")").replace(Regex("Version/\\d+(\\.\\d+)* "), "")
+    st.userAgentString = cleanUa
+    w.tag = cleanUa
     if (tab.desktop) st.userAgentString = DESKTOP_UA
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) runCatching { WebSettingsCompat.setRequestedWithHeaderOriginAllowList(st, emptySet()) }
+    if (android.os.Build.VERSION.SDK_INT >= 26) st.safeBrowsingEnabled = cfg.safe
+    CookieManager.getInstance().setAcceptThirdPartyCookies(w, false)
+    st.setGeolocationEnabled(false)
     w.webViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val u = request.url.toString()
@@ -325,6 +338,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
         t.web = null
         val idx = tabs.indexOf(t)
         tabs.remove(t)
+        if (t.incognito && tabs.none { it.incognito }) chamWipePrivate()
         if (tabs.isEmpty()) tabs.add(ChamTab(seq[0]++, false, CS_HOME))
         if (activeId == t.id) activeId = tabs[(idx - 1).coerceIn(0, tabs.size - 1)].id
         persist()
@@ -399,6 +413,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
             ctx.findActivity()?.let { WindowCompat.getInsetsController(it.window, view).show(WindowInsetsCompat.Type.systemBars()) }
             ChamFull.hide(ctx.findActivity(), true)
             tabs.forEach { t -> t.web?.let { w -> (w.parent as? ViewGroup)?.removeView(w); w.stopLoading(); w.destroy() }; t.web = null }
+            chamWipePrivate()
         }
     }
     BackHandler {
@@ -609,6 +624,8 @@ private fun ChamSettings(cfg: ChamCfg, tabs: List<ChamTab>, onClose: () -> Unit,
                     }
                 }
                 SetHead("Privacy")
+                SetSwitch("Google Safe Browsing", "Off: Chameleon never asks Google about the sites you open. On: Google checks pages for phishing and malware.", cfg.safe) { v -> cfg.safe = v; cfg.persist(); if (android.os.Build.VERSION.SDK_INT >= 26) tabs.forEach { t -> t.web?.settings?.safeBrowsingEnabled = v } }
+                Text("Sites do not see that you use the MILAN app. Third-party cookies and location requests are blocked. Private tabs use separate storage that is wiped when they close, on phones that support it.", color = CDim, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                 SetSwitch("Save history in my DWN space", "Pages you open are saved only in your own DWN. Private tabs never save history.", cfg.save) { v -> cfg.save = v; cfg.persist() }
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onHistory() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.History, contentDescription = null, tint = CDim, modifier = Modifier.size(20.dp))
@@ -877,4 +894,11 @@ private fun ChamBookmarks(list: List<Pair<String, String>>, onOpen: (String) -> 
             }
         }
     }
+}
+
+/* MILAN-CHAM-SHIELD: private tabs live in their own WebView profile; its cookies and site storage are wiped when the last private tab closes */
+private const val CHAM_PRIVATE_PROFILE = "milan-private"
+private fun chamWipePrivate() {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
+    runCatching { val pr = ProfileStore.getInstance().getProfile(CHAM_PRIVATE_PROFILE) ?: return; pr.cookieManager.removeAllCookies(null); pr.webStorage.deleteAllData() }
 }
