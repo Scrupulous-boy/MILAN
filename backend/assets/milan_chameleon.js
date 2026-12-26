@@ -55,6 +55,18 @@ module.exports = function (app) {
   app.post("/api/chameleon/history", async function (req, res) {
     var m = owner(req, res); if (!m) return;
     var b = req.body || {}, url = String(b.url || "").trim().slice(0, 2000);
+    /* MILAN-CHAM-E2E: the phone encrypts the visit (AES-256-GCM, key in Android Keystore); the server stores ciphertext it cannot read */
+    if (typeof b.enc === "string") {
+      var enc = b.enc.trim();
+      if (!/^v1\.[A-Za-z0-9+\/=_-]{24,8000}$/.test(enc)) return res.status(400).json({ error: "Invalid record." });
+      var nowE = Date.now();
+      var idE = "hist_" + m.eng.space.slice(6) + "_" + String(nowE).padStart(13, "0") + "_" + crypto.randomBytes(3).toString("hex");
+      try {
+        var wE = await call(m.eng, "write", { recordId: idE, protocol: PROTO, protocolPath: "visit", createdMs: nowE, data: { enc: enc, ms: nowE } });
+        if (wE.status !== 201) return res.status(502).json({ error: "Your DWN could not save this page." });
+        return res.json({ ok: true, id: idE });
+      } catch (e) { return res.status(502).json({ error: "Your DWN could not save this page." }); }
+    }
     if (!/^https?:\/\/[^\s]+$/i.test(url)) return res.status(400).json({ error: "Only web pages can be saved." });
     var title = String(b.title || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 300);
     var prev = last.get(m.d.did), now = Date.now();
@@ -74,8 +86,8 @@ module.exports = function (app) {
     try {
       var q = { protocol: PROTO, limit: limit }; if (before) q.beforeMs = before;
       var r = await call(m.eng, "query", q);
-      var items = ((r.body && r.body.items) || []).map(function (it) { var x = it.data || {}; return { id: String(it.recordId || it.id || ""), url: String(x.url || ""), title: String(x.title || ""), ms: Number(x.ms || it.createdMs || 0) }; })
-        .filter(function (x) { return x.url && HID_RE.test(x.id); });
+      var items = ((r.body && r.body.items) || []).map(function (it) { var x = it.data || {}; return { id: String(it.recordId || it.id || ""), enc: String(x.enc || "").slice(0, 8000), url: String(x.url || ""), title: String(x.title || ""), ms: Number(x.ms || it.createdMs || 0) }; })
+        .filter(function (x) { return (x.url || x.enc) && HID_RE.test(x.id); });
       items.sort(function (a, b) { return b.ms - a.ms; });
       res.set("Cache-Control", "no-store");
       res.json({ items: items, store: "dwn", protocol: PROTO });

@@ -316,7 +316,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
         if (t.incognito || !cfg.save || u == t.lastSaved || !(u.startsWith("http://") || u.startsWith("https://"))) return
         t.lastSaved = u
         val tt = title ?: ""
-        scope.launch { runCatching { withContext(Dispatchers.IO) { Api.chamSave(u, tt) } } }
+        scope.launch { runCatching { withContext(Dispatchers.IO) { Api.chamSaveEnc(ChamVault.seal(u, tt, System.currentTimeMillis())) } } }
     }
     val onFile: (ValueCallback<Array<Uri>>) -> Unit = { cb ->
         fileCb?.onReceiveValue(null); fileCb = cb
@@ -718,7 +718,7 @@ private fun ChamHistory(onOpen: (String) -> Unit, onClose: () -> Unit) {
     var err by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        val r = runCatching { withContext(Dispatchers.IO) { Api.chamHistory() } }
+        val r = runCatching { withContext(Dispatchers.IO) { chamLoadHistory() } }
         visits = r.getOrDefault(emptyList())
         err = if (r.isFailure) "Could not read your history. Please try again." else ""
         loading = false
@@ -901,4 +901,50 @@ private const val CHAM_PRIVATE_PROFILE = "milan-private"
 private fun chamWipePrivate() {
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
     runCatching { val pr = ProfileStore.getInstance().getProfile(CHAM_PRIVATE_PROFILE) ?: return; pr.cookieManager.removeAllCookies(null); pr.webStorage.deleteAllData() }
+}
+
+/* MILAN-CHAM-E2E: history is sealed on the phone with AES-256-GCM; the key is created in the Android Keystore and never leaves this device */
+private object ChamVault {
+    private const val ALIAS = "milan_chameleon_history_v1"
+    private const val B64 = android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE
+    private fun key(): javax.crypto.SecretKey {
+        val ks = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? javax.crypto.SecretKey)?.let { return it }
+        val g = javax.crypto.KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        g.init(android.security.keystore.KeyGenParameterSpec.Builder(ALIAS, android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256).build())
+        return g.generateKey()
+    }
+    fun seal(url: String, title: String, ms: Long): String {
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.ENCRYPT_MODE, key())
+        val plain = org.json.JSONObject().put("u", url).put("t", title).put("ms", ms).toString().toByteArray(Charsets.UTF_8)
+        return "v1." + android.util.Base64.encodeToString(c.iv + c.doFinal(plain), B64)
+    }
+    fun open(s: String): Triple<String, String, Long>? = runCatching {
+        val raw = android.util.Base64.decode(s.removePrefix("v1."), B64)
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.DECRYPT_MODE, key(), javax.crypto.spec.GCMParameterSpec(128, raw, 0, 12))
+        val o = org.json.JSONObject(String(c.doFinal(raw, 12, raw.size - 12), Charsets.UTF_8))
+        Triple(o.optString("u"), o.optString("t"), o.optLong("ms"))
+    }.getOrNull()
+}
+
+/* Reads history, decrypting on the phone; any older readable record is re-saved encrypted and its plain copy deleted. */
+private suspend fun chamLoadHistory(): List<ChamVisit> {
+    val arr = Api.chamHistoryRaw()
+    val out = ArrayList<ChamVisit>()
+    for (i in 0 until arr.length()) {
+        val o = arr.optJSONObject(i) ?: continue
+        val id = o.optString("id")
+        val enc = o.optString("enc")
+        if (enc.isNotEmpty()) { ChamVault.open(enc)?.let { (u, ti, ms) -> out.add(ChamVisit(id, u, ti, ms)) }; continue }
+        val u = o.optString("url"); if (u.isEmpty()) continue
+        val ti = o.optString("title"); val ms = o.optLong("ms")
+        val newId = runCatching { val n = Api.chamSaveEnc(ChamVault.seal(u, ti, ms)); if (n.isNotEmpty()) Api.chamDelete(id); n }.getOrNull()
+        out.add(ChamVisit(if (newId.isNullOrEmpty()) id else newId, u, ti, ms))
+    }
+    return out.sortedByDescending { it.ms }
 }

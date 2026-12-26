@@ -482,6 +482,8 @@ object Api {
     fun musicStreamUrl(id: String) = "$BASE/api/music/stream/" + enc(id)
     fun musicAudioUrl(id: String) = "$BASE/api/music/audio/" + enc(id)
     suspend fun chamSave(url: String, title: String) { call("/api/chameleon/history", "POST", JSONObject().put("url", url).put("title", title)) }
+    suspend fun chamSaveEnc(enc: String): String = JSONObject(call("/api/chameleon/history", "POST", JSONObject().put("enc", enc))).optString("id")
+    suspend fun chamHistoryRaw(): org.json.JSONArray = JSONObject(call("/api/chameleon/history")).optJSONArray("items") ?: org.json.JSONArray()
     suspend fun chamHistory(): List<ChamVisit> {
         val a = JSONObject(call("/api/chameleon/history?limit=100")).optJSONArray("items") ?: JSONArray()
         return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { ChamVisit(it.optString("id"), it.optString("url"), it.optString("title"), it.optLong("ms")) } }.filter { it.id.isNotEmpty() && it.url.isNotEmpty() }
