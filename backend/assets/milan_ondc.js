@@ -404,11 +404,18 @@ module.exports = function (app) {
   app.post("/api/ondc/test-order/cancel", async function (req, res) {
     var o = getOrder(req, res); if (!o) return;
     if (!o.order_id) return res.status(400).json({ error: "confirm first" });
-    var r = await step(o, "cancel", { order_id: o.order_id, cancellation_reason_id: "006",
-      descriptor: { name: "fulfillment", short_desc: o.fulfillment_id, tags: [{ code: "params", list: [{ code: "force", value: "no" }, { code: "ttl_response", value: "PT1H" }] }] } });
+    /* MILAN-ONDC-CANCEL: only the buyer cancellation codes the ONDC log validator accepts (051, 052, 053, 010, 999); no descriptor in 1.2.0. */
+    var rid = ["051", "052", "053", "010", "999"].indexOf(String((req.body || {}).reason || "")) >= 0 ? String(req.body.reason) : "052";
+    var r = await step(o, "cancel", { order_id: o.order_id, cancellation_reason_id: rid });
+    o.cancel_reason = rid;
     var ord = (r.reply && (r.reply.message || {}).order) || {};
     if (ord.state) o.state = ord.state; saveOrders();
     res.json({ txn: o.id, sent: r.sent, replied: !!r.reply, error: r.reply && r.reply.error, state: ord.state });
+  });
+  app.get("/api/ondc/test-orders", function (req, res) {
+    if (!admin(req)) return res.status(404).end();
+    res.set("Cache-Control", "no-store");
+    res.json(Array.from(orders.values()).slice(-20).reverse().map(function (o) { return { txn: o.id, at: o.at, title: o.title, seller: o.bpp_id, state: o.state, order_id: o.order_id || "" }; }));
   });
   app.get("/api/ondc/test-order/:txn", function (req, res) {
     var o = getOrder(req, res); if (!o) return;
