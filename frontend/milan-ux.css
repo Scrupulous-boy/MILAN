@@ -57,7 +57,6 @@ main :is(h2,h3):has(+ ul.mux-grid){font-size:clamp(1.35rem,2.4vw,1.9rem)!importa
 .hero .chips,main .wrap>.marq{display:none!important}
 main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec)){max-width:min(1180px,calc(100vw - 32px))!important;margin:40px auto 0!important;padding:clamp(26px,4.5vw,64px) clamp(18px,4.5vw,64px)!important;border-radius:28px!important;border:1px solid rgba(167,139,250,.18)!important;background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015))!important;box-shadow:0 30px 80px rgba(2,6,23,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>*{max-width:880px!important;margin-left:auto!important;margin-right:auto!important}
-main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>ul.mux-grid,main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>table{max-width:none!important}
 main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>h2{font-size:clamp(1.45rem,2.5vw,2rem)!important;line-height:1.22!important;font-weight:800!important;margin-top:52px!important;margin-bottom:14px!important;padding-top:40px!important;border-top:1px solid rgba(167,139,250,.16)}
 main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>h2:first-of-type{margin-top:0!important;padding-top:0!important;border-top:0}
 main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>h3{font-size:1.16rem!important;line-height:1.35!important;font-weight:700!important;color:#ece9ff!important;margin-top:28px!important;margin-bottom:8px!important}
@@ -71,5 +70,5 @@ main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec)) table{width:100%;bo
 main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec)) :is(th,td){padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left;vertical-align:top}
 main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec)) th{color:#fff;background:rgba(167,139,250,.1)}
 @media (max-width:640px){main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec)){border-radius:20px!important;margin-top:24px!important}main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec)) table{display:block;overflow-x:auto}}
-@media (min-width:900px){#msu-fab{left:28px!important;right:auto!important;bottom:28px!important;transform:none!important}}
+@media (min-width:900px){#msu-fab{display:none!important}}
 @media (max-width:899px){body{padding-bottom:88px}}
