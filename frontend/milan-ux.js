@@ -62,3 +62,6 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
 })();
+/* MILAN-UX-5: on phones the floating sign-up and page buttons appear only after the hero, so they never cover it */
+(function(){var r=document.documentElement,h=document.querySelector('main .hero');if(!h){r.classList.add('mux-past');return}
+function u(){r.classList.toggle('mux-past',h.getBoundingClientRect().bottom<90)}addEventListener('scroll',u,{passive:true});addEventListener('resize',u);u()})();

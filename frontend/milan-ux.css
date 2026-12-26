@@ -61,7 +61,7 @@ main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>h2{font-size:clamp(
 main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>h2:first-of-type{margin-top:0!important;padding-top:0!important;border-top:0}
 main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>h3{font-size:1.16rem!important;line-height:1.35!important;font-weight:700!important;color:#ece9ff!important;margin-top:28px!important;margin-bottom:8px!important}
 main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>p{font-size:clamp(16px,1.15vw,17.5px)!important;line-height:1.8!important;color:rgba(226,232,240,.86)!important;margin-top:0!important;margin-bottom:16px!important}
-main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>:is(ul:not(.mux-grid),ol){padding-left:1.35em!important;margin-top:4px!important;margin-bottom:20px!important}
+main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>:is(ul:not(.mux-grid),ol){padding-inline-start:1.35em!important;padding-inline-end:0!important;margin-top:4px!important;margin-bottom:20px!important}
 main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>:is(ul:not(.mux-grid),ol)>li{margin:8px 0!important;line-height:1.75!important;color:rgba(226,232,240,.86)!important}
 main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>:is(ul:not(.mux-grid),ol)>li::marker{color:#a78bfa}
 main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec))>:is(p,ul:not(.mux-grid),ol) a{color:#a5e4ff!important;text-decoration:underline!important;text-decoration-color:rgba(165,228,255,.4)!important;text-underline-offset:3px}
@@ -72,3 +72,22 @@ main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec)) th{color:#fff;backg
 @media (max-width:640px){main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec)){border-radius:20px!important;margin-top:24px!important}main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec)) table{display:block;overflow-x:auto}}
 @media (min-width:900px){#msu-fab{display:none!important}}
 @media (max-width:899px){body{padding-bottom:88px}}
+
+/* MILAN-UX-5: phones and trust. The header fits on small screens, long single words in a hero wrap instead of
+   pushing the page sideways, floating buttons appear only after the hero, topic links sit in one tidy row,
+   and every page ends with the verified business details. */
+.hero>*{min-width:0}
+.hero h1,.hero p{overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
+@media (max-width:560px){header.top nav.links .pill{display:none!important}}
+@media (max-width:899px){#msu-fab,.mux-nav{transition:opacity .25s ease,visibility .25s ease!important}
+  html:not(.mux-past) #msu-fab,html:not(.mux-past) .mux-nav{opacity:0!important;visibility:hidden!important;pointer-events:none!important}}
+@media (max-width:640px){.mux-nav{flex-direction:row!important;right:10px!important;bottom:25px!important;gap:8px!important}.mux-nav .mux-btn{width:40px!important;height:40px!important}}
+body>footer~nav:not(.mux-chips):not(.mnav):not(.mcl){max-width:min(1180px,calc(100vw - 32px))!important;margin:8px auto 110px!important;padding:18px 20px!important;display:flex!important;flex-wrap:wrap;justify-content:center;gap:8px}
+body>footer~nav:not(.mux-chips):not(.mnav):not(.mcl)::before{content:"Popular topics";flex-basis:100%;text-align:center;margin-bottom:4px;font:700 11px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(196,181,253,.75)}
+body>footer~nav:not(.mux-chips):not(.mnav):not(.mcl) a{display:inline-block;margin:0!important;padding:7px 14px!important;border-radius:999px;border:1px solid rgba(167,139,250,.22);background:rgba(255,255,255,.03);color:rgba(226,232,240,.82)!important;font:500 13.5px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important;text-decoration:none!important;transition:border-color .2s ease,background .2s ease}
+body>footer~nav:not(.mux-chips):not(.mnav):not(.mcl) a:hover{border-color:rgba(167,139,250,.55);background:rgba(124,58,237,.12)}
+footer:has(>.mux-trust){flex-wrap:wrap}
+footer .mux-trust{flex-basis:100%;width:100%;max-width:min(1180px,calc(100vw - 32px));margin:18px auto 0;padding:16px 0 4px;border-top:1px solid rgba(167,139,250,.14);display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+footer .mux-trust a{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;border:1px solid rgba(52,211,153,.3);background:rgba(16,185,129,.07);color:#d1fae5!important;font:600 12.5px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;text-decoration:none!important;transition:border-color .2s ease,background .2s ease}
+footer .mux-trust a:hover{border-color:rgba(52,211,153,.6);background:rgba(16,185,129,.14)}
+footer .mux-trust svg{width:15px;height:15px;flex:none}
