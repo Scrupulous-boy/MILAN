@@ -6,7 +6,9 @@ package life.milan.app
    and a heavier spring snaps the page home. The reel effect is drawn as a layer above the pager, so it looks the same on every video surface. */
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
@@ -27,7 +29,6 @@ import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -46,25 +47,22 @@ object MilanMotion {
 
 @Composable
 fun Modifier.milanFeedFx(key: Any, state: LazyListState): Modifier {
+    /* Posts never leave their own bounds: no translation, no rotation, scale never above 1. */
     val ctx = LocalContext.current
     val motionOn = remember { try { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f } catch (e: Exception) { true } }
     val first = remember(key) { MilanMotion.seen.add(key) }
     val enter = remember(key) { Animatable(if (first && motionOn) 0f else 1f) }
     LaunchedEffect(key) {
-        if (enter.value < 1f) { delay(MilanMotion.stagger() * 70L); enter.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 220f)) }
+        if (enter.value < 1f) { delay(MilanMotion.stagger() * 60L); enter.animateTo(1f, tween(durationMillis = 420, easing = FastOutSlowInEasing)) }
     }
-    val rise = with(LocalDensity.current) { 64.dp.toPx() }
     return this.graphicsLayer {
-        val e = enter.value
+        val e = enter.value.coerceIn(0f, 1f)
         val info = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
         val off = info?.offset ?: 0
         val exitP = if (info != null && info.size > 0 && off < 0) (-off.toFloat() / info.size).coerceIn(0f, 1f) else 0f
-        val s = (0.92f + 0.08f * e) * (1f - 0.06f * exitP)
+        val s = (0.94f + 0.06f * e) * (1f - 0.05f * exitP)
         scaleX = s; scaleY = s
-        alpha = e.coerceIn(0f, 1f) * (1f - 0.5f * exitP)
-        translationY = (1f - e) * rise + (-off).coerceAtLeast(0) * 0.2f
-        rotationX = (1f - e) * 10f
-        cameraDistance = 18f * density
+        alpha = e * (1f - 0.45f * exitP)
         transformOrigin = TransformOrigin(0.5f, if (exitP > 0f) 1f else 0.5f)
     }
 }
