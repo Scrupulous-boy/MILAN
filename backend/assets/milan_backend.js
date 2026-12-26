@@ -1164,6 +1164,36 @@ async function apkFetch(name) {
     .sort(function (x, y) { return parseInt(y.slice(6)) - parseInt(x.slice(6)); }).slice(3)
     .forEach(function (f) { try { fs.unlinkSync(path.join(APK_DIR, f)); } catch (e) {} });
 }
+/* MILAN-APK-FAST: Cloudflare served APKs at a few hundred KB/s on Indian networks, while GitHub's release servers give about
+   2 MB/s. /dl/MILAN-<code>.apk now redirects to that version's GitHub release file (never cached, so Cloudflare cannot pin the
+   slow path again); the copy on disk below stays as the fallback when GitHub does not list the file. */
+var ghRel = { at: 0, map: {} };
+function ghReleases() {
+  if (Date.now() - ghRel.at < 300000) return Promise.resolve(ghRel.map);
+  return new Promise(function (resolve) {
+    var rq = require("https").get({ hostname: "api.github.com", path: "/repos/milan-life/MILAN/releases?per_page=30", timeout: 6000,
+      headers: { "User-Agent": "MILAN-server", Accept: "application/vnd.github+json" } }, function (rs) {
+      var b = ""; rs.setEncoding("utf8"); rs.on("data", function (c) { if (b.length < 3000000) b += c; });
+      rs.on("end", function () {
+        try {
+          var arr = JSON.parse(b), m = {};
+          if (Array.isArray(arr)) { arr.forEach(function (r) { (r.assets || []).forEach(function (a) { if (/^MILAN-\d+\.apk$/.test(a.name)) m[a.name] = a.browser_download_url; }); }); ghRel = { at: Date.now(), map: m }; }
+        } catch (e) { }
+        resolve(ghRel.map);
+      });
+      rs.on("error", function () { resolve(ghRel.map); });
+    });
+    rq.on("timeout", function () { rq.destroy(new Error("timeout")); });
+    rq.on("error", function () { resolve(ghRel.map); });
+  });
+}
+app.get(/^\/dl\/(MILAN-\d+\.apk)$/, async function (req, res, next) {
+  var url = "";
+  try { url = (await ghReleases())[req.params[0]] || ""; } catch (e) { }
+  if (!/^https:\/\/github\.com\/milan-life\/MILAN\/releases\/download\/[^\s"<>]+$/.test(url)) return next();
+  res.set("Cache-Control", "no-store");
+  res.redirect(302, url);
+});
 app.get(/^\/dl\/(MILAN-\d+\.apk)$/, async function (req, res) {
   var name = req.params[0], file = path.join(APK_DIR, name);
   try {
