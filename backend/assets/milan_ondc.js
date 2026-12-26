@@ -307,7 +307,7 @@ module.exports = function (app) {
   async function step(o, action, message, ms) {
     var since = Date.now();
     var g = await post(actUrl(o.bpp_uri, action), { context: ctxFor(o, action), message: message });
-    o.sent[action] = { at: since, status: g.status, ack: /"ACK"/.test(g.body) && !/"NACK"/.test(g.body), body: String(g.body).slice(0, 300) };
+    o.sent[action] = { at: since, status: g.status, ack: /"ACK"/.test(g.body) && !/"NACK"/.test(g.body), body: String(g.body).slice(0, 1500) };
     saveOrders();
     if (!o.sent[action].ack) return { sent: o.sent[action], reply: null };
     return { sent: o.sent[action], reply: await waitFor(o, "on_" + action, since, ms || 20000) };
@@ -335,11 +335,11 @@ module.exports = function (app) {
     var area = /^\d{6}$/.test(String(b.area_code || "")) ? String(b.area_code) : "560001";
     var o = { kind: "order", id: crypto.randomUUID(), at: Date.now(), item: x.id, title: x.title, domain: x.ref.domain, city: x.ref.city || "std:080",
       bpp_id: x.ref.bpp_id, bpp_uri: x.ref.bpp_uri, provider_id: x.ref.provider_id, location_id: x.ref.location_id || "", item_id: x.ref.item_id,
-      fulfillment_id: "", qty: qty, gps: gps, area_code: area, res: {}, sent: {}, callbacks: 0, rejected: 0, errors: [], providers: [], items: [], state: "selecting" };
+      fulfillment_id: "", pay: (b.pay === "ON-FULFILLMENT" ? "ON-FULFILLMENT" : "ON-ORDER"), qty: qty, gps: gps, area_code: area, res: {}, sent: {}, callbacks: 0, rejected: 0, errors: [], providers: [], items: [], state: "selecting" };
     orders.set(o.id, o);
     var r = await step(o, "select", { order: { provider: { id: o.provider_id, locations: [{ id: o.location_id }] },
       items: [{ id: o.item_id, location_id: o.location_id, quantity: { count: qty } }],
-      fulfillments: [{ end: { location: { gps: gps, address: { area_code: area } } } }], payment: { type: "ON-FULFILLMENT" } } });
+      fulfillments: [{ end: { location: { gps: gps, address: { area_code: area } } } }], payment: { type: o.pay } } });
     var ord = (r.reply && (r.reply.message || {}).order) || {}, it = (ord.items || [])[0] || {}, fl = (ord.fulfillments || [])[0] || {};
     if (it.fulfillment_id) o.fulfillment_id = it.fulfillment_id; else if (fl.id) o.fulfillment_id = fl.id;
     o.state = r.reply ? (r.reply.error ? "select-error" : "quoted") : (r.sent.ack ? "no-quote" : "select-nack"); saveOrders();
@@ -369,9 +369,18 @@ module.exports = function (app) {
     if (!oi) return res.status(400).json({ error: "init first" });
     var now = new Date().toISOString();
     o.order_id = o.order_id || ("MILAN" + Date.now().toString(36).toUpperCase());
-    var pay = Object.assign({}, oi.payment || {});
-    delete pay.uri; delete pay.tl_method; delete pay.params; delete pay.tags;
-    pay.type = "ON-FULFILLMENT"; pay.collected_by = "BPP"; pay.status = "NOT-PAID";
+    /* MILAN-ONDC-PREPAID: cash on delivery, or prepaid. MILAN has no live payment gateway yet, so a prepaid order collected by the buyer
+       app is recorded as a test payment ONLY while the gateway is ONDC pre-production; anywhere else a prepaid order is refused. */
+    var pay = Object.assign({}, oi.payment || {}), total = String(((oi.quote || {}).price || {}).value || "0");
+    if (o.pay === "ON-FULFILLMENT") {
+      delete pay.uri; delete pay.tl_method; delete pay.params; delete pay.tags;
+      pay.type = "ON-FULFILLMENT"; pay.collected_by = "BPP"; pay.status = "NOT-PAID";
+    } else if ((pay.collected_by || "BAP") === "BAP") {
+      if (!/^https:\/\/preprod\./.test(GATEWAY)) return res.status(400).json({ error: "prepaid orders need the live payment gateway" });
+      delete pay.tags;
+      pay.type = "ON-ORDER"; pay.collected_by = "BAP"; pay.status = "PAID"; pay.uri = "https://milanlife.in/ondc/pay"; pay.tl_method = "http/get";
+      pay.params = { currency: "INR", transaction_id: "MILANTEST" + Date.now(), amount: total };
+    } else return res.status(400).json({ error: "this seller collects payment itself; not supported yet" });
     var msg = { order: { id: o.order_id, state: "Created", provider: { id: o.provider_id, locations: [{ id: o.location_id }] },
       items: [{ id: o.item_id, fulfillment_id: o.fulfillment_id, quantity: { count: o.qty } }], billing: o.billing,
       fulfillments: [{ id: o.fulfillment_id, type: "Delivery", tracking: false, end: { person: { name: o.billing.name }, contact: { phone: o.billing.phone, email: o.billing.email }, location: o.end.location } }],
