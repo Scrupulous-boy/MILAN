@@ -132,7 +132,7 @@ module.exports = function (app) {
     catalog.set(id, { id: id, seller: "ondc", sellerName: String(pn || "ONDC seller").slice(0, 60) + " \u00b7 ONDC", title: String(d.name).slice(0, 120), price: price,
       mrp: Math.max(price, money(pr.maximum_value)), category: CATS[ctx.domain] || "Other",
       description: String(d.long_desc || d.short_desc || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1500),
-      stock: isFinite(st) && st >= 0 ? Math.min(st, 999) : 99, city: "", photos: im.length, images: im, status: "live", at: Date.now(),
+      stock: isFinite(st) && st >= 0 ? Math.min(st, 999) : 99, city: "", photos: im.length, src: im, status: "live", at: Date.now(),
       ref: { bpp_id: ctx.bpp_id || "", bpp_uri: ctx.bpp_uri || "", provider_id: p.id || "", item_id: it.id || "", domain: ctx.domain || "" } });
   }
   function admin(req) {
@@ -165,16 +165,77 @@ module.exports = function (app) {
     }
     res.json({ message: { ack: { status: "ACK" } } });
   });
+  /* MILAN-ONDC-IMG: the app loads ONDC photos from milanlife.in. The server fetches only photos listed in the verified catalog,
+     only over https, never from private or internal addresses, only real image types up to 5 MB, and keeps a small memory cache.
+     Sellers' servers never see the user's IP address. */
+  var dns = require("dns"), imgCache = new Map(), imgBytes = 0, IMG_MAX = 48 * 1048576, inflight = new Map();
+  function privateIp(ip) {
+    ip = String(ip || "").toLowerCase().replace(/^::ffff:/, "");
+    return /^(0\.|10\.|127\.|169\.254\.|192\.168\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(ip) || /^172\.(1[6-9]|2\d|3[01])\./.test(ip) || ip === "::1" || ip === "::" || /^f[cd]/.test(ip) || /^fe80/.test(ip);
+  }
+  function safeLookup(host, opts, cb) {
+    if (typeof opts === "function") { cb = opts; opts = {}; }
+    dns.lookup(host, opts, function (err, addr, fam) {
+      if (err) return cb(err);
+      if (Array.isArray(addr)) { if (!addr.length || addr.some(function (a) { return privateIp(a.address); })) return cb(new Error("blocked address")); return cb(null, addr); }
+      if (privateIp(addr)) return cb(new Error("blocked address"));
+      cb(null, addr, fam);
+    });
+  }
+  function fetchImg(url, depth) {
+    return new Promise(function (resolve) {
+      var u; try { u = new URL(url); } catch (e) { return resolve(null); }
+      if (u.protocol !== "https:" || depth > 3) return resolve(null);
+      var rq = https.get({ hostname: u.hostname, port: u.port || 443, path: u.pathname + u.search, timeout: 10000, lookup: safeLookup,
+        headers: { "User-Agent": "MILAN-ONDC/1.0", Accept: "image/webp,image/jpeg,image/png,image/*" } }, function (rs) {
+        if (rs.statusCode >= 300 && rs.statusCode < 400 && rs.headers.location) { rs.resume(); var nx; try { nx = new URL(rs.headers.location, url).toString(); } catch (e) { return resolve(null); } return resolve(fetchImg(nx, depth + 1)); }
+        var ct = String(rs.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+        if (rs.statusCode !== 200 || !/^image\/(jpeg|jpg|png|webp|gif|avif)$/.test(ct)) { rs.resume(); return resolve(null); }
+        var chunks = [], n = 0;
+        rs.on("data", function (c) { n += c.length; if (n > 5242880) { rq.destroy(); return resolve(null); } chunks.push(c); });
+        rs.on("end", function () { resolve(n ? { type: ct === "image/jpg" ? "image/jpeg" : ct, body: Buffer.concat(chunks) } : null); });
+        rs.on("error", function () { resolve(null); });
+      });
+      rq.on("timeout", function () { rq.destroy(new Error("timeout")); });
+      rq.on("error", function () { resolve(null); });
+    });
+  }
+  function imgFreq() { var f = {}; catalog.forEach(function (x) { (x.src || []).forEach(function (u) { f[u] = (f[u] || 0) + 1; }); }); return f; }
+  function ordered(x, f) { return (x.src || []).map(function (u, k) { return { u: u, k: k }; }).sort(function (a, b) { return (f[a.u] || 0) - (f[b.u] || 0) || a.k - b.k; }).map(function (o) { return o.u; }); }
+  app.get("/api/shop/ondc-img/:id/:n", async function (req, res) {
+    var x = catalog.get(String(req.params.id || "")), n = parseInt(req.params.n, 10);
+    if (!x || !(n >= 0) || !x.src) return res.status(404).end();
+    var url = ordered(x, imgFreq())[n];
+    if (!url) return res.status(404).end();
+    var hit = imgCache.get(url);
+    if (hit) { imgCache.delete(url); imgCache.set(url, hit); }
+    else {
+      if (!inflight.has(url)) inflight.set(url, fetchImg(url, 0).finally(function () { inflight.delete(url); }));
+      hit = await inflight.get(url);
+      if (!hit) return res.status(502).end();
+      if (!imgCache.has(url)) { imgCache.set(url, hit); imgBytes += hit.body.length; }
+      while (imgBytes > IMG_MAX && imgCache.size) { var k0 = imgCache.keys().next().value; imgBytes -= imgCache.get(k0).body.length; imgCache.delete(k0); }
+    }
+    res.set("Content-Type", hit.type); res.set("Cache-Control", "public, max-age=86400"); res.set("X-Content-Type-Options", "nosniff");
+    res.end(hit.body);
+  });
   app.get("/api/shop/ondc", function (req, res) {
     var q = String(req.query.q || "").toLowerCase().trim().slice(0, 60), cat = String(req.query.cat || "");
     if (/^(all)?$/i.test(cat)) cat = "";
-    var out = [];
+    var f = imgFreq(), groups = new Map();
     catalog.forEach(function (x) {
-      if (out.length >= 60) return;
       if (cat && x.category !== cat) return;
       if (q && (x.title + " " + x.description + " " + x.sellerName).toLowerCase().indexOf(q) < 0) return;
-      out.push({ id: x.id, seller: x.seller, sellerName: x.sellerName, title: x.title, price: x.price, mrp: x.mrp, category: x.category, description: x.description,
-        stock: x.stock, city: x.city, photos: x.photos, images: x.images, status: x.status });
+      var g = (x.ref.bpp_id || "") + "|" + (x.ref.provider_id || "");
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(x);
+    });
+    var lists = Array.from(groups.values()), good = [], shared = [], r = 0, more = true;
+    while (more) { more = false; lists.forEach(function (l) { if (r < l.length) { more = true; var x = l[r], im = ordered(x, f); ((f[im[0]] || 0) > 3 ? shared : good).push(x); } }); r++; }
+    var out = good.concat(shared).slice(0, 400).map(function (x) {
+      var imgs = (x.src || []).map(function (u, k) { return "https://milanlife.in/api/shop/ondc-img/" + x.id + "/" + k; });
+      return { id: x.id, seller: x.seller, sellerName: x.sellerName, title: x.title, price: x.price, mrp: x.mrp, category: x.category, description: x.description,
+        stock: x.stock, city: x.city, photos: imgs.length, images: imgs, status: x.status };
     });
     res.set("Cache-Control", "public, max-age=60");
     res.json({ items: out, source: "ONDC pre-production network" });
