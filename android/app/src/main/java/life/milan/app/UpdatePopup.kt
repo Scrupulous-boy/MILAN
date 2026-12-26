@@ -77,7 +77,7 @@ fun UpdatePopup() {
     LaunchedEffect(Unit) {
         delay(1800)
         val r = latestRelease() ?: return@LaunchedEffect
-        if (r.code > BuildConfig.VERSION_CODE) { rel = r; phase = 1 }
+        if (r.code > BuildConfig.VERSION_CODE) { rel = r; phase = 1; UpdPrefetch.start(ctx, r.code, r.url, r.name) }
     }
     val shown = phase != 0 && rel != null
     val vis by animateFloatAsState(if (shown) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 200f), label = "upd")
@@ -107,9 +107,11 @@ fun UpdatePopup() {
             try {
                 val name = "milanlife-" + r.code + ".apk"
                 val f = java.io.File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), name)
-                if (f.exists()) f.delete()
                 val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                val id = dm.enqueue(
+                val pre = UpdPrefetch.reuse(ctx, dm, r.code, f)
+                if (pre == -2L) { progress = 1f; file = f; delay(250); phase = 3; install(); return@launch }
+                if (pre < 0L && f.exists()) f.delete()
+                val id = if (pre >= 0L) pre else dm.enqueue(
                     DownloadManager.Request(Uri.parse(r.url)).setTitle("MILAN " + r.name)
                         .setMimeType("application/vnd.android.package-archive")
                         .setDestinationInExternalFilesDir(ctx, Environment.DIRECTORY_DOWNLOADS, name)
