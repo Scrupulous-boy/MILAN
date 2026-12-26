@@ -79,9 +79,9 @@ main .wrap>.strip+section.sec:last-child:not(:has(>.ms-sec)) th{color:#fff;backg
 .hero>*{min-width:0}
 .hero h1,.hero p{overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
 @media (max-width:560px){header.top nav.links .pill{display:none!important}}
-@media (max-width:899px){#msu-fab,.mux-nav{transition:opacity .25s ease,visibility .25s ease!important}
-  html:not(.mux-past) #msu-fab,html:not(.mux-past) .mux-nav{opacity:0!important;visibility:hidden!important;pointer-events:none!important}}
-@media (max-width:640px){.mux-nav{flex-direction:row!important;right:10px!important;bottom:25px!important;gap:8px!important}.mux-nav .mux-btn{width:40px!important;height:40px!important}}
+@media (max-width:899px){.mbar,.mux-nav{transition:opacity .25s ease,visibility .25s ease!important}
+  html:not(.mux-past) .mbar,html:not(.mux-past) .mux-nav{opacity:0!important;visibility:hidden!important;pointer-events:none!important}}
+@media (max-width:640px){.mux-nav{flex-direction:row!important;right:14px!important;bottom:93px!important;gap:8px!important}.mux-nav .mux-btn{width:40px!important;height:40px!important}}
 body>footer~nav:not(.mux-chips):not(.mnav):not(.mcl){max-width:min(1180px,calc(100vw - 32px))!important;margin:8px auto 110px!important;padding:18px 20px!important;display:flex!important;flex-wrap:wrap;justify-content:center;gap:8px}
 body>footer~nav:not(.mux-chips):not(.mnav):not(.mcl)::before{content:"Popular topics";flex-basis:100%;text-align:center;margin-bottom:4px;font:700 11px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(196,181,253,.75)}
 body>footer~nav:not(.mux-chips):not(.mnav):not(.mcl) a{display:inline-block;margin:0!important;padding:7px 14px!important;border-radius:999px;border:1px solid rgba(167,139,250,.22);background:rgba(255,255,255,.03);color:rgba(226,232,240,.82)!important;font:500 13.5px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important;text-decoration:none!important;transition:border-color .2s ease,background .2s ease}
@@ -91,3 +91,7 @@ footer .mux-trust{flex-basis:100%;width:100%;max-width:min(1180px,calc(100vw - 3
 footer .mux-trust a{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;border:1px solid rgba(52,211,153,.3);background:rgba(16,185,129,.07);color:#d1fae5!important;font:600 12.5px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;text-decoration:none!important;transition:border-color .2s ease,background .2s ease}
 footer .mux-trust a:hover{border-color:rgba(52,211,153,.6);background:rgba(16,185,129,.14)}
 footer .mux-trust svg{width:15px;height:15px;flex:none}
+/* MILAN-UX-6: phones get one bottom bar (Join free) and the header Sign up, so the floating sign-up button is gone;
+   page buttons sit above the bar, and the verified row lines up with the footer text. */
+#msu-fab{display:none!important}
+@media (max-width:640px){footer .mux-trust{justify-content:flex-start}}
