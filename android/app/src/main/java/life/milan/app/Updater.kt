@@ -20,7 +20,7 @@ data class AppUpdate(val code: Int, val name: String, val url: String)
 
 object Updater {
     private val http = OkHttpClient()
-    private const val LATEST = "https://api.github.com/repos/Scrupulous-boy/MILAN/releases/latest"
+    private const val LATEST = "https://api.github.com/repos/milan-life/MILAN/releases/latest"
 
     suspend fun check(): AppUpdate? = withContext(Dispatchers.IO) {
         try {

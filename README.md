@@ -95,7 +95,7 @@ MILAN/
 ## Quick Start
 
 ~~~bash
-git clone https://github.com/Scrupulous-boy/MILAN.git
+git clone https://github.com/milan-life/MILAN.git
 cd MILAN
 
 # Backend

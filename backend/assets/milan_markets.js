@@ -152,7 +152,7 @@ module.exports = function (app, ctx) {
     USDT: "Tether (USDT) is a stablecoin designed to hold a value of one US dollar, first issued in 2014.",
     USDC: "USD Coin (USDC) is a stablecoin issued by Circle, launched in 2018 and designed to hold a value of one US dollar."
   };
-  var APK = "https://github.com/Scrupulous-boy/MILAN/releases/latest/download/milanlife.apk";
+  var APK = "https://github.com/milan-life/MILAN/releases/latest/download/milanlife.apk";
   function cpSlug(f) { return f[1].toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-price"; }
   var CP_BY = {}; FEEDS.forEach(function (f) { CP_BY[cpSlug(f)] = f; });
   function cpEsc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }

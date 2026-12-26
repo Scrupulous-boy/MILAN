@@ -50,7 +50,7 @@ private data class Rel(val code: Int, val name: String, val url: String, val not
 
 private suspend fun latestRelease(): Rel? = withContext(Dispatchers.IO) {
     try {
-        val req = okhttp3.Request.Builder().url("https://api.github.com/repos/Scrupulous-boy/MILAN/releases/latest").header("Accept", "application/vnd.github+json").build()
+        val req = okhttp3.Request.Builder().url("https://api.github.com/repos/milan-life/MILAN/releases/latest").header("Accept", "application/vnd.github+json").build()
         okhttp3.OkHttpClient().newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return@withContext null
             val j = JSONObject(resp.body?.string() ?: return@withContext null)

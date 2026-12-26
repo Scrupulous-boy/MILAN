@@ -1149,7 +1149,7 @@ function parseMultipart(buf, ctype) {
    so Cloudflare's nearest edge (India for most users) keeps them instead of GitHub/Azure. */
 var APK_DIR = path.join(require("os").homedir(), ".milan-apk"), apkJobs = {};
 async function apkFetch(name) {
-  var rel = await fetch("https://api.github.com/repos/Scrupulous-boy/MILAN/releases?per_page=30", { headers: { "User-Agent": "milanlife-apk-cdn", "Accept": "application/vnd.github+json" } });
+  var rel = await fetch("https://api.github.com/repos/milan-life/MILAN/releases?per_page=30", { headers: { "User-Agent": "milanlife-apk-cdn", "Accept": "application/vnd.github+json" } });
   if (!rel.ok) throw new Error("releases " + rel.status);
   var list = await rel.json(), url = null;
   list.forEach(function (r) { (r.assets || []).forEach(function (a) { if (!url && a.name === name) url = a.browser_download_url; }); });
@@ -1619,7 +1619,7 @@ function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "
 /* MILAN-GET-APP: every download button goes through /get-app, which logs the device and page (no IP, nothing personal) and
    sends the browser on to the signed APK. Computer visitors can ask for the link by email; the address is never stored,
    only a short hash is kept in memory for a day to stop repeats. */
-var APK_URL = "https://github.com/Scrupulous-boy/MILAN/releases/latest/download/milanlife.apk";
+var APK_URL = "https://github.com/milan-life/MILAN/releases/latest/download/milanlife.apk";
 function appDev(ua) { ua = String(ua || ""); return /iPhone|iPad|iOS/.test(ua) ? "iphone" : /Android/.test(ua) ? "android" : "computer"; }
 app.get("/get-app", function (req, res) {
   var ua = String(req.headers["user-agent"] || "");

@@ -603,7 +603,7 @@ def prtest():
 
 # ---------------- layer 4: deploy merged bot fixes, hourly entry ----------------
 
-REMOTE = "https://github.com/Scrupulous-boy/MILAN.git"
+REMOTE = "https://github.com/milan-life/MILAN.git"
 
 def git(*a, **k):
     return subprocess.run(["git", "-C", ROOT] + list(a), capture_output=True, text=True, **k)

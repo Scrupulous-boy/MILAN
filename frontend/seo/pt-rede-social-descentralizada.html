@@ -369,7 +369,7 @@ var els=document.querySelectorAll('.r');
 if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.12});[].forEach.call(els,function(e){io.observe(e)})}else{[].forEach.call(els,function(e){e.classList.add('in')})}
 var FB='/get-app?from=pt-rede-social-descentralizada',apk=FB,want=new URLSearchParams(location.search).get('get')==='android';
 function go(){if(want){document.getElementById('dlnote').hidden=false;location.href=apk;}}
-fetch('https://api.github.com/repos/Scrupulous-boy/MILAN/releases/latest').then(function(r){return r.json()}).then(function(j){
+fetch('https://api.github.com/repos/milan-life/MILAN/releases/latest').then(function(r){return r.json()}).then(function(j){
 var as=j.assets||[];var a=as.filter(function(x){return x.name==='milanlife.apk'})[0]||as.filter(function(x){return /^MILAN-\d+\.apk$/.test(x.name)})[0];
 if(a){apk=a.browser_download_url;[].forEach.call(document.querySelectorAll('[data-apk]'),function(e){e.href=apk});
 document.getElementById('ver').textContent='Free download \u00b7 Version '+String(j.tag_name||'').replace(/^v/,'')+' \u00b7 '+(a.size/1048576).toFixed(1)+' MB \u00b7 Android 7.0 and above';}
